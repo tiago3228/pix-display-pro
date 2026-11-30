@@ -41,6 +41,7 @@ import {
   isGuidedPremiumProductFlowEligible,
   isConfectioneryStoreCategory,
   isNeutralCategoryName,
+  isPremiumSportswearStore,
   type StoreModule,
 } from "@/lib/store-niche";
 import { Button } from "@/components/ui/button";
@@ -501,9 +502,9 @@ function Products() {
   const [guidedCategoryId, setGuidedCategoryId] = useState("");
   const [guidedProductId, setGuidedProductId] = useState("");
   const [guidedManualName, setGuidedManualName] = useState("");
-  const sportsCatalogEnabled = ["roupas", "roupas_esportivas", "roupas_treino"].includes(
-    form.module,
-  );
+  const sportsCatalogEnabled =
+    isPremiumSportswearStore(store?.plan, store?.category) &&
+    ["roupas", "roupas_esportivas", "roupas_treino"].includes(form.module);
   const isConfectioneryStore = isConfectioneryStoreCategory(store?.category);
   const isPremiumConfectioneryStore = store?.plan === "pro" && isConfectioneryStore;
   const guidedProductFlowEligible = isGuidedPremiumProductFlowEligible(

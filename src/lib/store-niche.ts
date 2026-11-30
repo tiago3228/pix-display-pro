@@ -65,6 +65,14 @@ export function isConfectioneryStoreCategory(category: string | null | undefined
   return value.includes("bolo") || value.includes("doce") || value.includes("confeit");
 }
 
+/** Recursos de catálogo esportivo são exclusivos de lojas PRO do nicho Roupas Esportivas. */
+export function isPremiumSportswearStore(
+  plan: string | null | undefined,
+  category: string | null | undefined,
+): boolean {
+  return plan === "pro" && getStoreNicheModule(category) === "roupas_esportivas";
+}
+
 /** Indica se o cadastro guiado de produtos está disponível para o segmento Premium atual. */
 export function isGuidedPremiumProductFlowEligible(
   plan: string | null | undefined,

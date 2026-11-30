@@ -6,6 +6,7 @@ import {
   getStoreNicheLabel,
   isConfectioneryStoreCategory,
   isGuidedPremiumProductFlowEligible,
+  isPremiumSportswearStore,
 } from "./store-niche.ts";
 
 test("Bolos no Pote & Doces usa o módulo cafeteria interno da loja", () => {
@@ -49,4 +50,13 @@ test("o cadastro guiado exclui os seis segmentos não abrangidos", () => {
   ]) {
     assert.equal(isGuidedPremiumProductFlowEligible("pro", category), false, category);
   }
+});
+
+test("recursos esportivos ficam restritos a lojas PRO de Roupas Esportivas", () => {
+  assert.equal(isPremiumSportswearStore("pro", "Roupas Esportivas"), true);
+  assert.equal(isPremiumSportswearStore("pro", "Loja de Roupas Esportivas"), true);
+  assert.equal(isPremiumSportswearStore("basic", "Roupas Esportivas"), false);
+  assert.equal(isPremiumSportswearStore("pro", "Roupas"), false);
+  assert.equal(isPremiumSportswearStore("pro", "Roupas de Treino / Academia"), false);
+  assert.equal(isPremiumSportswearStore("pro", "Calçados"), false);
 });
