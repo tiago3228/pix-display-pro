@@ -48,7 +48,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { getStoreModuleLabel, isFashionStoreCategory } from "@/lib/store-niche";
+import {
+  getStoreModuleLabel,
+  isFashionStoreCategory,
+  isPizzeriaStoreCategory,
+} from "@/lib/store-niche";
 import {
   filterFashionStorefrontProducts,
   getFashionStorefrontFilterOptions,
@@ -286,6 +290,7 @@ export function StorePage() {
 
   const isTechnology = isTechnologyStorefront(data?.store.slug);
   const isFashionStorefront = isFashionStoreCategory(data?.store.category);
+  const isPizzeriaStorefront = isPizzeriaStoreCategory(data?.store.category);
   const showTechnologyCatalog = shouldShowTechnologyCatalog(
     data?.store.slug,
     data?.store.theme_palette,
@@ -483,7 +488,8 @@ export function StorePage() {
     [data],
   );
 
-  const hasPizzaItems = cart.items.some((item) => item.pizza || item.addonId);
+  const hasPizzaItems =
+    isPizzeriaStorefront && cart.items.some((item) => item.pizza || item.addonId);
   const pizzaDelivery =
     hasPizzaItems && Boolean(data?.pizzeria?.deliveryAvailable) && fulfillment === "delivery";
   const currentQuote =
@@ -664,6 +670,12 @@ export function StorePage() {
 
   async function handleSend() {
     if (!cart.items.length) return;
+    if (!isPizzeriaStorefront && cart.items.some((item) => item.pizza || item.addonId)) {
+      toast.error(
+        "O carrinho tem itens de pizzaria que não pertencem a esta loja. Limpe o carrinho e tente novamente.",
+      );
+      return;
+    }
     if (pizzaDelivery && !currentQuote?.allowed) {
       toast.error("Verifique o CEP de entrega antes de enviar o pedido.");
       return;
@@ -682,6 +694,7 @@ export function StorePage() {
       return;
     }
     if (
+      isPizzeriaStorefront &&
       data?.pizzeria?.requireDrink &&
       data.pizzeria.addons.some((a) => a.group === "bebida") &&
       cart.items.some((i) => i.pizza) &&
@@ -1035,7 +1048,7 @@ export function StorePage() {
       ) : null}
 
       <main className={cn("mx-auto mt-5 space-y-5 px-4", storefrontWidth)}>
-        {data.pizzeria ? (
+        {isPizzeriaStorefront && data.pizzeria ? (
           <PizzeriaBuilder
             menu={data.pizzeria}
             color={store.primary_color}

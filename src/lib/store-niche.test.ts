@@ -8,6 +8,7 @@ import {
   isFashionStoreCategory,
   isGuidedPremiumProductFlowEligible,
   isPremiumSportswearStore,
+  isPizzeriaStoreCategory,
 } from "./store-niche.ts";
 
 test("Bolos no Pote & Doces usa o módulo cafeteria interno da loja", () => {
@@ -89,4 +90,19 @@ test("a vitrine de moda não usa o fallback de roupas para outras categorias", (
   }
   assert.equal(getStoreNicheModule("categoria desconhecida"), "roupas");
   assert.equal(isFashionStoreCategory("categoria desconhecida"), false);
+});
+
+test("a classificação de pizzaria não se aplica às categorias de moda", () => {
+  assert.equal(isPizzeriaStoreCategory("Pizzaria"), true);
+  assert.equal(isPizzeriaStoreCategory("Pizzaria Artesanal"), true);
+  for (const category of [
+    "Roupas",
+    "Roupas Esportivas",
+    "Roupas de Treino / Academia",
+    "Calçados",
+    "Cafeteria",
+    null,
+  ]) {
+    assert.equal(isPizzeriaStoreCategory(category), false, String(category));
+  }
 });

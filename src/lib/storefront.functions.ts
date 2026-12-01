@@ -1,6 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { getStoreNicheModule, isNeutralCategoryName } from "@/lib/store-niche";
+import {
+  getStoreNicheModule,
+  isNeutralCategoryName,
+  isPizzeriaStoreCategory,
+} from "@/lib/store-niche";
 import { createPublicClient } from "./supabase-public.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizePhone } from "@/lib/format";
@@ -464,11 +468,13 @@ export const getStorefront = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [{ data: assetOwner }, pizzeriaRaw] = await Promise.all([
       supabaseAdmin.from("stores").select("owner_id").eq("id", store.id).maybeSingle(),
-      loadPizzeriaRows(
-        publicDb as unknown as LooseDb,
-        supabaseAdmin as unknown as AdminDb & LooseDb,
-        store.id,
-      ),
+      isPizzeriaStoreCategory(store.category)
+        ? loadPizzeriaRows(
+            publicDb as unknown as LooseDb,
+            supabaseAdmin as unknown as AdminDb & LooseDb,
+            store.id,
+          )
+        : Promise.resolve(null),
     ]);
     const assetOwnerId = assetOwner?.owner_id ?? "";
 
