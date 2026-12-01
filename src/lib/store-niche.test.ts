@@ -5,6 +5,7 @@ import {
   getStoreNicheModule,
   getStoreNicheLabel,
   isConfectioneryStoreCategory,
+  isFashionStoreCategory,
   isGuidedPremiumProductFlowEligible,
   isPremiumSportswearStore,
 } from "./store-niche.ts";
@@ -59,4 +60,33 @@ test("recursos esportivos ficam restritos a lojas PRO de Roupas Esportivas", () 
   assert.equal(isPremiumSportswearStore("pro", "Roupas"), false);
   assert.equal(isPremiumSportswearStore("pro", "Roupas de Treino / Academia"), false);
   assert.equal(isPremiumSportswearStore("pro", "Calçados"), false);
+});
+
+test("a vitrine de moda aceita somente as três categorias definidas", () => {
+  assert.equal(isFashionStoreCategory("Roupas"), true);
+  assert.equal(isFashionStoreCategory("Roupas Esportivas"), true);
+  assert.equal(isFashionStoreCategory("Roupas de Treino / Academia"), true);
+  assert.equal(isFashionStoreCategory("  ROUPAS DE TREINO/ACADEMIA  "), true);
+});
+
+test("a vitrine de moda não usa o fallback de roupas para outras categorias", () => {
+  for (const category of [
+    "Calçados",
+    "Informática & Tecnologia",
+    "Cafeteria",
+    "Pizzaria",
+    "Marmitaria",
+    "Joias e Semijoias",
+    "Confeitaria",
+    "Beleza",
+    "Loja de Roupas",
+    "Roupas infantis",
+    "",
+    null,
+    undefined,
+  ]) {
+    assert.equal(isFashionStoreCategory(category), false, String(category));
+  }
+  assert.equal(getStoreNicheModule("categoria desconhecida"), "roupas");
+  assert.equal(isFashionStoreCategory("categoria desconhecida"), false);
 });
