@@ -48,7 +48,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { getStoreModuleLabel } from "@/lib/store-niche";
+import { getStoreModuleLabel, isFashionStoreCategory } from "@/lib/store-niche";
+import {
+  filterFashionStorefrontProducts,
+  getFashionStorefrontFilterOptions,
+} from "@/lib/fashion-storefront-filters";
 import { isJewelryOfferCurrent } from "@/lib/jewelry";
 import { missingOptionsMessage } from "@/lib/product-options";
 import { EncomendaDialog } from "@/components/EncomendaDialog";
@@ -170,6 +174,23 @@ export function EmptyState({ title, text }: { title: string; text: string }) {
 
 type Step = "cart" | "checkout";
 
+function stockOfProduct(product: StorefrontProduct, isFashionStorefront: boolean) {
+  if (isFashionStorefront && product.has_variants) {
+    const availableVariants = product.variants.filter((variant) => variant.is_available);
+    if (!product.track_stock) {
+      return availableVariants.length ? Number.POSITIVE_INFINITY : 0;
+    }
+    return product.variants.reduce(
+      (sum, variant) => sum + (variant.is_available ? Math.max(variant.stock, 0) : 0),
+      0,
+    );
+  }
+  if (!product.track_stock) return Number.POSITIVE_INFINITY;
+  if (product.has_variants)
+    return product.variants.reduce((sum, variant) => sum + Math.max(variant.stock, 0), 0);
+  return Math.max(product.stock, 0);
+}
+
 function sportsBranchIds(
   nodes: { id: string; parent_id: string | null }[],
   rootId: string,
@@ -210,6 +231,13 @@ export function StorePage() {
   const [sportsAudienceFilter, setSportsAudienceFilter] = useState("all");
   const [collectionFilter, setCollectionFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [fashionSizeFilter, setFashionSizeFilter] = useState("");
+  const [fashionColorFilter, setFashionColorFilter] = useState("");
+  const [fashionMinPrice, setFashionMinPrice] = useState("");
+  const [fashionMaxPrice, setFashionMaxPrice] = useState("");
+  const [fashionAvailabilityFilter, setFashionAvailabilityFilter] = useState<
+    "all" | "available" | "unavailable"
+  >("all");
   const [selected, setSelected] = useState<StorefrontProduct | null>(null);
   const [orderProduct, setOrderProduct] = useState<StorefrontProduct | null>(null);
   const [productQuantities, setProductQuantities] = useState<Record<string, number>>({});
@@ -243,12 +271,21 @@ export function StorePage() {
   );
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
 
+  useEffect(() => {
+    setFashionSizeFilter("");
+    setFashionColorFilter("");
+    setFashionMinPrice("");
+    setFashionMaxPrice("");
+    setFashionAvailabilityFilter("all");
+  }, [data?.store.id]);
+
   function openGallery(product: StorefrontProduct, index = 0) {
     setGallery(product);
     setGalleryIndex(index);
   }
 
   const isTechnology = isTechnologyStorefront(data?.store.slug);
+  const isFashionStorefront = isFashionStoreCategory(data?.store.category);
   const showTechnologyCatalog = shouldShowTechnologyCatalog(
     data?.store.slug,
     data?.store.theme_palette,
@@ -265,6 +302,10 @@ export function StorePage() {
       return name === product.name ? product : { ...product, name };
     });
   }, [data, isTechnology]);
+  const fashionFilterOptions = useMemo(
+    () => getFashionStorefrontFilterOptions(data?.products ?? [], Boolean(data?.store.is_premium)),
+    [data],
+  );
 
   useEffect(() => {
     if (!isTechnology || showTechnologyCatalog || !selected) return;
@@ -355,12 +396,12 @@ export function StorePage() {
       const stockA = !a.is_available
         ? -1
         : a.track_stock
-          ? stockOfProduct(a)
+          ? stockOfProduct(a, isFashionStorefront)
           : Number.POSITIVE_INFINITY;
       const stockB = !b.is_available
         ? -1
         : b.track_stock
-          ? stockOfProduct(b)
+          ? stockOfProduct(b, isFashionStorefront)
           : Number.POSITIVE_INFINITY;
       if (stockA !== stockB) return stockB - stockA;
       return a.name.localeCompare(b.name, "pt-BR");
@@ -378,7 +419,35 @@ export function StorePage() {
     collectionFilter,
     search,
     mealFilter,
+    isFashionStorefront,
   ]);
+
+  const visibleProducts = useMemo(
+    () =>
+      isFashionStorefront
+        ? filterFashionStorefrontProducts(
+            products,
+            {
+              size: fashionSizeFilter,
+              color: fashionColorFilter,
+              minPrice: fashionMinPrice,
+              maxPrice: fashionMaxPrice,
+              availability: fashionAvailabilityFilter,
+            },
+            Boolean(data?.store.is_premium),
+          )
+        : products,
+    [
+      data?.store.is_premium,
+      fashionAvailabilityFilter,
+      fashionColorFilter,
+      fashionMaxPrice,
+      fashionMinPrice,
+      fashionSizeFilter,
+      isFashionStorefront,
+      products,
+    ],
+  );
 
   const availableSportsNodes = useMemo(() => {
     if (!data) return [];
@@ -414,13 +483,6 @@ export function StorePage() {
     [data],
   );
 
-  function stockOfProduct(product: StorefrontProduct) {
-    if (!product.track_stock) return Number.POSITIVE_INFINITY;
-    if (product.has_variants)
-      return product.variants.reduce((sum, variant) => sum + Math.max(variant.stock, 0), 0);
-    return Math.max(product.stock, 0);
-  }
-
   const hasPizzaItems = cart.items.some((item) => item.pizza || item.addonId);
   const pizzaDelivery =
     hasPizzaItems && Boolean(data?.pizzeria?.deliveryAvailable) && fulfillment === "delivery";
@@ -447,11 +509,28 @@ export function StorePage() {
   }
 
   const { store } = data;
+  const storefrontWidth = isTechnology
+    ? "max-w-6xl"
+    : isFashionStorefront
+      ? "max-w-7xl"
+      : "max-w-3xl";
   const categoryOptions = isTechnology ? technologyCategories : data.categories;
   const isMarmitaria = String(store.category ?? "")
     .toLowerCase()
     .includes("marmit");
   const isPremium = Boolean(store.is_premium);
+  const hasFashionFilters =
+    fashionFilterOptions.sizes.length > 1 ||
+    fashionFilterOptions.colors.length > 1 ||
+    fashionFilterOptions.priceRange !== null ||
+    fashionFilterOptions.hasAvailabilityFilter;
+  const hasActiveFashionFilters = Boolean(
+    fashionSizeFilter ||
+    fashionColorFilter ||
+    fashionMinPrice ||
+    fashionMaxPrice ||
+    fashionAvailabilityFilter !== "all",
+  );
   const deliveryRequired =
     pizzaDelivery || (isMarmitaria && cart.items.some((item) => item.deliveryEnabled));
 
@@ -517,10 +596,7 @@ export function StorePage() {
   }
 
   function stockOf(product: StorefrontProduct) {
-    if (!product.track_stock) return Infinity;
-    if (product.has_variants)
-      return product.variants.reduce((sum, v) => sum + Math.max(v.stock, 0), 0);
-    return product.stock;
+    return stockOfProduct(product, isFashionStorefront);
   }
 
   function statusOf(product: StorefrontProduct) {
@@ -709,6 +785,71 @@ export function StorePage() {
         color: store.text_color,
       }}
     >
+      {isFashionStorefront && !isPremium ? (
+        <div
+          className="sticky top-0 z-40 border-b backdrop-blur"
+          style={{
+            backgroundColor: store.theme_palette?.["menu"] ?? store.background_color,
+            borderColor: store.theme_palette?.["borders"] ?? "#e2e8f0",
+          }}
+        >
+          <div className="mx-auto flex min-h-16 max-w-7xl items-center gap-3 px-4">
+            <Link
+              to="/"
+              className="flex min-w-0 items-center gap-2 text-sm font-semibold"
+              aria-label="Voltar ao Vitrini"
+            >
+              <StoreIcon className="size-4 shrink-0" />
+              <span className="hidden sm:inline">Vitrini</span>
+            </Link>
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+              {store.logo ? (
+                <img
+                  src={store.logo}
+                  alt={`Logo de ${store.name}`}
+                  className="size-9 shrink-0 rounded-full object-cover"
+                />
+              ) : null}
+              <span className="truncate text-sm font-bold sm:text-base">{store.name}</span>
+            </div>
+            <nav
+              aria-label="Navegação da loja"
+              className="hidden items-center gap-5 text-sm font-medium md:flex"
+            >
+              <a href="#inicio" className="hover:underline">
+                Início
+              </a>
+              {data.categories.length ? (
+                <a href="#categorias" className="hover:underline">
+                  Categorias
+                </a>
+              ) : null}
+              <a href="#catalogo" className="hover:underline">
+                Produtos
+              </a>
+            </nav>
+            <Button
+              type="button"
+              size="sm"
+              className="shrink-0 gap-2"
+              style={{ backgroundColor: store.button_color }}
+              aria-label={`Abrir carrinho, ${cart.count} ${cart.count === 1 ? "item" : "itens"}`}
+              onClick={() => {
+                setCartOpen(true);
+                if (cart.count) {
+                  void track({ data: { storeId: store.id, type: "checkout_started" } });
+                }
+              }}
+            >
+              <ShoppingBag className="size-4" />
+              <span className="hidden sm:inline">Carrinho</span>
+              {cart.count ? (
+                <span className="rounded-full bg-white/20 px-1.5 text-xs">{cart.count}</span>
+              ) : null}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {isTechnology ? (
         <TechnologyStorefrontTop
           store={store}
@@ -725,7 +866,7 @@ export function StorePage() {
         />
       ) : null}
       {isPremium && !isTechnology ? <PremiumStorefrontNav store={store} /> : null}
-      <div className={cn("mx-auto max-w-3xl px-4 pt-3", isTechnology && "hidden")}>
+      <div className={cn("mx-auto px-4 pt-3", storefrontWidth, isTechnology && "hidden")}>
         <BackButton fallbackTo="/" label="Voltar" variant="outline" className="bg-background/90" />
       </div>
       <header
@@ -743,7 +884,10 @@ export function StorePage() {
         >
           {store.promo_banner?.content_visible ? (
             <div
-              className="mx-auto flex h-full max-w-3xl items-center px-6 drop-shadow-lg"
+              className={cn(
+                "mx-auto flex h-full items-center px-6 drop-shadow-lg",
+                storefrontWidth,
+              )}
               style={{ color: store.theme_palette?.["header"] ?? store.primary_color }}
             >
               <div>
@@ -769,7 +913,7 @@ export function StorePage() {
             </div>
           ) : null}
         </div>
-        <div className="mx-auto max-w-3xl px-4">
+        <div className={cn("mx-auto px-4", storefrontWidth)}>
           <div
             id={isTechnology ? undefined : "contato"}
             className="surface vitrini-glow mt-4 flex items-start gap-4 p-4 sm:p-5"
@@ -855,7 +999,7 @@ export function StorePage() {
       <div
         className={cn(
           "mx-auto mt-4 px-4",
-          isTechnology ? "max-w-6xl" : "max-w-3xl",
+          storefrontWidth,
           isTechnology && !showTechnologyCatalog && "hidden",
         )}
       >
@@ -867,7 +1011,7 @@ export function StorePage() {
         />
       </div>
       {data.sports.collections.length ? (
-        <section className="mx-auto mt-4 max-w-3xl px-4">
+        <section className={cn("mx-auto mt-4 px-4", storefrontWidth)}>
           <div className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none]">
             {data.sports.collections
               .filter((collection) => collection.is_featured)
@@ -890,7 +1034,7 @@ export function StorePage() {
         </section>
       ) : null}
 
-      <main className={cn("mx-auto mt-5 space-y-5 px-4", isTechnology ? "max-w-6xl" : "max-w-3xl")}>
+      <main className={cn("mx-auto mt-5 space-y-5 px-4", storefrontWidth)}>
         {data.pizzeria ? (
           <PizzeriaBuilder
             menu={data.pizzeria}
@@ -944,7 +1088,7 @@ export function StorePage() {
           />
         ) : null}
         {data.categories.length > 0 && !isTechnology ? (
-          <section>
+          <section id={isFashionStorefront ? "categorias" : undefined}>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-sm font-bold">{isPremium ? "Categorias" : "📂 Categorias"}</h2>
               <span className="text-xs text-muted-foreground">
@@ -982,7 +1126,8 @@ export function StorePage() {
 
       <div
         className={cn(
-          "sticky top-0 z-20 mt-4 border-y py-2 backdrop-blur",
+          "sticky z-20 mt-4 border-y py-2 backdrop-blur",
+          isFashionStorefront ? "top-16" : "top-0",
           isTechnology && !showTechnologyCatalog && "hidden",
         )}
         style={{
@@ -993,7 +1138,7 @@ export function StorePage() {
         <div
           className={cn(
             "mx-auto flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]",
-            isTechnology ? "max-w-6xl" : "max-w-3xl",
+            storefrontWidth,
           )}
         >
           {(
@@ -1215,7 +1360,7 @@ export function StorePage() {
         id="catalogo"
         className={cn(
           "mx-auto mt-5 px-4",
-          isTechnology ? "max-w-6xl" : "max-w-3xl",
+          storefrontWidth,
           isTechnology && !showTechnologyCatalog && !selected && "hidden",
         )}
       >
@@ -1228,6 +1373,132 @@ export function StorePage() {
             <p className="mt-2 text-sm text-muted-foreground">
               Consulte os cadastros publicados, use as categorias ou refine sua busca.
             </p>
+          </section>
+        ) : null}
+        {!selected && isFashionStorefront && hasFashionFilters ? (
+          <section
+            aria-labelledby="fashion-filters-title"
+            className="mb-5 rounded-2xl border bg-card p-3 shadow-sm sm:p-4"
+          >
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 id="fashion-filters-title" className="text-sm font-semibold">
+                Filtrar produtos
+              </h2>
+              {hasActiveFashionFilters ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setFashionSizeFilter("");
+                    setFashionColorFilter("");
+                    setFashionMinPrice("");
+                    setFashionMaxPrice("");
+                    setFashionAvailabilityFilter("all");
+                  }}
+                >
+                  Limpar filtros
+                </Button>
+              ) : null}
+            </div>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {fashionFilterOptions.sizes.length > 1 ? (
+                <div className="space-y-1.5">
+                  <label htmlFor="fashion-size-filter" className="text-xs font-medium">
+                    Tamanho
+                  </label>
+                  <select
+                    id="fashion-size-filter"
+                    value={fashionSizeFilter}
+                    onChange={(event) => setFashionSizeFilter(event.target.value)}
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  >
+                    <option value="">Todos os tamanhos</option>
+                    {fashionFilterOptions.sizes.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+              {fashionFilterOptions.colors.length > 1 ? (
+                <div className="space-y-1.5">
+                  <label htmlFor="fashion-color-filter" className="text-xs font-medium">
+                    Cor
+                  </label>
+                  <select
+                    id="fashion-color-filter"
+                    value={fashionColorFilter}
+                    onChange={(event) => setFashionColorFilter(event.target.value)}
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  >
+                    <option value="">Todas as cores</option>
+                    {fashionFilterOptions.colors.map((color) => (
+                      <option key={color} value={color}>
+                        {color}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+              {fashionFilterOptions.priceRange ? (
+                <fieldset className="col-span-2 space-y-1.5">
+                  <legend className="text-xs font-medium">Faixa de preço</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1 text-xs text-muted-foreground">
+                      De
+                      <Input
+                        type="number"
+                        min={fashionFilterOptions.priceRange.min}
+                        max={fashionFilterOptions.priceRange.max}
+                        step="0.01"
+                        inputMode="decimal"
+                        aria-label="Preço mínimo"
+                        value={fashionMinPrice}
+                        placeholder={String(fashionFilterOptions.priceRange.min)}
+                        onChange={(event) => setFashionMinPrice(event.target.value)}
+                      />
+                    </label>
+                    <label className="space-y-1 text-xs text-muted-foreground">
+                      Até
+                      <Input
+                        type="number"
+                        min={fashionFilterOptions.priceRange.min}
+                        max={fashionFilterOptions.priceRange.max}
+                        step="0.01"
+                        inputMode="decimal"
+                        aria-label="Preço máximo"
+                        value={fashionMaxPrice}
+                        placeholder={String(fashionFilterOptions.priceRange.max)}
+                        onChange={(event) => setFashionMaxPrice(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                </fieldset>
+              ) : null}
+              {fashionFilterOptions.hasAvailabilityFilter ? (
+                <div className="space-y-1.5">
+                  <label htmlFor="fashion-availability-filter" className="text-xs font-medium">
+                    Disponibilidade
+                  </label>
+                  <select
+                    id="fashion-availability-filter"
+                    value={fashionAvailabilityFilter}
+                    onChange={(event) =>
+                      setFashionAvailabilityFilter(
+                        event.target.value as "all" | "available" | "unavailable",
+                      )
+                    }
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  >
+                    <option value="all">Todas</option>
+                    <option value="available">Em estoque</option>
+                    <option value="unavailable">Esgotados ou indisponíveis</option>
+                  </select>
+                </div>
+              ) : null}
+            </div>
           </section>
         ) : null}
         {selected ? (
@@ -1251,39 +1522,75 @@ export function StorePage() {
               setSelected(null);
             }}
           />
-        ) : products.length === 0 ? (
+        ) : visibleProducts.length === 0 ? (
           <div className="surface space-y-3 p-8 text-center">
             <div className="text-sm font-semibold">
               {search.trim()
                 ? isTechnology
                   ? "Não encontramos serviços ou itens para essa busca."
                   : "Não encontramos resultados para sua busca."
-                : "Nenhum produto ou serviço disponível no momento."}
+                : hasActiveFashionFilters
+                  ? "Nenhum produto corresponde aos filtros selecionados."
+                  : "Nenhum produto ou serviço disponível no momento."}
             </div>
             <p className="text-sm text-muted-foreground">
               {search.trim()
-                ? "Tente outro termo ou limpe a busca para ver todos os itens."
-                : "Volte em breve para conferir as novidades desta loja."}
+                ? "Tente outro termo ou ajuste os filtros para ver mais itens."
+                : hasActiveFashionFilters
+                  ? "Ajuste os critérios ou limpe os filtros para ver outros produtos."
+                  : "Volte em breve para conferir as novidades desta loja."}
             </p>
-            {search.trim() ? (
-              <Button type="button" variant="outline" size="sm" onClick={() => setSearch("")}>
-                Limpar busca
-              </Button>
-            ) : null}
+            <div className="flex flex-wrap justify-center gap-2">
+              {search.trim() ? (
+                <Button type="button" variant="outline" size="sm" onClick={() => setSearch("")}>
+                  Limpar busca
+                </Button>
+              ) : null}
+              {isFashionStorefront && hasActiveFashionFilters ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setFashionSizeFilter("");
+                    setFashionColorFilter("");
+                    setFashionMinPrice("");
+                    setFashionMaxPrice("");
+                    setFashionAvailabilityFilter("all");
+                  }}
+                >
+                  Limpar filtros
+                </Button>
+              ) : null}
+            </div>
           </div>
         ) : (
-          <div className={cn("grid gap-3 sm:grid-cols-2", isTechnology && "lg:grid-cols-3")}>
-            {products.map((product) => {
+          <div
+            className={cn(
+              "grid gap-3 sm:grid-cols-2",
+              isTechnology && "lg:grid-cols-3",
+              isFashionStorefront && "grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4",
+            )}
+          >
+            {visibleProducts.map((product) => {
               const status = statusOf(product);
               return (
                 <article
                   key={product.id}
-                  className="surface group flex gap-3 p-3 transition hover:-translate-y-0.5 hover:border-[var(--store-accent)]/50 sm:p-4"
+                  className={cn(
+                    "surface group flex gap-3 p-3 transition hover:-translate-y-0.5 hover:border-[var(--store-accent)]/50 sm:p-4",
+                    isFashionStorefront && "flex-col gap-0 overflow-hidden p-0 sm:p-0",
+                  )}
                 >
                   <button
                     type="button"
                     aria-label={`Ver fotos de ${product.name}`}
-                    className="relative size-24 shrink-0 overflow-hidden rounded-xl bg-muted sm:size-28"
+                    className={cn(
+                      "relative shrink-0 overflow-hidden bg-muted",
+                      isFashionStorefront
+                        ? "aspect-[4/5] w-full rounded-none"
+                        : "size-24 rounded-xl sm:size-28",
+                    )}
                     onClick={() => setSelected(product)}
                   >
                     {product.image ? (
@@ -1304,7 +1611,12 @@ export function StorePage() {
                       </span>
                     ) : null}
                   </button>
-                  <div className="flex min-w-0 flex-1 flex-col">
+                  <div
+                    className={cn(
+                      "flex min-w-0 flex-1 flex-col",
+                      isFashionStorefront && "p-3 sm:p-4",
+                    )}
+                  >
                     <h2 className="font-semibold">{product.name}</h2>
                     <p
                       className={cn(
