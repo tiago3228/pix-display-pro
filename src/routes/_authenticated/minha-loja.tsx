@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useMyStore } from "@/hooks/useAuth";
+import { setActiveStoreId, useMyStore } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { uploadAsset } from "@/lib/images";
 import { PIX_KEY_TYPES, STORE_CATEGORIES, slugify } from "@/lib/format";
 import { getStoreNicheModule, isNeutralCategoryName } from "@/lib/store-niche";
+import { deleteMyStore } from "@/lib/store.functions";
 import {
   isTechnologyCatalogVisible,
   isTechnologyStorefront,
@@ -21,6 +23,16 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   DEFAULT_SHARE_MESSAGE,
   StoreWhatsAppShare,
@@ -94,6 +106,34 @@ const ADVANCED_PALETTE = {
   footer: "#111827",
   filters: "#f1f5f9",
 };
+function createEmptyStoreForm() {
+  return {
+    name: "",
+    seller_name: "",
+    slug: "",
+    description: "",
+    category: "Doces",
+    whatsapp: "",
+    default_ddd: "31",
+    instagram: "",
+    welcome_message: "",
+    share_message: DEFAULT_SHARE_MESSAGE,
+    primary_color: "#111827",
+    pix_key_type: "email",
+    pix_key: "",
+    is_active: true,
+    accept_pix: true,
+    allow_installments: false,
+    max_installments: 3,
+    min_installment_amount: 20,
+    secondary_color: VITRINI_PALETTE.secondary_color,
+    accent_color: VITRINI_PALETTE.accent_color,
+    background_color: VITRINI_PALETTE.background_color,
+    text_color: VITRINI_PALETTE.text_color,
+    button_color: VITRINI_PALETTE.button_color,
+    theme_palette: { ...ADVANCED_PALETTE, custom_colors: [] as { name: string; hex: string }[] },
+  };
+}
 const PALETTE_LABELS: Record<keyof typeof ADVANCED_PALETTE, string> = {
   text_secondary: "Cor do texto secundário",
   header: "Cor do cabeçalho",
@@ -290,7 +330,10 @@ const BANNER_SUGGESTIONS = [
 function MyStore() {
   const { data: store, refetch } = useMyStore();
   const queryClient = useQueryClient();
+  const deleteStoreRequest = useServerFn(deleteMyStore);
   const [saving, setSaving] = useState(false);
+  const [deletingStore, setDeletingStore] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null,
   );
@@ -311,32 +354,7 @@ function MyStore() {
   const [selectedNiche, setSelectedNiche] = useState("cafeteria");
   const [customNiche, setCustomNiche] = useState("");
   const isPro = store?.plan === "pro";
-  const [form, setForm] = useState({
-    name: "",
-    seller_name: "",
-    slug: "",
-    description: "",
-    category: "Doces",
-    whatsapp: "",
-    default_ddd: "31",
-    instagram: "",
-    welcome_message: "",
-    share_message: DEFAULT_SHARE_MESSAGE,
-    primary_color: "#111827",
-    pix_key_type: "email",
-    pix_key: "",
-    is_active: true,
-    accept_pix: true,
-    allow_installments: false,
-    max_installments: 3,
-    min_installment_amount: 20,
-    secondary_color: VITRINI_PALETTE.secondary_color,
-    accent_color: VITRINI_PALETTE.accent_color,
-    background_color: VITRINI_PALETTE.background_color,
-    text_color: VITRINI_PALETTE.text_color,
-    button_color: VITRINI_PALETTE.button_color,
-    theme_palette: { ...ADVANCED_PALETTE, custom_colors: [] as { name: string; hex: string }[] },
-  });
+  const [form, setForm] = useState(createEmptyStoreForm);
   const [technologyCatalogVisible, setTechnologyCatalogVisible] = useState(true);
   const [savingCatalogVisibility, setSavingCatalogVisibility] = useState(false);
   const banners = useQuery({
@@ -487,6 +505,24 @@ function MyStore() {
     setFeedback({ type: "success", text: "Alterações salvas com sucesso." });
     toast.success("Loja atualizada!");
     queryClient.invalidateQueries({ queryKey: ["my-store"] });
+  }
+
+  async function confirmDeleteStore() {
+    if (!store || deletingStore) return;
+    setDeletingStore(true);
+    try {
+      await deleteStoreRequest({ data: { storeId: store.id } });
+      setDeleteDialogOpen(false);
+      setActiveStoreId(null);
+      setForm(createEmptyStoreForm());
+      await queryClient.invalidateQueries({ queryKey: ["my-stores"] });
+      await queryClient.invalidateQueries({ queryKey: ["my-store"] });
+      toast.success("Sua loja foi excluída.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível excluir a loja.");
+    } finally {
+      setDeletingStore(false);
+    }
   }
 
   async function saveCatalogVisibility() {
@@ -2008,6 +2044,55 @@ function MyStore() {
           {saving ? "Salvando..." : "Salvar alterações"}
         </Button>
       </div>
+      {store ? (
+        <section className="mt-5 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-destructive">Zona de perigo</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Excluir sua loja remove permanentemente a vitrine e dados vinculados, como produtos,
+                categorias, pedidos, vendas e registros de histórico relacionados.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deletingStore}
+              onClick={() => setDeleteDialogOpen(true)}
+            >
+              Excluir loja
+            </Button>
+          </div>
+          <AlertDialog
+            open={deleteDialogOpen}
+            onOpenChange={(open) => !deletingStore && setDeleteDialogOpen(open)}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Tem certeza que deseja excluir sua loja?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Esta ação é permanente e pode apagar pedidos, vendas, histórico financeiro e logs
+                  relacionados. Assinaturas PRO pendentes ou em andamento precisam estar canceladas;
+                  o sistema não as cancela automaticamente.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={deletingStore}>Não</AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={deletingStore}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void confirmDeleteStore();
+                  }}
+                >
+                  {deletingStore ? "Excluindo..." : "Sim"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </section>
+      ) : null}
     </AppShell>
   );
 }
