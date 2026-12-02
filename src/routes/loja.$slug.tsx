@@ -49,6 +49,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/com
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
+  getFashionStoreDefaultBanner,
   getStoreModuleLabel,
   isFashionStoreCategory,
   isPizzeriaStoreCategory,
@@ -131,7 +132,11 @@ export const Route = createFileRoute("/loja/$slug")({
     const { store } = loaderData;
     const { title, description } = getStorefrontSeoMetadata(store);
     const shareImage =
-      store.banner || store.logo || "https://vitrini-br.lovable.app/og-default.png";
+      store.banner ||
+      loaderData.sports.settings?.banner_url ||
+      getFashionStoreDefaultBanner(store.category) ||
+      store.logo ||
+      "https://vitrini-br.lovable.app/og-default.png";
     const shareUrl = `https://vitrini-br.lovable.app/s/${store.slug}`;
     const meta = [
       { title },
@@ -515,6 +520,10 @@ export function StorePage() {
   }
 
   const { store } = data;
+  const mainStorefrontBanner =
+    store.banner ||
+    data.sports.settings?.banner_url ||
+    getFashionStoreDefaultBanner(store.category);
   const storefrontWidth = isTechnology
     ? "max-w-6xl"
     : isFashionStorefront
@@ -889,10 +898,9 @@ export function StorePage() {
         <div
           className="min-h-[180px] aspect-[2.4/1] w-full sm:min-h-[260px] lg:min-h-[340px]"
           style={{
-            background:
-              data.sports.settings?.banner_url || store.banner
-                ? `center/cover url(${data.sports.settings?.banner_url || store.banner})`
-                : "linear-gradient(120deg, #ffffff 0%, #f8fafc 52%, #e2e8f0 150%)",
+            background: mainStorefrontBanner
+              ? `center/cover url("${mainStorefrontBanner}")`
+              : "linear-gradient(120deg, #ffffff 0%, #f8fafc 52%, #e2e8f0 150%)",
           }}
         >
           {store.promo_banner?.content_visible ? (
