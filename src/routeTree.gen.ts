@@ -29,6 +29,7 @@ import { Route as AuthenticatedComoFuncionaRouteImport } from './routes/_authent
 import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedEncomendasRouteImport } from './routes/_authenticated/encomendas'
+import { Route as AuthenticatedEntregaRouteImport } from './routes/_authenticated/entrega'
 import { Route as AuthenticatedFaturamentoRouteImport } from './routes/_authenticated/faturamento'
 import { Route as AuthenticatedFeedbackRouteImport } from './routes/_authenticated/feedback'
 import { Route as AuthenticatedInformaticaRouteImport } from './routes/_authenticated/informatica'
@@ -160,6 +161,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
 const AuthenticatedEncomendasRoute = AuthenticatedEncomendasRouteImport.update({
   id: '/encomendas',
   path: '/encomendas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEntregaRoute = AuthenticatedEntregaRouteImport.update({
+  id: '/entrega',
+  path: '/entrega',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedFaturamentoRoute =
@@ -348,6 +354,7 @@ export interface FileRoutesByFullPath {
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/encomendas': typeof AuthenticatedEncomendasRoute
+  '/entrega': typeof AuthenticatedEntregaRoute
   '/faturamento': typeof AuthenticatedFaturamentoRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/informatica': typeof AuthenticatedInformaticaRoute
@@ -399,6 +406,7 @@ export interface FileRoutesByTo {
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/encomendas': typeof AuthenticatedEncomendasRoute
+  '/entrega': typeof AuthenticatedEntregaRoute
   '/faturamento': typeof AuthenticatedFaturamentoRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/informatica': typeof AuthenticatedInformaticaRoute
@@ -452,6 +460,7 @@ export interface FileRoutesById {
   '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/encomendas': typeof AuthenticatedEncomendasRoute
+  '/_authenticated/entrega': typeof AuthenticatedEntregaRoute
   '/_authenticated/faturamento': typeof AuthenticatedFaturamentoRoute
   '/_authenticated/feedback': typeof AuthenticatedFeedbackRoute
   '/_authenticated/informatica': typeof AuthenticatedInformaticaRoute
@@ -505,6 +514,7 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/dashboard'
     | '/encomendas'
+    | '/entrega'
     | '/faturamento'
     | '/feedback'
     | '/informatica'
@@ -556,6 +566,7 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/dashboard'
     | '/encomendas'
+    | '/entrega'
     | '/faturamento'
     | '/feedback'
     | '/informatica'
@@ -608,6 +619,7 @@ export interface FileRouteTypes {
     | '/_authenticated/configuracoes'
     | '/_authenticated/dashboard'
     | '/_authenticated/encomendas'
+    | '/_authenticated/entrega'
     | '/_authenticated/faturamento'
     | '/_authenticated/feedback'
     | '/_authenticated/informatica'
@@ -797,6 +809,13 @@ declare module '@tanstack/react-router' {
       path: '/encomendas'
       fullPath: '/encomendas'
       preLoaderRoute: typeof AuthenticatedEncomendasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/entrega': {
+      id: '/_authenticated/entrega'
+      path: '/entrega'
+      fullPath: '/entrega'
+      preLoaderRoute: typeof AuthenticatedEntregaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/faturamento': {
@@ -1023,6 +1042,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedEncomendasRoute: typeof AuthenticatedEncomendasRoute
+  AuthenticatedEntregaRoute: typeof AuthenticatedEntregaRoute
   AuthenticatedFaturamentoRoute: typeof AuthenticatedFaturamentoRoute
   AuthenticatedFeedbackRoute: typeof AuthenticatedFeedbackRoute
   AuthenticatedInformaticaRoute: typeof AuthenticatedInformaticaRoute
@@ -1061,6 +1081,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedEncomendasRoute: AuthenticatedEncomendasRoute,
+  AuthenticatedEntregaRoute: AuthenticatedEntregaRoute,
   AuthenticatedFaturamentoRoute: AuthenticatedFaturamentoRoute,
   AuthenticatedFeedbackRoute: AuthenticatedFeedbackRoute,
   AuthenticatedInformaticaRoute: AuthenticatedInformaticaRoute,

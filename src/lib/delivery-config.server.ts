@@ -2,8 +2,15 @@ import { checkPostalDelivery } from "./delivery.server";
 import type { ServerSupabaseAdmin } from "./server-supabase.types";
 
 export type AdminDb = Pick<ServerSupabaseAdmin, "from" | "rpc">;
+export type DeliveryConfigSource = "legacy" | "generic";
 
-type StoreRecord = { id: string; slug: string; owner_id: string; is_active: boolean };
+type StoreRecord = {
+  id: string;
+  slug: string;
+  owner_id: string;
+  is_active: boolean;
+  category?: string | null;
+};
 type IdRecord = { id: string };
 type DeliverySettingsRecord = {
   enabled?: boolean | null;
@@ -27,7 +34,7 @@ export type DeliveryConfig = {
 export async function resolveActiveStore(admin: AdminDb, slug: string) {
   const { data, error } = await admin
     .from<StoreRecord>("stores")
-    .select("id, slug, owner_id, is_active")
+    .select("id, slug, owner_id, is_active, category")
     .eq("slug", slug)
     .eq("is_active", true)
     .maybeSingle();
@@ -54,15 +61,16 @@ function isValidConfig(config: DeliveryConfig) {
 }
 
 /**
- * `legacy` is the safe pre-migration adapter for Pizzeria stores. Switch to
- * `generic` only after store_delivery_settings exists and has passed staging.
+ * `legacy` is the safe pre-migration adapter for Pizzeria stores. The generic
+ * adapter is selected explicitly for fashion stores or by the existing feature flag.
  * A generic-mode error/missing row never falls back to stale legacy values.
  */
 export async function readCanonicalDeliveryConfig(
   admin: AdminDb,
   storeId: string,
+  sourceOverride?: DeliveryConfigSource,
 ): Promise<DeliveryConfig | null> {
-  const source = process.env["DELIVERY_CONFIG_SOURCE"] ?? "legacy";
+  const source = sourceOverride ?? process.env["DELIVERY_CONFIG_SOURCE"] ?? "legacy";
   if (source === "generic") {
     const { data, error } = await admin
       .from<DeliverySettingsRecord>("store_delivery_settings")
@@ -109,8 +117,13 @@ export async function readCanonicalDeliveryConfig(
   return isValidConfig(config) ? config : null;
 }
 
-export async function quoteForStore(admin: AdminDb, storeId: string, destinationCep: string) {
-  const config = await readCanonicalDeliveryConfig(admin, storeId);
+export async function quoteForStore(
+  admin: AdminDb,
+  storeId: string,
+  destinationCep: string,
+  sourceOverride?: DeliveryConfigSource,
+) {
+  const config = await readCanonicalDeliveryConfig(admin, storeId, sourceOverride);
   if (!config?.enabled) return { allowed: false as const };
   const result = await checkPostalDelivery(config.originCep, destinationCep, config.radiusKm);
   if (!result.allowed) return { allowed: false as const };

@@ -32,6 +32,7 @@ import {
   type PublicStorefrontPageData,
 } from "@/lib/storefront-page-loader";
 import { useCart, buildOrderMessage, type CartItem } from "@/lib/cart";
+import { canDeliverEveryItem } from "@/lib/fashion-delivery";
 import {
   brl,
   storefrontPrice,
@@ -497,9 +498,17 @@ export function StorePage() {
     isPizzeriaStorefront && cart.items.some((item) => item.pizza || item.addonId);
   const pizzaDelivery =
     hasPizzaItems && Boolean(data?.pizzeria?.deliveryAvailable) && fulfillment === "delivery";
+  const canOfferFashionDelivery =
+    isFashionStorefront &&
+    Boolean(data?.deliveryAvailable) &&
+    canDeliverEveryItem(
+      cart.items.map((item) => ({ deliveryEnabled: Boolean(item.deliveryEnabled) })),
+    );
+  const fashionDelivery = canOfferFashionDelivery && fulfillment === "delivery";
+  const deliveryQuoteRequired = pizzaDelivery || fashionDelivery;
   const currentQuote =
     deliveryQuote?.cep === delivery.cep.replace(/\D/g, "") ? deliveryQuote : null;
-  const shippingFee = pizzaDelivery ? (currentQuote?.allowed ? currentQuote.fee : 0) : 0;
+  const shippingFee = deliveryQuoteRequired ? (currentQuote?.allowed ? currentQuote.fee : 0) : 0;
   const checkoutTotal = deliveryTotal(cart.total, shippingFee);
   const plans = useMemo(() => {
     if (!data?.store.allow_installments) return [];
@@ -547,7 +556,9 @@ export function StorePage() {
     fashionAvailabilityFilter !== "all",
   );
   const deliveryRequired =
-    pizzaDelivery || (isMarmitaria && cart.items.some((item) => item.deliveryEnabled));
+    pizzaDelivery ||
+    fashionDelivery ||
+    (isMarmitaria && cart.items.some((item) => item.deliveryEnabled));
 
   function openQuote(product: StorefrontProduct, choices: Record<string, string>) {
     const selectedOptions = product.options
@@ -685,7 +696,7 @@ export function StorePage() {
       );
       return;
     }
-    if (pizzaDelivery && !currentQuote?.allowed) {
+    if (deliveryQuoteRequired && !currentQuote?.allowed) {
       toast.error("Verifique o CEP de entrega antes de enviar o pedido.");
       return;
     }
@@ -2137,6 +2148,40 @@ export function StorePage() {
                     ) : null}
                   </div>
                 ) : null}
+                {isFashionStorefront ? (
+                  <div className="space-y-3 border-b pb-4">
+                    <p className="text-sm font-semibold">Entrega ou retirada</p>
+                    {canOfferFashionDelivery ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          variant={fulfillment === "delivery" ? "default" : "outline"}
+                          onClick={() => setFulfillment("delivery")}
+                        >
+                          Entrega
+                        </Button>
+                        <Button
+                          variant={fulfillment === "pickup" ? "default" : "outline"}
+                          onClick={() => setFulfillment("pickup")}
+                        >
+                          Retirada
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {!data.deliveryAvailable
+                          ? "Entrega não habilitada pela loja; pedido disponível para retirada."
+                          : "Um ou mais itens não aceitam entrega; este pedido deve ser retirado na loja."}
+                      </p>
+                    )}
+                    {fashionDelivery ? (
+                      <p className="text-sm">
+                        {currentQuote?.allowed
+                          ? `Frete: ${brl(shippingFee)}`
+                          : "Informe o CEP e verifique a disponibilidade para calcular o frete."}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {plans.length > 0 ? (
                   <div className="rounded-xl border bg-card p-4">
                     <p className="text-sm font-semibold">Como você quer pagar?</p>
@@ -2260,7 +2305,7 @@ export function StorePage() {
                     <div>
                       <p className="text-sm font-semibold">Endereço de entrega</p>
                       <p className="text-xs text-muted-foreground">
-                        {pizzaDelivery
+                        {deliveryQuoteRequired
                           ? "Distância aproximada pelo CEP, em linha reta."
                           : "Obrigatório para entrega."}
                       </p>
@@ -2283,7 +2328,7 @@ export function StorePage() {
                         {lookingUpCep ? "Buscando..." : "Buscar CEP"}
                       </Button>
                     </div>
-                    {pizzaDelivery ? (
+                    {deliveryQuoteRequired ? (
                       <div className="space-y-2">
                         <Button
                           variant="outline"
