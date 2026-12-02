@@ -27,6 +27,7 @@ import {
   ShoppingCart,
   Sparkles,
   Store,
+  Truck,
   Users,
   Wallet,
 } from "lucide-react";
@@ -57,6 +58,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { isAppInstalled, openInstallPrompt } from "@/lib/install-app";
+import { isFashionStoreCategory } from "@/lib/store-niche";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", short: "Início", icon: LayoutDashboard, featured: false },
@@ -80,6 +82,7 @@ const NAV = [
     featured: false,
   },
   { to: "/minha-loja", label: "Minha Loja", short: "Loja", icon: Store, featured: false },
+  { to: "/entrega", label: "Entrega e frete", short: "Frete", icon: Truck, featured: false },
   {
     to: "/lojas-premium",
     label: "⭐ Lojas Premium",
@@ -112,9 +115,6 @@ const NAV = [
     featured: false,
   },
 ] as const;
-
-const MOBILE_NAV = NAV.slice(0, 4);
-const MOBILE_MORE = NAV.slice(4);
 
 function StoreSelector({
   stores,
@@ -209,6 +209,11 @@ export function AppShell({
   const { data: store, isLoading: storeLoading } = useMyStore();
   const { data: ownedStores = [] } = useMyStores();
   const { price: proPrice } = useProPricing();
+  const visibleNavItems = NAV.filter(
+    (item) => item.to !== "/entrega" || isFashionStoreCategory(store?.category),
+  );
+  const mobileNavItems = visibleNavItems.slice(0, 4);
+  const mobileMoreItems = visibleNavItems.slice(4);
   const [moreOpen, setMoreOpen] = useState(false);
   const [appInstalled, setAppInstalled] = useState(false);
   const sidebarAreaRef = useRef<HTMLDivElement | null>(null);
@@ -464,7 +469,7 @@ export function AppShell({
         <div ref={sidebarAreaRef} className="h-[min(60vh,30rem)] w-full shrink-0">
           <ScrollArea type="always" className="h-full w-full">
             <nav className="space-y-1 pr-3">
-              {NAV.map((item) => (
+              {visibleNavItems.map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
@@ -652,7 +657,7 @@ export function AppShell({
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         <div className="grid grid-cols-5">
-          {MOBILE_NAV.map((item) => (
+          {mobileNavItems.map((item) => (
             <Link
               key={item.to}
               to={item.to}
@@ -670,7 +675,7 @@ export function AppShell({
               aria-label="Abrir mais opções do menu"
               className={cn(
                 "flex min-h-[3.25rem] flex-col items-center justify-center gap-1 px-1 py-2 text-[10.5px] font-medium",
-                MOBILE_MORE.some((item) => item.to === pathname) || pathname === "/admin"
+                mobileMoreItems.some((item) => item.to === pathname) || pathname === "/admin"
                   ? "text-primary"
                   : "text-muted-foreground",
               )}
@@ -700,7 +705,7 @@ export function AppShell({
                       <Sparkles className="size-4" /> Assinar PRO — {brl(proPrice)}/mês
                     </Link>
                   ) : null}
-                  {MOBILE_MORE.map((item) => (
+                  {mobileMoreItems.map((item) => (
                     <Link
                       key={item.to}
                       to={item.to}

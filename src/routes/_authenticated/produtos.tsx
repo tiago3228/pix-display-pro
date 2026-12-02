@@ -44,6 +44,7 @@ import {
   isPremiumSportswearStore,
   type StoreModule,
 } from "@/lib/store-niche";
+import { canOwnerEnableProductDelivery } from "@/lib/fashion-delivery";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -329,7 +330,7 @@ const emptyForm = {
   shoe_size: "",
   shoe_color: "",
   meal_period: "both" as "lunch" | "dinner" | "both",
-  delivery_enabled: true,
+  delivery_enabled: false,
   jewelry_material: "",
   jewelry_plating: "",
   jewelry_color: "",
@@ -886,20 +887,18 @@ function Products() {
     setConfectionerySuggestionsOpen(false);
     setManualShoeBrand("");
     setManualShoeModel("");
-    setForm({
-      ...emptyForm,
-      module: jewelryOnly
-        ? "joias"
-        : trainingOnly
-          ? "roupas_treino"
-          : shoesOnly
-            ? "calcados"
-            : marmitariaOnly
-              ? "marmitaria"
-              : cafeteriaOnly
-                ? "cafeteria"
-                : currentCategoryModule(),
-    });
+    const module = jewelryOnly
+      ? "joias"
+      : trainingOnly
+        ? "roupas_treino"
+        : shoesOnly
+          ? "calcados"
+          : marmitariaOnly
+            ? "marmitaria"
+            : cafeteriaOnly
+              ? "cafeteria"
+              : currentCategoryModule();
+    setForm({ ...emptyForm, module, delivery_enabled: module === "marmitaria" });
     setVariants([]);
     setOrderTiers([]);
     setPhotos([]);
@@ -975,6 +974,7 @@ function Products() {
       price_visible: selectedCatalogSuggestion ? false : emptyForm.price_visible,
       show_price_from: false,
       quote_enabled: false,
+      delivery_enabled: guidedModule === "marmitaria",
       is_available: selectedCatalogSuggestion ? false : emptyForm.is_available,
       is_hidden: selectedCatalogSuggestion ? true : emptyForm.is_hidden,
       category_id: guidedCategoryId,
@@ -1363,19 +1363,20 @@ function Products() {
     }
 
     const cleanVariants = variants.filter((v) => v.label.trim());
+    const productModule = jewelryOnly
+      ? "joias"
+      : trainingOnly
+        ? "roupas_treino"
+        : shoesOnly
+          ? "calcados"
+          : marmitariaOnly
+            ? "marmitaria"
+            : cafeteriaOnly
+              ? "cafeteria"
+              : form.module;
     const payload = {
       store_id: store.id,
-      module: jewelryOnly
-        ? "joias"
-        : trainingOnly
-          ? "roupas_treino"
-          : shoesOnly
-            ? "calcados"
-            : marmitariaOnly
-              ? "marmitaria"
-              : cafeteriaOnly
-                ? "cafeteria"
-                : form.module,
+      module: productModule,
       name: form.name.trim(),
       service_estimated_time:
         form.module === "informatica" ? form.service_estimated_time.trim() || null : null,
@@ -1386,7 +1387,7 @@ function Products() {
       quote_enabled: store.plan === "pro" ? Boolean(form.quote_enabled) : false,
       meal_period: form.module === "marmitaria" || marmitariaOnly ? form.meal_period : "both",
       delivery_enabled:
-        form.module === "marmitaria" || marmitariaOnly ? Boolean(form.delivery_enabled) : false,
+        canOwnerEnableProductDelivery(productModule) && Boolean(form.delivery_enabled),
       jewelry_material: form.module === "joias" ? form.jewelry_material.trim() || null : null,
       jewelry_plating: form.module === "joias" ? form.jewelry_plating.trim() || null : null,
       jewelry_color: form.module === "joias" ? form.jewelry_color.trim() || null : null,
@@ -3349,12 +3350,22 @@ function Products() {
             </div>
 
             <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
-              {form.module === "marmitaria" || marmitariaOnly ? (
+              {canOwnerEnableProductDelivery(form.module) || marmitariaOnly ? (
                 <ToggleRow
-                  label="🚚 Habilitar entrega neste produto (solicita CEP e endereço)"
+                  label={
+                    form.module === "marmitaria" || marmitariaOnly
+                      ? "🚚 Habilitar entrega neste produto (solicita CEP e endereço)"
+                      : "🚚 Permitir entrega para este produto"
+                  }
                   checked={form.delivery_enabled}
                   onChange={(v) => setForm({ ...form, delivery_enabled: v })}
                 />
+              ) : null}
+              {canOwnerEnableProductDelivery(form.module) && form.module !== "marmitaria" ? (
+                <p className="text-xs text-muted-foreground">
+                  Se desativada em algum item do carrinho, a entrega não estará disponível para o
+                  pedido inteiro.
+                </p>
               ) : null}
               <ToggleRow
                 label="📦 Disponibilizar para encomenda"

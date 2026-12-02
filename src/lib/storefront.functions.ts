@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   getStoreNicheModule,
   isNeutralCategoryName,
+  isFashionStoreCategory,
   isPizzeriaStoreCategory,
 } from "@/lib/store-niche";
 import { createPublicClient } from "./supabase-public.server";
@@ -167,6 +168,7 @@ export type Storefront = {
   };
   products: StorefrontProduct[];
   pizzeria: PublicPizzeria | null;
+  deliveryAvailable: boolean;
 } | null;
 
 export type PublicPizzeria = {
@@ -466,15 +468,28 @@ export const getStorefront = createServerFn({ method: "GET" })
     ]);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [{ data: assetOwner }, pizzeriaRaw] = await Promise.all([
+    const admin = supabaseAdmin as unknown as AdminDb & LooseDb;
+    const [{ data: assetOwner }, pizzeriaRaw, fashionDeliveryAvailable] = await Promise.all([
       supabaseAdmin.from("stores").select("owner_id").eq("id", store.id).maybeSingle(),
       isPizzeriaStoreCategory(store.category)
-        ? loadPizzeriaRows(
-            publicDb as unknown as LooseDb,
-            supabaseAdmin as unknown as AdminDb & LooseDb,
-            store.id,
-          )
+        ? loadPizzeriaRows(publicDb as unknown as LooseDb, admin, store.id)
         : Promise.resolve(null),
+      isFashionStoreCategory(store.category)
+        ? (async () => {
+            try {
+              if (!(await hasStoreProAccess(admin, store.id))) return false;
+              return Boolean(
+                (await readCanonicalDeliveryConfig(admin, store.id, "generic"))?.enabled,
+              );
+            } catch (error) {
+              console.warn("[delivery] disponibilidade de moda indisponível", {
+                storeId: store.id,
+                reason: error instanceof Error ? error.name : "unknown",
+              });
+              return false;
+            }
+          })()
+        : Promise.resolve(false),
     ]);
     const assetOwnerId = assetOwner?.owner_id ?? "";
 
@@ -705,6 +720,7 @@ export const getStorefront = createServerFn({ method: "GET" })
         };
       }),
       pizzeria: pizzeriaRaw ? mapPizzeria(pizzeriaRaw, resolve) : null,
+      deliveryAvailable: fashionDeliveryAvailable,
     };
   });
 
@@ -918,7 +934,7 @@ export const submitOrder = createServerFn({ method: "POST" })
     const { data: store } = await supabaseAdmin
       .from("stores")
       .select(
-        "id, is_active, plan, pro_trial_ends_at, allow_installments, max_installments, min_installment_amount, default_ddd",
+        "id, is_active, plan, pro_trial_ends_at, allow_installments, max_installments, min_installment_amount, default_ddd, category",
       )
       .eq("id", data.storeId)
       .maybeSingle();
@@ -933,6 +949,7 @@ export const submitOrder = createServerFn({ method: "POST" })
     let deliverySettingsUpdatedAt: string | null = null;
     let deliveryConfigSource: "legacy" | "generic" | null = null;
     const hasPizzeriaItems = data.items.some((i) => i.pizza || i.addonId);
+    const isFashionDeliveryStore = isFashionStoreCategory(store.category);
     if (hasPizzeriaItems) {
       const { data: moduleRow, error: moduleError } = await admin
         .from("store_modules")
@@ -985,7 +1002,7 @@ export const submitOrder = createServerFn({ method: "POST" })
     const { data: productsRaw } = await supabaseAdmin
       .from("products")
       .select(
-        "id, module, name, price, store_id, is_hidden, is_available, order_enabled, stock, track_stock, has_variants, sports_offer_active, sports_offer_price, jewelry_offer_active, jewelry_offer_price, jewelry_offer_expires_at",
+        "id, module, name, price, store_id, is_hidden, is_available, order_enabled, stock, track_stock, has_variants, delivery_enabled, sports_offer_active, sports_offer_price, jewelry_offer_active, jewelry_offer_price, jewelry_offer_expires_at",
       )
       .in("id", productItems.length ? productItems.map((i) => i.productId) : noIds);
     const products = (productsRaw ?? []) as unknown as (StorefrontProductDbRow & {
@@ -1034,6 +1051,35 @@ export const submitOrder = createServerFn({ method: "POST" })
         subtotal: Number((unitPrice * item.quantity).toFixed(2)),
       };
     });
+    if (data.deliveryAddress && isFashionDeliveryStore) {
+      if (!hasProAccess)
+        throw new Error("A entrega está disponível apenas para lojas com acesso PRO.");
+      if (
+        productItems.length !== data.items.length ||
+        productItems.some((item) => {
+          const product = products.find(
+            (row) => row.id === item.productId && row.store_id === store.id,
+          );
+          return !product?.delivery_enabled;
+        })
+      ) {
+        throw new Error("Há itens neste pedido sem entrega habilitada. Escolha retirada.");
+      }
+      const address = data.deliveryAddress;
+      if (
+        ![address.address, address.number, address.neighborhood, address.city, address.state].every(
+          (value) => value.trim(),
+        )
+      ) {
+        throw new Error("Preencha o endereço completo de entrega.");
+      }
+      const result = await quoteForStore(admin, store.id, address.cep, "generic");
+      if (!result.allowed) throw new Error("Não atendemos entrega neste CEP.");
+      deliveryFee = result.fee;
+      deliveryDistance = result.distanceKm;
+      deliverySettingsUpdatedAt = result.settingsUpdatedAt;
+      deliveryConfigSource = "generic";
+    }
     const items: {
       product_id: string | null;
       product_name: string;
@@ -1150,7 +1196,7 @@ export const submitOrder = createServerFn({ method: "POST" })
           delivery_fee: deliveryFee,
           delivery_distance_km: deliveryDistance,
           fulfillment_type: data.deliveryAddress ? "delivery" : "pickup",
-          delivery_quote_required: hasPizzeriaItems && Boolean(data.deliveryAddress),
+          delivery_quote_required: Boolean(data.deliveryAddress && deliveryConfigSource),
           delivery_config_source: deliveryConfigSource,
           delivery_settings_updated_at: deliverySettingsUpdatedAt,
           total,
