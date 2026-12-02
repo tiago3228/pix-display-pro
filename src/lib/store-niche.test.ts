@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  getFashionStoreDefaultBanner,
   getStoreModuleLabel,
   getStoreNicheModule,
   getStoreNicheLabel,
@@ -70,6 +71,22 @@ test("a vitrine de moda aceita somente as três categorias definidas", () => {
   assert.equal(isFashionStoreCategory("  ROUPAS DE TREINO/ACADEMIA  "), true);
 });
 
+test("cada categoria de moda recebe seu banner padrão exclusivo", () => {
+  assert.equal(getFashionStoreDefaultBanner("Roupas"), "/assets/apparel/roupas-default.webp");
+  assert.equal(
+    getFashionStoreDefaultBanner("Roupas Esportivas"),
+    "/assets/apparel/roupas-esportivas-default.webp",
+  );
+  assert.equal(
+    getFashionStoreDefaultBanner("Roupas de Treino / Academia"),
+    "/assets/apparel/roupas-treino-default.webp",
+  );
+  assert.equal(
+    getFashionStoreDefaultBanner("ROUPAS DE TREINO/ACADEMIA"),
+    "/assets/apparel/roupas-treino-default.webp",
+  );
+});
+
 test("a vitrine de moda não usa o fallback de roupas para outras categorias", () => {
   for (const category of [
     "Calçados",
@@ -87,9 +104,11 @@ test("a vitrine de moda não usa o fallback de roupas para outras categorias", (
     undefined,
   ]) {
     assert.equal(isFashionStoreCategory(category), false, String(category));
+    assert.equal(getFashionStoreDefaultBanner(category), null, String(category));
   }
   assert.equal(getStoreNicheModule("categoria desconhecida"), "roupas");
   assert.equal(isFashionStoreCategory("categoria desconhecida"), false);
+  assert.equal(getFashionStoreDefaultBanner("categoria desconhecida"), null);
 });
 
 test("a classificação de pizzaria não se aplica às categorias de moda", () => {

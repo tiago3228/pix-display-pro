@@ -9,7 +9,11 @@ import { AppShell } from "@/components/AppShell";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { uploadAsset } from "@/lib/images";
 import { PIX_KEY_TYPES, STORE_CATEGORIES, slugify } from "@/lib/format";
-import { getStoreNicheModule, isNeutralCategoryName } from "@/lib/store-niche";
+import {
+  getFashionStoreDefaultBanner,
+  getStoreNicheModule,
+  isNeutralCategoryName,
+} from "@/lib/store-niche";
 import { deleteMyStore } from "@/lib/store.functions";
 import {
   isTechnologyCatalogVisible,
@@ -355,6 +359,7 @@ function MyStore() {
   const [customNiche, setCustomNiche] = useState("");
   const isPro = store?.plan === "pro";
   const [form, setForm] = useState(createEmptyStoreForm);
+  const defaultFashionStoreBanner = getFashionStoreDefaultBanner(form.category);
   const [technologyCatalogVisible, setTechnologyCatalogVisible] = useState(true);
   const [savingCatalogVisibility, setSavingCatalogVisibility] = useState(false);
   const banners = useQuery({
@@ -1902,7 +1907,20 @@ function MyStore() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label>Banner</Label>
+            <Label>Banner principal</Label>
+            {!store?.banner_url?.trim() && defaultFashionStoreBanner ? (
+              <div className="overflow-hidden rounded-xl border">
+                <img
+                  src={defaultFashionStoreBanner}
+                  alt={`Banner padrão para ${form.category}`}
+                  loading="lazy"
+                  className="aspect-[2.4/1] w-full object-cover"
+                />
+                <p className="px-3 py-2 text-xs text-muted-foreground">
+                  Imagem padrão do segmento. Envie outra imagem abaixo para substituí-la.
+                </p>
+              </div>
+            ) : null}
             <Input
               type="file"
               accept="image/*"
@@ -1912,6 +1930,9 @@ function MyStore() {
               }}
             />
             <p className="text-xs text-muted-foreground">
+              {defaultFashionStoreBanner
+                ? "Para Roupas, Roupas Esportivas e Roupas de Treino / Academia, o banner padrão é usado enquanto não houver uma imagem própria. "
+                : null}
               Tamanho ideal: <span className="font-medium">1920 x 400 pixels</span> (proporção
               larga). Use JPG ou PNG de até 5 MB. A imagem é centralizada e cobre toda a largura da
               página; mantenha o conteúdo importante no meio.

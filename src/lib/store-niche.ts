@@ -25,14 +25,27 @@ function normalized(value: string | null | undefined) {
   return (value ?? "").trim().toLocaleLowerCase("pt-BR");
 }
 
-/** Ativa a apresentação de moda apenas para as três categorias públicas explicitamente aceitas. */
-export function isFashionStoreCategory(category: string | null | undefined): boolean {
-  const value = normalized(category)
+const FASHION_STORE_DEFAULT_BANNERS: Record<string, string> = {
+  roupas: "/assets/apparel/roupas-default.webp",
+  "roupas esportivas": "/assets/apparel/roupas-esportivas-default.webp",
+  "roupas de treino academia": "/assets/apparel/roupas-treino-default.webp",
+};
+
+function normalizedFashionCategory(category: string | null | undefined): string {
+  return normalized(category)
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
-  return ["roupas", "roupas esportivas", "roupas de treino academia"].includes(value);
+}
+
+export function getFashionStoreDefaultBanner(category: string | null | undefined): string | null {
+  return FASHION_STORE_DEFAULT_BANNERS[normalizedFashionCategory(category)] ?? null;
+}
+
+/** Ativa a apresentação de moda apenas para as três categorias públicas explicitamente aceitas. */
+export function isFashionStoreCategory(category: string | null | undefined): boolean {
+  return getFashionStoreDefaultBanner(category) !== null;
 }
 
 /** Relaciona as categorias gerais de uma loja ao módulo compatível com seu nicho. */
