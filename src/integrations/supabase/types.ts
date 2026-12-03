@@ -2321,6 +2321,7 @@ export type Database = {
           jewelry_original_price: number | null
           jewelry_plating: string | null
           jewelry_stone: string | null
+          max_installments: number
           meal_period: string
           module: string
           name: string
@@ -2395,6 +2396,7 @@ export type Database = {
           jewelry_original_price?: number | null
           jewelry_plating?: string | null
           jewelry_stone?: string | null
+          max_installments?: number
           meal_period?: string
           module?: string
           name: string
@@ -2468,6 +2470,7 @@ export type Database = {
           jewelry_original_price?: number | null
           jewelry_plating?: string | null
           jewelry_stone?: string | null
+          max_installments?: number
           meal_period?: string
           module?: string
           name?: string

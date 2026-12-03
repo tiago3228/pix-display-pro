@@ -70,6 +70,7 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
     jewelryOfferPrice: null,
     jewelryOfferPercent: null,
     jewelryOfferExpiresAt: null,
+    maxInstallments: 1,
     ...overrides,
   };
 }

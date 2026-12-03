@@ -1,0 +1,2 @@
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS max_installments smallint NOT NULL DEFAULT 1;
+ALTER TABLE public.products ADD CONSTRAINT products_max_installments_range CHECK (max_installments BETWEEN 1 AND 24);

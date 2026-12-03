@@ -284,6 +284,7 @@ type ProductRow = {
     position: number;
     product_option_values: { value: string; position: number }[];
   }[];
+  max_installments?: number | null;
   order_enabled: boolean;
   order_unit_price: number | null;
   order_min_quantity: number;
@@ -332,6 +333,7 @@ const emptyForm = {
   collection_enabled: false,
   is_customized: false,
   description: "",
+  max_installments: "1",
   service_estimated_time: "",
   price: "",
   purchase_enabled: true,
@@ -778,7 +780,7 @@ function Products() {
       let query = supabase
         .from("products")
         .select(
-          "id, module, name, description, service_estimated_time, price, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, stock, track_stock, has_variants, is_available, is_hidden, is_featured, image_url, brand, clothing_model, clothing_collection, is_customized, category_id, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_original_price, sports_offer_price, sports_offer_percent, sports_is_customized, sports_offer_active, meal_period, delivery_enabled, shoe_brand_id, shoe_model_id, shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_offer_active, jewelry_original_price, jewelry_offer_price, jewelry_offer_percent, jewelry_offer_expires_at, product_variants(id, label, price, stock, sku, image_url), product_options(id, name, position, product_option_values(value, position)), product_order_tiers(min_quantity, unit_price)",
+          "id, module, name, description, max_installments, service_estimated_time, price, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, stock, track_stock, has_variants, is_available, is_hidden, is_featured, image_url, brand, clothing_model, clothing_collection, is_customized, category_id, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_original_price, sports_offer_price, sports_offer_percent, sports_is_customized, sports_offer_active, meal_period, delivery_enabled, shoe_brand_id, shoe_model_id, shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_offer_active, jewelry_original_price, jewelry_offer_price, jewelry_offer_percent, jewelry_offer_expires_at, product_variants(id, label, price, stock, sku, image_url), product_options(id, name, position, product_option_values(value, position)), product_order_tiers(min_quantity, unit_price)",
         )
         .eq("store_id", store!.id);
       if (!guidedProductOpen) {
@@ -1264,6 +1266,7 @@ function Products() {
         collection_enabled: Boolean(product.clothing_collection),
         is_customized: Boolean(product.is_customized),
         description: product.description,
+        max_installments: String(product.max_installments ?? 1),
         service_estimated_time: product.service_estimated_time ?? "",
         price: String(product.price),
         purchase_enabled: product.purchase_enabled ?? true,
@@ -1441,6 +1444,14 @@ function Products() {
           },
       ),
     );
+  }
+
+  function removeVariant(index: number) {
+    if (optionGroups.length > 0) {
+      setOptionGroups([]);
+      setOptionName("Variação");
+    }
+    setVariants((current) => current.filter((_, i) => i !== index));
   }
 
   function addVariant() {
@@ -1779,6 +1790,7 @@ function Products() {
           ? form.jewelry_offer_expires_at
           : null,
       description: form.description ?? "",
+      max_installments: Math.min(24, Math.max(1, Math.floor(Number(form.max_installments) || 1))),
       price: Number(String(form.price).replace(",", ".")) || 0,
       stock: Number(form.stock) || 0,
       track_stock: form.track_stock,
@@ -3198,6 +3210,24 @@ function Products() {
                   />
                 </div>
               </div>
+              <div className="space-y-1.5">
+                <Label>Parcelar em até</Label>
+                <Select
+                  value={form.max_installments}
+                  onValueChange={(v) => setForm({ ...form, max_installments: v })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: 12 }, (_, i) => String(i + 1)).map((n) => (
+                      <SelectItem key={n} value={n}>
+                        {n === "1" ? "Sem parcelamento" : `${n}x`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               {form.module === "informatica" ? (
                 <div className="space-y-1.5 rounded-lg border border-primary/20 bg-primary/5 p-3">
                   <Label>Tempo estimado de execução</Label>
@@ -3916,28 +3946,11 @@ function Products() {
                       }}
                     />
                   </label>
-                  <label
-                    className="inline-flex items-center gap-1 text-xs text-muted-foreground"
-                    title="Imagem própria da variação"
-                  >
-                    <CategoryImagePreview path={variant.image_url} />
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="sr-only"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) void uploadVariantImage(index, file);
-                        e.currentTarget.value = "";
-                      }}
-                    />
-                  </label>
                   <Button
                     size="icon"
                     variant="ghost"
                     aria-label="Remover variação"
-                    disabled={optionGroups.length > 0}
-                    onClick={() => setVariants(variants.filter((_, i) => i !== index))}
+                    onClick={() => removeVariant(index)}
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -4150,7 +4163,14 @@ function ProductCard({
   }, [product.image_url, signAsset]);
 
   return (
-    <div className="surface flex items-center gap-3 p-3">
+    <div
+      className="surface flex items-center gap-3 p-3"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onEdit();
+      }}
+      title="Clique com o botão direito para editar"
+    >
       <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
         {image ? (
           <img src={image} alt={product.name} className="size-full object-cover" />

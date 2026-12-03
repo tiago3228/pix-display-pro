@@ -95,6 +95,7 @@ export type StorefrontProduct = {
   jewelryIsNewRelease: boolean;
   jewelryOfferActive: boolean;
   jewelryOriginalPrice: number | null;
+  maxInstallments: number;
   jewelryOfferPrice: number | null;
   jewelryOfferPercent: number | null;
   jewelryOfferExpiresAt: string | null;
@@ -277,6 +278,7 @@ type StorefrontProductDbRow = {
   jewelry_is_new_release: boolean;
   jewelry_offer_active: boolean;
   jewelry_original_price: number | string | null;
+  max_installments?: number | null;
   jewelry_offer_price: number | string | null;
   jewelry_offer_percent: number | null;
   jewelry_offer_expires_at: string | null;
@@ -340,7 +342,7 @@ export const getStorefront = createServerFn({ method: "GET" })
       supabase
         .from("products")
         .select(
-          "id, module, name, description, brand, clothing_model, clothing_collection, is_customized, price, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, image_url, stock, track_stock, is_available, is_featured, has_variants, category_id, position, meal_period, delivery_enabled, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_is_customized, sports_offer_active, sports_original_price, sports_offer_price, sports_offer_percent, shoe_brand_id, shoe_model_id, shoe_brands(name), shoe_models(name), shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_original_price, jewelry_offer_active, jewelry_offer_percent, jewelry_offer_expires_at",
+          "id, module, name, description, max_installments, brand, clothing_model, clothing_collection, is_customized, price, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, image_url, stock, track_stock, is_available, is_featured, has_variants, category_id, position, meal_period, delivery_enabled, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_is_customized, sports_offer_active, sports_original_price, sports_offer_price, sports_offer_percent, shoe_brand_id, shoe_model_id, shoe_brands(name), shoe_models(name), shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_original_price, jewelry_offer_active, jewelry_offer_percent, jewelry_offer_expires_at",
         )
         .eq("store_id", store.id)
         .or(
@@ -747,6 +749,7 @@ export const getStorefront = createServerFn({ method: "GET" })
           jewelryOfferPrice: p.jewelry_offer_price == null ? null : Number(p.jewelry_offer_price),
           jewelryOfferPercent: p.jewelry_offer_percent ?? null,
           jewelryOfferExpiresAt: p.jewelry_offer_expires_at ?? null,
+          maxInstallments: Number(p.max_installments ?? 1),
         };
       }),
       pizzeria: pizzeriaRaw ? mapPizzeria(pizzeriaRaw, resolve) : null,

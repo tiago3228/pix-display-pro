@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { installmentLabel } from "@/lib/installments";
 import { createFileRoute, Link, useLoaderData, useParams } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -1828,6 +1829,13 @@ export function StorePage() {
                           {storefrontPrice(product.price, product.showPriceFrom)}
                         </span>
                       )}
+                      {!(isPremium && !product.priceVisible) ? (
+                        <InstallmentHint
+                          className="w-full text-xs text-muted-foreground"
+                          price={effectivePrice(product)}
+                          max={product.maxInstallments}
+                        />
+                      ) : null}
                       {(
                         product.module === "joias"
                           ? product.jewelryIsNewRelease
@@ -2713,12 +2721,39 @@ function StorefrontShelf({
                     )
                   : "Consulte o preço"}
               </p>
+              {product.priceVisible ? (
+                <InstallmentHint price={effectivePrice(product)} max={product.maxInstallments} />
+              ) : null}
             </div>
           </button>
         ))}
       </div>
     </section>
   );
+}
+
+function effectivePrice(product: {
+  module: string;
+  price: number;
+  jewelryOfferActive: boolean;
+  jewelryOfferExpiresAt: string | null;
+  jewelryOfferPrice: number | null;
+  sportsOfferActive: boolean;
+  sportsOfferPrice: number | null;
+}) {
+  if (
+    product.module === "joias" &&
+    isJewelryOfferCurrent(product.jewelryOfferActive, product.jewelryOfferExpiresAt) &&
+    product.jewelryOfferPrice !== null
+  )
+    return product.jewelryOfferPrice;
+  if (product.sportsOfferActive && product.sportsOfferPrice !== null) return product.sportsOfferPrice;
+  return product.price;
+}
+
+function InstallmentHint({ price, max, className }: { price: number; max: number; className?: string }) {
+  const label = installmentLabel(price, max);
+  return label ? <p className={className ?? "text-xs text-muted-foreground"}>{label}</p> : null;
 }
 
 function ProductDetail({
@@ -2930,6 +2965,15 @@ function ProductDetail({
                     : storefrontPrice(unitPrice, product.showPriceFrom)}
                 </span>
               )}
+              {!(isPremium && !product.priceVisible) ? (
+                <InstallmentHint
+                  className="w-full text-sm text-muted-foreground"
+                  price={
+                    effectivePrice(product) === product.price ? unitPrice : effectivePrice(product)
+                  }
+                  max={product.maxInstallments}
+                />
+              ) : null}
             </div>
           </div>
           {categoryName ? (

@@ -15,6 +15,13 @@
       "when": 1794329166912,
       "tag": "0001_pizzeria_delivery_radius",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796309118809,
+      "tag": "0002_add_product_max_installments",
+      "breakpoints": true
     }
   ]
 }
