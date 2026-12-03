@@ -106,9 +106,53 @@ export function getDefaultFashionOptionGroups(): ProductOptionDraft[] {
 
 export function getFashionEditOptionGroups(
   savedOptions: ProductOptionDraft[] | null | undefined,
+  legacyVariantLabels: readonly string[] = [],
 ): ProductOptionDraft[] {
   if (savedOptions?.length) {
     return savedOptions.map((option) => ({ name: option.name, values: [...option.values] }));
+  }
+  const normalize = (value: string) => value.trim().toLocaleLowerCase("pt-BR");
+  const colors = new Map(FASHION_COLOR_SUGGESTIONS.map((value) => [normalize(value), value]));
+  const sizes = new Map(FASHION_SIZE_SUGGESTIONS.map((value) => [normalize(value), value]));
+  const parsedVariants = legacyVariantLabels.map((label) => {
+    const normalizedLabel = normalize(label);
+    const size = sizes.get(normalizedLabel);
+    if (size) return { kind: "size" as const, size };
+    const color = colors.get(normalizedLabel);
+    if (color) return { kind: "color" as const, color };
+
+    const [rawColor, rawSize, ...extraParts] = label.split(/\s*\/\s*/);
+    if (!rawColor || !rawSize || extraParts.length) return null;
+    const combinationColor = colors.get(normalize(rawColor));
+    const combinationSize = sizes.get(normalize(rawSize));
+    return combinationColor && combinationSize
+      ? { kind: "combination" as const, color: combinationColor, size: combinationSize }
+      : null;
+  });
+  const validVariants = parsedVariants.filter(
+    (variant): variant is NonNullable<typeof variant> => variant !== null,
+  );
+  const kinds = new Set(validVariants.map((variant) => variant.kind));
+  if (validVariants.length === legacyVariantLabels.length && kinds.size === 1) {
+    const kind = validVariants[0]?.kind;
+    if (kind === "size") {
+      return [
+        { name: "Cor", values: [] },
+        { name: "Tamanho", values: [...new Set(validVariants.map((variant) => variant.size))] },
+      ];
+    }
+    if (kind === "color") {
+      return [
+        { name: "Cor", values: [...new Set(validVariants.map((variant) => variant.color))] },
+        { name: "Tamanho", values: [] },
+      ];
+    }
+    if (kind === "combination") {
+      return [
+        { name: "Cor", values: [...new Set(validVariants.map((variant) => variant.color))] },
+        { name: "Tamanho", values: [...new Set(validVariants.map((variant) => variant.size))] },
+      ];
+    }
   }
   return [
     { name: "Cor", values: [] },

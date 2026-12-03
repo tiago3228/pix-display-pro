@@ -83,6 +83,13 @@ export function getStoreNicheModule(category: string | null | undefined): StoreM
   return "roupas";
 }
 
+export function resolveProductModuleForEdit(
+  productModule: StoreModule | null | undefined,
+  storeModule: StoreModule,
+): StoreModule {
+  return productModule ?? storeModule;
+}
+
 /** Identifica lojas cujo módulo público principal é a pizzaria. */
 export function isPizzeriaStoreCategory(category: string | null | undefined): boolean {
   return getStoreNicheModule(category) === "pizzaria";

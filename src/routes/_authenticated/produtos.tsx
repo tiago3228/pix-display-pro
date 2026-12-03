@@ -42,6 +42,7 @@ import {
   isConfectioneryStoreCategory,
   isNeutralCategoryName,
   isPremiumSportswearStore,
+  resolveProductModuleForEdit,
   type StoreModule,
 } from "@/lib/store-niche";
 import { canOwnerEnableProductDelivery } from "@/lib/fashion-delivery";
@@ -247,7 +248,7 @@ function interpretProductText(
 
 type ProductRow = {
   id: string;
-  module: StoreModule;
+  module: StoreModule | null;
   name: string;
   description: string;
   service_estimated_time: string | null;
@@ -1225,6 +1226,10 @@ function Products() {
 
   const openEdit = useCallback(
     (product: ProductRow) => {
+      const productModule = resolveProductModuleForEdit(
+        product.module,
+        getStoreNicheModule(store?.category),
+      );
       setEditing(product);
       setImportedDiscovery(null);
       setConfectionerySuggestionsOpen(false);
@@ -1249,7 +1254,7 @@ function Products() {
           .then(({ data }) => setManualShoeModel(data?.name ?? ""));
       }
       setForm({
-        module: product.module ?? "roupas",
+        module: productModule,
         name: product.name,
         brand: product.brand ?? "",
         model: product.clothing_model ?? "",
@@ -1298,7 +1303,7 @@ function Products() {
         shoe_size: product.shoe_size ?? "",
         shoe_color: product.shoe_color ?? "",
         meal_period: product.meal_period ?? "both",
-        delivery_enabled: product.delivery_enabled ?? product.module === "marmitaria",
+        delivery_enabled: product.delivery_enabled ?? productModule === "marmitaria",
         jewelry_material: product.jewelry_material ?? "",
         jewelry_plating: product.jewelry_plating ?? "",
         jewelry_color: product.jewelry_color ?? "",
@@ -1349,8 +1354,11 @@ function Products() {
           .map((value) => value.value),
       }));
       setOptionGroups(
-        isFashionProductModule(product.module)
-          ? getFashionEditOptionGroups(savedOptionGroups)
+        isFashionProductModule(productModule)
+          ? getFashionEditOptionGroups(
+              savedOptionGroups,
+              product.product_variants.map((variant) => variant.label),
+            )
           : savedOptionGroups,
       );
       setOptionName(sortedOptions[0]?.name ?? "Tamanho");
