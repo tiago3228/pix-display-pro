@@ -20,6 +20,7 @@ import {
   TECHNOLOGY_STOREFRONT_DESCRIPTION,
 } from "@/lib/technology-storefront";
 import { Button } from "@/components/ui/button";
+import { StoreLogoPreview } from "@/components/storefront/StoreLogoPreview";
 
 type Store = NonNullable<Storefront>["store"];
 type Category = NonNullable<Storefront>["categories"][number];
@@ -87,30 +88,27 @@ export function TechnologyStorefrontTop({
   return (
     <>
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 pt-5 sm:pt-6">
-        <a href="#inicio" className="flex min-w-0 items-center gap-3" aria-label={store.name}>
-          <span
+        <div className="flex min-w-0 items-center gap-3">
+          <StoreLogoPreview
+            logo={store.logo}
+            storeName={store.name}
+            primaryColor={store.primary_color}
+            accentColor={store.accent_color}
             className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-card"
-            style={{ borderColor: store.accent_color }}
+          />
+          <a
+            href={`/s/${store.slug}`}
+            className="min-w-0"
+            aria-label={`Ir para a loja ${store.name}`}
           >
-            {store.logo ? (
-              <img
-                src={store.logo}
-                alt={`Logotipo de ${store.name}`}
-                className="size-full object-contain"
-              />
-            ) : (
-              <Cpu className="size-5" style={{ color: store.primary_color }} aria-hidden="true" />
-            )}
-          </span>
-          <span className="min-w-0">
             <span className="block whitespace-normal break-words text-sm font-bold leading-tight sm:text-base">
               {store.name}
             </span>
             <span className="block text-xs text-muted-foreground">
               Tecnologia e soluções digitais
             </span>
-          </span>
-        </a>
+          </a>
+        </div>
         <nav
           aria-label="Navegação da vitrine"
           className="hidden items-center gap-5 text-sm lg:flex"

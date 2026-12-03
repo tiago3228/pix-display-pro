@@ -84,6 +84,7 @@ import {
 } from "@/components/storefront/TechnologyStorefront";
 import { PremiumStorefrontNav } from "@/components/storefront/PremiumStorefrontNav";
 import { PublicPremiumSections } from "@/components/storefront/PublicPremiumSections";
+import { StoreLogoPreview } from "@/components/storefront/StoreLogoPreview";
 
 type StorePageLoaderData =
   | (PublicStorefrontPageData & {
@@ -876,14 +877,20 @@ export function StorePage() {
               <span className="hidden sm:inline">Vitrini</span>
             </Link>
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-              {store.logo ? (
-                <img
-                  src={store.logo}
-                  alt={`Logo de ${store.name}`}
-                  className="size-9 shrink-0 rounded-full object-cover"
-                />
-              ) : null}
-              <span className="truncate text-sm font-bold sm:text-base">{store.name}</span>
+              <StoreLogoPreview
+                logo={store.logo}
+                storeName={store.name}
+                primaryColor={store.primary_color}
+                accentColor={store.accent_color}
+                className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-card"
+              />
+              <a
+                href={`/s/${store.slug}`}
+                className="truncate text-sm font-bold hover:underline sm:text-base"
+                aria-label={`Ir para a loja ${store.name}`}
+              >
+                {store.name}
+              </a>
             </div>
             <nav
               aria-label="Navegação da loja"
@@ -1054,18 +1061,13 @@ export function StorePage() {
             id={isTechnology ? undefined : "contato"}
             className="surface vitrini-glow mt-4 flex items-start gap-4 p-4 sm:p-5"
           >
-            <div
-              className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-2xl font-bold text-white sm:size-20"
-              style={{
-                backgroundColor: store.primary_color,
-              }}
-            >
-              {store.logo ? (
-                <img src={store.logo} alt={store.name} className="size-full object-cover" />
-              ) : (
-                store.name.charAt(0)
-              )}
-            </div>
+            <StoreLogoPreview
+              logo={store.logo}
+              storeName={store.name}
+              primaryColor={store.primary_color}
+              accentColor={store.accent_color}
+              className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-card text-2xl font-bold text-white sm:size-20"
+            />
             <div className="min-w-0 flex-1">
               <p
                 className="mb-1 text-[10px] font-bold uppercase tracking-[0.22em]"
@@ -1073,7 +1075,11 @@ export function StorePage() {
               >
                 VITRINI • LOJA ONLINE
               </p>
-              <h1 className="truncate text-xl font-bold sm:text-2xl">{store.name}</h1>
+              <h1 className="truncate text-xl font-bold sm:text-2xl">
+                <a href={`/s/${store.slug}`} className="hover:underline">
+                  {store.name}
+                </a>
+              </h1>
               <p
                 className={cn(
                   "mt-1 text-sm text-muted-foreground",
@@ -2757,11 +2763,20 @@ function effectivePrice(product: {
     product.jewelryOfferPrice !== null
   )
     return product.jewelryOfferPrice;
-  if (product.sportsOfferActive && product.sportsOfferPrice !== null) return product.sportsOfferPrice;
+  if (product.sportsOfferActive && product.sportsOfferPrice !== null)
+    return product.sportsOfferPrice;
   return product.price;
 }
 
-function InstallmentHint({ price, max, className }: { price: number; max: number; className?: string }) {
+function InstallmentHint({
+  price,
+  max,
+  className,
+}: {
+  price: number;
+  max: number;
+  className?: string;
+}) {
   const label = installmentLabel(price, max);
   return label ? <p className={className ?? "text-xs text-muted-foreground"}>{label}</p> : null;
 }
