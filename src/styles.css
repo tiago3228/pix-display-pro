@@ -472,3 +472,157 @@
     display: none !important;
   }
 }
+ 
+/* Experiência mobile: ajustes compartilhados para painel e vitrines públicas. */
+@media (max-width: 767px) {
+  html,
+  body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    min-height: 100dvh;
+    overscroll-behavior-x: none;
+  }
+
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
+  }
+
+  /* Áreas de toque confortáveis sem alterar botões compactos/ícones. */
+  main button:not([data-slot="button"][data-size="icon"]),
+  main [role="button"]:not([data-size="icon"]) {
+    touch-action: manipulation;
+  }
+
+  main input,
+  main select,
+  main textarea,
+  [role="dialog"] input,
+  [role="dialog"] select,
+  [role="dialog"] textarea {
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  main input,
+  main select,
+  [role="dialog"] input,
+  [role="dialog"] select {
+    min-height: 2.75rem;
+  }
+
+  main textarea,
+  [role="dialog"] textarea {
+    min-height: 6rem;
+  }
+
+  /* Evita que formulários e tabelas criem rolagem horizontal na página. */
+  main > *,
+  main section,
+  main form {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  main table {
+    min-width: 36rem;
+  }
+
+  main [data-slot="table-container"],
+  main .overflow-x-auto,
+  main .overflow-auto {
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Diálogos cabem na tela e mantêm o conteúdo rolável acima do teclado. */
+  [role="dialog"],
+  [data-radix-dialog-content] {
+    width: min(calc(100vw - 1rem), 34rem);
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem - env(safe-area-inset-top));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  [data-radix-popper-content-wrapper] {
+    max-width: calc(100vw - 1rem);
+  }
+
+  /* Vitrines públicas: conteúdo fluido e controles sem cortes. */
+  .vitrini-storefront,
+  .fashion-premium-storefront {
+    width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  .vitrini-storefront input,
+  .vitrini-storefront select,
+  .vitrini-storefront textarea {
+    min-width: 0;
+    min-height: 2.75rem;
+  }
+
+  .fashion-product-card__body {
+    min-height: 0;
+  }
+
+  .fashion-product-card__body button,
+  .fashion-product-card__body select {
+    min-height: 2.75rem;
+  }
+
+  .fashion-collections__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fashion-collection-chip {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .fashion-collection-chip span {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 380px) {
+  .fashion-collections__grid {
+    gap: 0.5rem;
+  }
+
+  .fashion-collection-chip {
+    gap: 0.45rem;
+    padding: 0.5rem;
+  }
+
+  .fashion-collection-chip img {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .fashion-product-card__body {
+    padding: 0.625rem;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  button,
+  a,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .fashion-product-card:hover {
+    transform: none;
+  }
+}
+
