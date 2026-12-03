@@ -666,6 +666,34 @@ function MyStore() {
     }
   }
 
+  async function replaceBannerImage(bannerId: string, file: File) {
+    if (!store) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Selecione um arquivo de imagem.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("A imagem deve ter no máximo 10 MB.");
+      return;
+    }
+
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) throw new Error("Faça login novamente para enviar imagens.");
+      const imageUrl = await uploadAsset(userData.user.id, file);
+      const { error } = await supabase
+        .from("storefront_banners")
+        .update({ image_url: imageUrl })
+        .eq("id", bannerId)
+        .eq("store_id", store.id);
+      if (error) throw error;
+      await queryClient.invalidateQueries({ queryKey: ["storefront-banners", store.id] });
+      toast.success("Imagem do banner substituída. A descrição foi preservada.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível substituir a imagem.");
+    }
+  }
+
   async function saveBannerDraft() {
     if (!bannerDraft) return;
     const { error } = await supabase
@@ -1790,18 +1818,53 @@ function MyStore() {
               {banners.data.map((banner) => (
                 <div
                   key={banner.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border p-3"
+                  className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center"
                 >
-                  <div>
-                    <p className="text-sm font-medium">{banner.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Cópia editável · {banner.is_active ? "Ativo" : "Rascunho"}
+                  {isPro && defaultFashionStoreBanner ? (
+                    <div className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
+                      {banner.image_url ? (
+                        <img
+                          src={banner.image_url}
+                          alt={banner.title || "Miniatura do banner"}
+                          className="size-full object-cover"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <span className="px-2 text-center text-xs text-muted-foreground">
+                          Sem imagem
+                        </span>
+                      )}
+                    </div>
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">{banner.title || "Banner sem título"}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {banner.subtitle || "Sem descrição cadastrada"}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {banner.is_active ? "Ativo na vitrine" : "Rascunho"}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={banner.is_active ? "default" : "outline"}>
                       {banner.is_active ? "Ativo" : "Rascunho"}
                     </Badge>
+                    {isPro && defaultFashionStoreBanner ? (
+                      <label className="inline-flex cursor-pointer items-center rounded-md border px-3 py-2 text-xs font-medium hover:bg-accent">
+                        Substituir imagem
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          disabled={uploadingBannerImages}
+                          onChange={(event) => {
+                            const file = event.currentTarget.files?.[0];
+                            if (file) void replaceBannerImage(banner.id, file);
+                            event.currentTarget.value = "";
+                          }}
+                        />
+                      </label>
+                    ) : null}
                     <Button
                       type="button"
                       size="sm"
@@ -1812,7 +1875,7 @@ function MyStore() {
                         setBannerDraft({ ...draft });
                       }}
                     >
-                      Editar
+                      Editar descrição
                     </Button>
                   </div>
                 </div>
@@ -1957,8 +2020,9 @@ function MyStore() {
                 }}
               />
               <p className="text-xs text-muted-foreground">
-                Selecione uma ou mais imagens. Elas serão exibidas em sequência na vitrine; você
-                pode ativar ou desativar cada banner na seção “Banners”. Máximo de 10 MB por imagem.
+                Selecione uma ou mais imagens. Para lojas Premium de Roupas, Roupas Esportivas e
+                Roupas de Treino / Academia, cada imagem terá sua própria miniatura, descrição e
+                opção de substituição na lista de banners abaixo. Máximo de 10 MB por imagem.
               </p>
               {uploadingBannerImages ? (
                 <p className="text-xs font-medium" role="status">
