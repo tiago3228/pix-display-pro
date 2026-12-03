@@ -7,6 +7,7 @@ import {
   FASHION_SIZE_PRESETS,
   FASHION_SIZE_SUGGESTIONS,
   getDefaultFashionOptionGroups,
+  getFashionEditOptionGroups,
   getProductOptionVariantLabels,
   isFashionProductModule,
   mergeFashionSuggestions,
@@ -29,7 +30,20 @@ test("preselects the requested apparel colors and sizes", () => {
   assert.equal(FASHION_SIZE_SUGGESTIONS.includes("52"), true);
   assert.equal(FASHION_COLOR_SUGGESTIONS.includes("Preto"), true);
   assert.equal(FASHION_COLOR_SUGGESTIONS.includes("Off-white"), true);
+  assert.equal(FASHION_COLOR_SUGGESTIONS.includes("Dourado"), true);
   assert.equal(FASHION_COLLECTION_SUGGESTIONS.includes("Fitness"), true);
+});
+
+test("keeps saved apparel option selections when editing and exposes empty controls for legacy products", () => {
+  const savedOptions = [
+    { name: "Cor", values: ["Dourado"] },
+    { name: "Tamanho", values: ["M", "G"] },
+  ];
+  assert.deepEqual(getFashionEditOptionGroups(savedOptions), savedOptions);
+  assert.deepEqual(getFashionEditOptionGroups([]), [
+    { name: "Cor", values: [] },
+    { name: "Tamanho", values: [] },
+  ]);
 });
 
 test("creates one variant for every selected color and size pair", () => {

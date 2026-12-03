@@ -54,6 +54,7 @@ import {
   FASHION_SIZE_PRESETS,
   FASHION_SIZE_SUGGESTIONS,
   getDefaultFashionOptionGroups,
+  getFashionEditOptionGroups,
   mergeFashionSuggestions,
   getProductOptionVariantLabels,
   isFashionProductModule,
@@ -1341,13 +1342,16 @@ function Products() {
       const sortedOptions = [...(product.product_options ?? [])].sort(
         (a, b) => a.position - b.position,
       );
+      const savedOptionGroups = sortedOptions.map((option) => ({
+        name: option.name,
+        values: [...option.product_option_values]
+          .sort((a, b) => a.position - b.position)
+          .map((value) => value.value),
+      }));
       setOptionGroups(
-        sortedOptions.map((option) => ({
-          name: option.name,
-          values: [...option.product_option_values]
-            .sort((a, b) => a.position - b.position)
-            .map((value) => value.value),
-        })),
+        isFashionProductModule(product.module)
+          ? getFashionEditOptionGroups(savedOptionGroups)
+          : savedOptionGroups,
       );
       setOptionName(sortedOptions[0]?.name ?? "Tamanho");
       setOrderTiers(
@@ -3755,12 +3759,13 @@ function Products() {
                   Adicionar
                 </Button>
               </div>
-              {!editing && isFashionProductModule(form.module) && optionGroups.length > 0 ? (
+              {isFashionProductModule(form.module) &&
+              optionGroups.some((option) => option.name === "Cor" || option.name === "Tamanho") ? (
                 <div className="space-y-3 rounded-md bg-muted/40 p-3">
                   <p className="text-sm font-medium">Opções pré-selecionadas</p>
                   <p className="text-xs text-muted-foreground">
-                    Desmarque os tamanhos ou as cores que não vende. As combinações serão
-                    atualizadas automaticamente.
+                    Marque os tamanhos e as cores que você vende. Ao editar, combinações mantidas
+                    preservam preço e estoque.
                   </p>
                   <p className="text-xs text-muted-foreground">
                     Preencha o preço e o estoque de cada combinação; variações com estoque zero não
