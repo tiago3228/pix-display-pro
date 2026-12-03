@@ -34,6 +34,28 @@ test("preselects the requested apparel colors and sizes", () => {
   assert.equal(FASHION_COLLECTION_SUGGESTIONS.includes("Fitness"), true);
 });
 
+test("oferece as novas cores e padrões de moda como sugestões pré-cadastradas", () => {
+  for (const value of [
+    "Vinho",
+    "Bordô",
+    "Caramelo",
+    "Rosa bebê",
+    "Azul bebê",
+    "Areia",
+    "Terra Cota",
+    "Poá",
+    "Jeans",
+    "Listrado",
+    "Xadrez",
+    "Bicolor",
+    "Florido",
+    "Bordado",
+    "Tricô",
+  ]) {
+    assert.equal(FASHION_COLOR_SUGGESTIONS.includes(value), true, value);
+  }
+});
+
 test("keeps saved apparel option selections when editing and exposes empty controls for legacy products", () => {
   const savedOptions = [
     { name: "Cor", values: ["Dourado"] },
