@@ -332,6 +332,15 @@ export const getStorefront = createServerFn({ method: "GET" })
 
     if (!store) return null;
     const activeModule = getStoreNicheModule(store.category);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: premiumStore } = await supabaseAdmin
+      .from("stores")
+      .select("is_premium")
+      .eq("id", store.id)
+      .maybeSingle();
+    const isPremiumStore = Boolean(
+      (store as typeof store & { is_premium?: boolean }).is_premium ?? premiumStore?.is_premium,
+    );
 
     const [{ data: categories }, { data: productsRaw }] = await Promise.all([
       supabase
@@ -487,7 +496,6 @@ export const getStorefront = createServerFn({ method: "GET" })
         : Promise.resolve({ data: [] as never[] }),
     ]);
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as unknown as AdminDb & LooseDb;
     const [{ data: assetOwner }, pizzeriaRaw, fashionDeliveryAvailable] = await Promise.all([
       supabaseAdmin.from("stores").select("owner_id").eq("id", store.id).maybeSingle(),
@@ -604,7 +612,7 @@ export const getStorefront = createServerFn({ method: "GET" })
         max_installments: store.max_installments,
         min_installment_amount: Number(store.min_installment_amount),
         // A migration pública adiciona a flag antes da atualização dos tipos gerados.
-        is_premium: Boolean((store as typeof store & { is_premium?: boolean }).is_premium),
+        is_premium: isPremiumStore,
       },
       categories: populatedCategories.map((c) => {
         const category = c as unknown as {
