@@ -46,6 +46,27 @@ test("keeps saved apparel option selections when editing and exposes empty contr
   ]);
 });
 
+test("infers preselected sizes from legacy variant labels without changing their order", () => {
+  assert.deepEqual(getFashionEditOptionGroups([], ["P", "M", "G"]), [
+    { name: "Cor", values: [] },
+    { name: "Tamanho", values: ["P", "M", "G"] },
+  ]);
+});
+
+test("infers legacy color and size combinations when every label is recognized", () => {
+  assert.deepEqual(getFashionEditOptionGroups([], ["Preto / P", "Preto / M"]), [
+    { name: "Cor", values: ["Preto"] },
+    { name: "Tamanho", values: ["P", "M"] },
+  ]);
+});
+
+test("does not guess option selections for unknown or ambiguous legacy labels", () => {
+  assert.deepEqual(getFashionEditOptionGroups([], ["P", "Sob medida"]), [
+    { name: "Cor", values: [] },
+    { name: "Tamanho", values: [] },
+  ]);
+});
+
 test("creates one variant for every selected color and size pair", () => {
   const labels = getProductOptionVariantLabels(getDefaultFashionOptionGroups());
   assert.equal(labels.length, 24);

@@ -5,6 +5,7 @@ import {
   getStoreModuleLabel,
   getStoreNicheModule,
   getStoreNicheLabel,
+  resolveProductModuleForEdit,
   isConfectioneryStoreCategory,
   isFashionStoreCategory,
   isGuidedPremiumProductFlowEligible,
@@ -28,6 +29,12 @@ test("o módulo cafeteria aparece com o rótulo Bolos no Pote & Doces na loja de
   );
   assert.equal(getStoreModuleLabel("Doces", "cafeteria"), "🍰 Bolos no Pote & Doces");
   assert.equal(getStoreNicheLabel("Confeitaria"), "🍰 Bolos no Pote & Doces");
+});
+
+test("produtos legados sem módulo usam o módulo da loja ao editar", () => {
+  assert.equal(resolveProductModuleForEdit(null, getStoreNicheModule("Roupas")), "roupas");
+  assert.equal(resolveProductModuleForEdit(undefined, getStoreNicheModule("Roupas")), "roupas");
+  assert.equal(resolveProductModuleForEdit("roupas_esportivas", "roupas"), "roupas_esportivas");
 });
 
 test("Cafeteria mantém seu rótulo para lojas de cafeteria", () => {
