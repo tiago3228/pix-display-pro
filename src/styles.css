@@ -626,3 +626,91 @@
   }
 }
 
+
+
+/* Direção visual editorial inspirada em boutiques de moda.
+   Limitada às vitrines públicas Premium das três categorias de vestuário. */
+.fashion-premium-storefront .fashion-announcement-bar {
+  display: flex;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  padding: 0.35rem 1rem;
+  background: var(--store-text, #211d1a);
+  color: var(--store-menu, #fff);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-align: center;
+}
+.fashion-premium-storefront .fashion-premium-nav {
+  border-bottom-color: var(--fashion-line);
+  box-shadow: 0 5px 22px rgb(30 24 20 / 5%);
+}
+.fashion-premium-storefront .fashion-hero__media {
+  background-size: cover;
+  background-position: center;
+}
+.fashion-premium-storefront .fashion-hero__overlay {
+  background: linear-gradient(90deg, rgb(20 17 15 / 62%) 0%, rgb(20 17 15 / 24%) 55%, rgb(20 17 15 / 4%) 100%);
+}
+.fashion-premium-storefront .fashion-product-card {
+  border-radius: 0.35rem;
+  border-color: transparent;
+  background: var(--store-cards, #fff);
+  box-shadow: none;
+}
+.fashion-premium-storefront .fashion-product-card:hover {
+  box-shadow: 0 12px 30px rgb(30 24 20 / 10%);
+  transform: translateY(-2px);
+}
+.fashion-premium-storefront .fashion-product-card__media {
+  aspect-ratio: 3 / 4;
+}
+.fashion-premium-storefront .fashion-product-card__body {
+  padding: 1rem 0.85rem 1.15rem;
+}
+.fashion-premium-storefront .fashion-product-card__body h2 {
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.fashion-premium-storefront .fashion-product-card__body .text-base {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.fashion-premium-storefront .fashion-collections {
+  border-radius: 0;
+  background: transparent;
+  padding-inline: 0;
+}
+.fashion-premium-storefront .fashion-collection-chip {
+  border-radius: 0.25rem;
+  background: var(--store-cards, #fff);
+  border: 1px solid var(--fashion-line);
+}
+.fashion-premium-storefront .fashion-search-wrap input {
+  border-radius: 0.2rem;
+  box-shadow: none;
+}
+.fashion-premium-storefront .fashion-storefront-footer {
+  margin-top: 4rem;
+}
+@media (max-width: 639px) {
+  .fashion-premium-storefront .fashion-announcement-bar {
+    gap: 0.45rem;
+    min-height: 1.85rem;
+    font-size: 0.52rem;
+    letter-spacing: 0.08em;
+  }
+  .fashion-premium-storefront .fashion-hero__media {
+    min-height: 25rem;
+  }
+  .fashion-premium-storefront .fashion-hero__overlay {
+    background: linear-gradient(180deg, rgb(20 17 15 / 12%) 0%, rgb(20 17 15 / 72%) 100%);
+  }
+  .fashion-premium-storefront .fashion-product-card__body {
+    padding: 0.7rem 0.6rem 0.9rem;
+  }
+}

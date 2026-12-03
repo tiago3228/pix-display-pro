@@ -579,12 +579,10 @@ export function StorePage() {
     visibleFashionHeroContent?.subtitle ||
     store.welcome_message ||
     "Descubra peças escolhidas para o seu estilo.";
-  // Nas três categorias de moda Premium, usamos a arte editorial padrão do nicho
-  // para evitar que banners antigos ou fotos pessoais substituam a identidade visual.
+  // Preserva sempre o banner configurado pelo lojista; a arte do nicho é apenas fallback.
   const fashionDefaultBanner = getFashionStoreDefaultBanner(store.category);
-  const mainStorefrontBanner = isFashionPremium
-    ? fashionDefaultBanner
-    : store.banner || data.sports.settings?.banner_url || fashionDefaultBanner;
+  const mainStorefrontBanner =
+    store.banner || (isFashionPremium ? fashionDefaultBanner : data.sports.settings?.banner_url || fashionDefaultBanner);
   const storefrontWidth = isTechnology
     ? "max-w-6xl"
     : isFashionStorefront

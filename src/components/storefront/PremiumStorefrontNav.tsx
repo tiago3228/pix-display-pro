@@ -22,6 +22,13 @@ export function PremiumStorefrontNav({
   if (variant === "fashion") {
     return (
       <header className="fashion-premium-nav sticky top-0 z-40 border-b backdrop-blur-xl">
+        <div className="fashion-announcement-bar">
+          <span>NOVIDADES E LANÇAMENTOS</span>
+          <span aria-hidden="true">•</span>
+          <span>ENCONTRE SEU PRÓXIMO LOOK</span>
+          <span aria-hidden="true">•</span>
+          <span>ATENDIMENTO PELO WHATSAPP</span>
+        </div>
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex min-h-[4.25rem] items-center gap-3">
             <a
