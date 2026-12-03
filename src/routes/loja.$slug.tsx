@@ -65,7 +65,6 @@ import {
 import { isJewelryOfferCurrent } from "@/lib/jewelry";
 import { missingOptionsMessage } from "@/lib/product-options";
 import { EncomendaDialog } from "@/components/EncomendaDialog";
-import { BackButton } from "@/components/BackButton";
 import { PizzeriaBuilder } from "@/components/PizzeriaBuilder";
 import { quoteDelivery } from "@/lib/delivery.functions";
 import { getPublicPremiumSections } from "@/lib/premium-storefront.functions";
@@ -940,9 +939,6 @@ export function StorePage() {
         />
       ) : null}
       {isPremium && !isTechnology ? <PremiumStorefrontNav store={store} /> : null}
-      <div className={cn("mx-auto px-4 pt-3", storefrontWidth, isTechnology && "hidden")}>
-        <BackButton fallbackTo="/" label="Voltar" variant="outline" className="bg-background/90" />
-      </div>
       <header
         id={isTechnology ? undefined : "inicio"}
         className={cn("relative", isTechnology && "hidden")}
