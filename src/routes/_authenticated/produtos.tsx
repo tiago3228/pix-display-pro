@@ -1313,6 +1313,25 @@ function Products() {
     );
   }
 
+  function addVariant() {
+    if (optionGroups.length > 0) {
+      setOptionGroups([]);
+      setOptionName("Variação");
+      setVariants((current) => [
+        ...current,
+        { label: "", price: "", stock: "", sku: "", image_url: null },
+      ]);
+      toast.info(
+        "As combinações atuais foram mantidas. Agora você pode editar os nomes e adicionar variações manualmente.",
+      );
+      return;
+    }
+    setVariants((current) => [
+      ...current,
+      { label: "", price: "", stock: "", sku: "", image_url: null },
+    ]);
+  }
+
   async function save() {
     if (!store) {
       toast.error("Crie sua loja antes de cadastrar produtos.");
@@ -3491,27 +3510,27 @@ function Products() {
                   <p className="text-xs text-muted-foreground">
                     Ex.: tamanhos, volumes, sabores ou cores com preço e estoque próprios.
                   </p>
+                  <p className="text-xs text-muted-foreground">
+                    SKU é um código interno opcional para identificar a variação (ex.: CAM-PRETA-P);
+                    não aparece para o cliente.
+                  </p>
                 </div>
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={optionGroups.length > 0}
+                  aria-label="Adicionar variação"
                   title={
                     optionGroups.length > 0
-                      ? "Desmarque opções para remover combinações"
+                      ? "Adicionar uma variação personalizada; as combinações atuais ficarão editáveis"
                       : undefined
                   }
-                  onClick={() =>
-                    setVariants([
-                      ...variants,
-                      { label: "", price: "", stock: "", sku: "", image_url: null },
-                    ])
-                  }
+                  onClick={addVariant}
                 >
                   <Plus className="size-4" />
+                  Adicionar
                 </Button>
               </div>
-              {!editing && isFashionProductModule(form.module) ? (
+              {!editing && isFashionProductModule(form.module) && optionGroups.length > 0 ? (
                 <div className="space-y-3 rounded-md bg-muted/40 p-3">
                   <p className="text-sm font-medium">Opções pré-selecionadas</p>
                   <p className="text-xs text-muted-foreground">
@@ -3555,6 +3574,11 @@ function Products() {
                   ))}
                 </div>
               ) : null}
+              {!editing && isFashionProductModule(form.module) && optionGroups.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Modo manual: as combinações existentes foram mantidas como variações editáveis.
+                </p>
+              ) : null}
               {variants.length && optionGroups.length === 0 ? (
                 <div className="space-y-1.5">
                   <Label>Nome do grupo</Label>
@@ -3583,6 +3607,7 @@ function Products() {
                     />
                     <Input
                       placeholder="SKU (opcional)"
+                      title="Código interno opcional para identificar esta variação."
                       value={variant.sku}
                       onChange={(e) => {
                         const next = [...variants];
