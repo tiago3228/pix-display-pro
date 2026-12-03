@@ -77,6 +77,19 @@ export const FASHION_BRAND_SUGGESTIONS = [
   "Sem marca",
 ] as const;
 
+export function mergeFashionSuggestions(
+  defaults: readonly string[],
+  customValues: readonly string[] | null | undefined,
+): string[] {
+  const merged = new Map<string, string>();
+  for (const rawValue of [...defaults, ...(customValues ?? [])]) {
+    const value = rawValue.trim();
+    const normalized = value.toLocaleLowerCase("pt-BR");
+    if (value && !merged.has(normalized)) merged.set(normalized, value);
+  }
+  return [...merged.values()];
+}
+
 export type ProductOptionDraft = { name: string; values: string[] };
 
 export function isFashionProductModule(module: string) {

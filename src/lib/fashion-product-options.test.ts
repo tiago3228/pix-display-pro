@@ -9,6 +9,7 @@ import {
   getDefaultFashionOptionGroups,
   getProductOptionVariantLabels,
   isFashionProductModule,
+  mergeFashionSuggestions,
   setProductOptionValues,
   toggleProductOptionValue,
 } from "./fashion-product-options.ts";
@@ -76,4 +77,13 @@ test("provides apparel defaults only for apparel modules", () => {
   assert.equal(isFashionProductModule("roupas_esportivas"), true);
   assert.equal(isFashionProductModule("roupas_treino"), true);
   assert.equal(isFashionProductModule("calcados"), false);
+});
+
+test("merges saved store suggestions without blanks or case-insensitive duplicates", () => {
+  assert.deepEqual(mergeFashionSuggestions(["P", "M"], ["  G  ", "p", "", "   ", "Especial"]), [
+    "P",
+    "M",
+    "G",
+    "Especial",
+  ]);
 });

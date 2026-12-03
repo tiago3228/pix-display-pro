@@ -54,6 +54,7 @@ import {
   FASHION_SIZE_PRESETS,
   FASHION_SIZE_SUGGESTIONS,
   getDefaultFashionOptionGroups,
+  mergeFashionSuggestions,
   getProductOptionVariantLabels,
   isFashionProductModule,
   setProductOptionValues,
@@ -709,7 +710,9 @@ function Products() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("clothing_store_settings")
-        .select("store_id,sell_clothing,sell_accessories,sell_shoes")
+        .select(
+          "store_id,sell_clothing,sell_accessories,sell_shoes,custom_sizes,custom_colors,custom_collections",
+        )
         .eq("store_id", store!.id)
         .maybeSingle();
       if (error) throw error;
@@ -719,6 +722,9 @@ function Products() {
           sell_clothing: true,
           sell_accessories: false,
           sell_shoes: false,
+          custom_sizes: [],
+          custom_colors: [],
+          custom_collections: [],
         }
       );
     },
@@ -738,6 +744,19 @@ function Products() {
     }
     await queryClient.invalidateQueries({ queryKey: ["clothing-settings", store.id] });
   }
+
+  const clothingSizeOptions = mergeFashionSuggestions(
+    FASHION_SIZE_SUGGESTIONS,
+    clothingSettings?.custom_sizes,
+  );
+  const clothingColorOptions = mergeFashionSuggestions(
+    FASHION_COLOR_SUGGESTIONS,
+    clothingSettings?.custom_colors,
+  );
+  const clothingCollectionOptions = mergeFashionSuggestions(
+    FASHION_COLLECTION_SUGGESTIONS,
+    clothingSettings?.custom_collections,
+  );
 
   const { data: products } = useQuery({
     queryKey: [
@@ -1071,7 +1090,22 @@ function Products() {
               : currentCategoryModule();
     setForm({ ...emptyForm, module, delivery_enabled: module === "marmitaria" });
     const initialOptionGroups = isFashionProductModule(module)
-      ? getDefaultFashionOptionGroups()
+      ? [
+          {
+            name: "Cor",
+            values: mergeFashionSuggestions(
+              [...getDefaultFashionOptionGroups()[0]!.values],
+              clothingSettings?.custom_colors,
+            ),
+          },
+          {
+            name: "Tamanho",
+            values: mergeFashionSuggestions(
+              [...getDefaultFashionOptionGroups()[1]!.values],
+              clothingSettings?.custom_sizes,
+            ),
+          },
+        ]
       : [];
     setOptionGroups(initialOptionGroups);
     setOptionName("Tamanho");
@@ -3317,7 +3351,7 @@ function Products() {
                           onChange={(event) => setForm({ ...form, collection: event.target.value })}
                         />
                         <datalist id="fashion-collection-suggestions">
-                          {FASHION_COLLECTION_SUGGESTIONS.map((collection) => (
+                          {clothingCollectionOptions.map((collection) => (
                             <option key={collection} value={collection} />
                           ))}
                         </datalist>
@@ -3745,7 +3779,7 @@ function Products() {
                             Várias cores selecionadas abaixo
                           </SelectItem>
                         ) : null}
-                        {FASHION_COLOR_SUGGESTIONS.map((color) => (
+                        {clothingColorOptions.map((color) => (
                           <SelectItem key={color} value={color}>
                             {color}
                           </SelectItem>
@@ -3758,8 +3792,8 @@ function Products() {
                     </p>
                   </div>
                   {[
-                    { name: "Cor", values: FASHION_COLOR_SUGGESTIONS },
-                    { name: "Tamanho", values: FASHION_SIZE_SUGGESTIONS },
+                    { name: "Cor", values: clothingColorOptions },
+                    { name: "Tamanho", values: clothingSizeOptions },
                   ].map((group) => (
                     <fieldset key={group.name} className="space-y-2">
                       <legend className="text-xs font-medium">{group.name}</legend>
