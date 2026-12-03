@@ -11,6 +11,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizePhone } from "@/lib/format";
 import { isJewelryOfferCurrent } from "@/lib/jewelry";
 import { deliveryTotal } from "./delivery";
+import { canUseManualPremiumDelivery } from "./fashion-delivery";
 import { filterCategoriesWithProducts } from "./storefront-visibility";
 import {
   hasStoreProAccess,
@@ -874,6 +875,7 @@ function mapPizzeria(
 
 const orderSchema = z.object({
   storeId: z.string().uuid(),
+  fulfillmentType: z.enum(["delivery", "pickup"]).default("pickup"),
   customerName: z.string().max(120).optional().default(""),
   customerWhatsapp: z.string().max(30).optional().default(""),
   note: z.string().max(500).optional().default(""),
@@ -949,7 +951,40 @@ export const submitOrder = createServerFn({ method: "POST" })
     let deliverySettingsUpdatedAt: string | null = null;
     let deliveryConfigSource: "legacy" | "generic" | null = null;
     const hasPizzeriaItems = data.items.some((i) => i.pizza || i.addonId);
+    const isPizzeriaDeliveryStore = isPizzeriaStoreCategory(store.category);
     const isFashionDeliveryStore = isFashionStoreCategory(store.category);
+    const requestingDelivery = data.fulfillmentType === "delivery";
+    const isMarmitariaDeliveryStore = String(store.category ?? "")
+      .toLowerCase()
+      .includes("marmit");
+    if (requestingDelivery && !data.deliveryAddress) {
+      throw new Error("Informe o endereço completo para solicitar entrega.");
+    }
+    if (data.deliveryAddress) {
+      const address = data.deliveryAddress;
+      if (!/^\d{8}$/.test(address.cep.replace(/\D/g, ""))) {
+        throw new Error("Informe um CEP válido para o endereço de entrega.");
+      }
+      if (
+        ![address.address, address.number, address.neighborhood, address.city, address.state].every(
+          (value) => value.trim(),
+        )
+      ) {
+        throw new Error("Preencha o endereço completo de entrega.");
+      }
+    }
+    if (requestingDelivery && isPizzeriaDeliveryStore && !hasPizzeriaItems) {
+      throw new Error("A entrega desta loja exige um item do cardápio da pizzaria.");
+    }
+    if (
+      requestingDelivery &&
+      !isFashionDeliveryStore &&
+      !isPizzeriaDeliveryStore &&
+      !isMarmitariaDeliveryStore &&
+      !canUseManualPremiumDelivery(hasProAccess, store.category)
+    ) {
+      throw new Error("A entrega sem cotação está disponível apenas para lojas Premium.");
+    }
     if (hasPizzeriaItems) {
       const { data: moduleRow, error: moduleError } = await admin
         .from("store_modules")
@@ -961,18 +996,8 @@ export const submitOrder = createServerFn({ method: "POST" })
       if (moduleError || !moduleRow || !hasProAccess) {
         throw new Error("O cardápio da pizzaria está indisponível.");
       }
-      if (data.deliveryAddress) {
-        const address = data.deliveryAddress;
-        if (
-          ![
-            address.address,
-            address.number,
-            address.neighborhood,
-            address.city,
-            address.state,
-          ].every((v) => v.trim())
-        )
-          throw new Error("Preencha o endereço completo de entrega.");
+      if (requestingDelivery) {
+        const address = data.deliveryAddress!;
         const result = await quoteForStore(admin, store.id, address.cep);
         if (!result.allowed) throw new Error("Não atendemos entrega neste CEP.");
         deliveryFee = result.fee;
@@ -1051,7 +1076,20 @@ export const submitOrder = createServerFn({ method: "POST" })
         subtotal: Number((unitPrice * item.quantity).toFixed(2)),
       };
     });
-    if (data.deliveryAddress && isFashionDeliveryStore) {
+    if (
+      requestingDelivery &&
+      isMarmitariaDeliveryStore &&
+      (productItems.length !== data.items.length ||
+        productItems.some((item) => {
+          const product = products.find(
+            (row) => row.id === item.productId && row.store_id === store.id,
+          );
+          return !product?.delivery_enabled;
+        }))
+    ) {
+      throw new Error("Há itens neste pedido sem entrega habilitada. Escolha retirada.");
+    }
+    if (requestingDelivery && isFashionDeliveryStore) {
       if (!hasProAccess)
         throw new Error("A entrega está disponível apenas para lojas com acesso PRO.");
       if (
@@ -1065,7 +1103,7 @@ export const submitOrder = createServerFn({ method: "POST" })
       ) {
         throw new Error("Há itens neste pedido sem entrega habilitada. Escolha retirada.");
       }
-      const address = data.deliveryAddress;
+      const address = data.deliveryAddress!;
       if (
         ![address.address, address.number, address.neighborhood, address.city, address.state].every(
           (value) => value.trim(),
@@ -1195,8 +1233,8 @@ export const submitOrder = createServerFn({ method: "POST" })
           delivery_state: data.deliveryAddress?.state ?? null,
           delivery_fee: deliveryFee,
           delivery_distance_km: deliveryDistance,
-          fulfillment_type: data.deliveryAddress ? "delivery" : "pickup",
-          delivery_quote_required: Boolean(data.deliveryAddress && deliveryConfigSource),
+          fulfillment_type: data.fulfillmentType,
+          delivery_quote_required: Boolean(requestingDelivery && deliveryConfigSource),
           delivery_config_source: deliveryConfigSource,
           delivery_settings_updated_at: deliverySettingsUpdatedAt,
           total,

@@ -45,6 +45,16 @@ import {
   type StoreModule,
 } from "@/lib/store-niche";
 import { canOwnerEnableProductDelivery } from "@/lib/fashion-delivery";
+import { getMissingClothingCategories } from "@/lib/clothing-categories";
+import {
+  FASHION_COLOR_PRESETS,
+  FASHION_SIZE_PRESETS,
+  getDefaultFashionOptionGroups,
+  getProductOptionVariantLabels,
+  isFashionProductModule,
+  toggleProductOptionValue,
+  type ProductOptionDraft,
+} from "@/lib/fashion-product-options";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,6 +77,9 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/produtos")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    productId: typeof search["productId"] === "string" ? search["productId"] : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Produtos | Vitrini" },
@@ -252,6 +265,12 @@ type ProductRow = {
     stock: number;
     sku?: string | null;
     image_url?: string | null;
+  }[];
+  product_options: {
+    id: string;
+    name: string;
+    position: number;
+    product_option_values: { value: string; position: number }[];
   }[];
   order_enabled: boolean;
   order_unit_price: number | null;
@@ -467,6 +486,7 @@ function CategoryImagePreview({ path }: { path: string | null | undefined }) {
 }
 
 function Products() {
+  const { productId } = Route.useSearch();
   const { data: store } = useMyStore();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -474,13 +494,16 @@ function Products() {
   const [form, setForm] = useState(emptyForm);
   const [variants, setVariants] = useState<VariantDraft[]>([]);
   const [optionName, setOptionName] = useState("Tamanho");
+  const [optionGroups, setOptionGroups] = useState<ProductOptionDraft[]>([]);
   const [orderTiers, setOrderTiers] = useState<OrderTierDraft[]>([]);
   const [photos, setPhotos] = useState<string[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [seedingConfectioneryCatalog, setSeedingConfectioneryCatalog] = useState(false);
+  const attemptedClothingCategorySeeds = useRef(new Set<string>());
   const [failedConfectioneryStoreId, setFailedConfectioneryStoreId] = useState<string | null>(null);
   const attemptedConfectioneryStores = useRef(new Set<string>());
+  const autoOpenedProductId = useRef<string | null>(null);
   const [newCategory, setNewCategory] = useState("");
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [editingCategoryName, setEditingCategoryName] = useState("");
@@ -682,7 +705,7 @@ function Products() {
       let query = supabase
         .from("products")
         .select(
-          "id, module, name, description, service_estimated_time, price, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, stock, track_stock, has_variants, is_available, is_hidden, is_featured, image_url, category_id, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_original_price, sports_offer_price, sports_offer_percent, sports_is_customized, sports_offer_active, meal_period, delivery_enabled, shoe_brand_id, shoe_model_id, shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_offer_active, jewelry_original_price, jewelry_offer_price, jewelry_offer_percent, jewelry_offer_expires_at, product_variants(id, label, price, stock, sku, image_url), product_order_tiers(min_quantity, unit_price)",
+          "id, module, name, description, service_estimated_time, price, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, stock, track_stock, has_variants, is_available, is_hidden, is_featured, image_url, category_id, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_original_price, sports_offer_price, sports_offer_percent, sports_is_customized, sports_offer_active, meal_period, delivery_enabled, shoe_brand_id, shoe_model_id, shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_offer_active, jewelry_original_price, jewelry_offer_price, jewelry_offer_percent, jewelry_offer_expires_at, product_variants(id, label, price, stock, sku, image_url), product_options(id, name, position, product_option_values(value, position)), product_order_tiers(min_quantity, unit_price)",
         )
         .eq("store_id", store!.id);
       if (!guidedProductOpen) {
@@ -850,6 +873,95 @@ function Products() {
     void ensureConfectioneryCatalog(store.id);
   }, [store?.id, store?.plan, isConfectioneryStore, ensureConfectioneryCatalog]);
 
+  const ensureClothingCategories = useCallback(
+    async (storeId: string, module: StoreModule) => {
+      const seedMissingCategories = async () => {
+        const { data: existing, error: readError } = await supabase
+          .from("categories")
+          .select("name, position")
+          .eq("store_id", storeId)
+          .eq("module", module);
+        if (readError) throw readError;
+
+        const missingNames = getMissingClothingCategories(
+          module,
+          (existing ?? []).map((category) => category.name),
+        );
+        if (!missingNames.length) return 0;
+
+        const nextPosition =
+          Math.max(-1, ...(existing ?? []).map((category) => category.position ?? -1)) + 1;
+        const rows = missingNames.map((name, index) => ({
+          store_id: storeId,
+          name,
+          module,
+          position: nextPosition + index,
+        }));
+        const { error: insertError } = await supabase.from("categories").insert(rows as never);
+        if (!insertError) return rows.length;
+        if (insertError.code !== "23505") throw insertError;
+
+        // Outra aba pode ter inserido as mesmas categorias entre a leitura e a gravação.
+        const { data: latest, error: latestReadError } = await supabase
+          .from("categories")
+          .select("name, position")
+          .eq("store_id", storeId)
+          .eq("module", module);
+        if (latestReadError) throw latestReadError;
+        const stillMissing = getMissingClothingCategories(
+          module,
+          (latest ?? []).map((category) => category.name),
+        );
+        if (!stillMissing.length) return 0;
+        const retryPosition =
+          Math.max(-1, ...(latest ?? []).map((category) => category.position ?? -1)) + 1;
+        const { error: retryError } = await supabase.from("categories").insert(
+          stillMissing.map((name, index) => ({
+            store_id: storeId,
+            name,
+            module,
+            position: retryPosition + index,
+          })) as never,
+        );
+        if (retryError) throw retryError;
+        return stillMissing.length;
+      };
+
+      try {
+        const insertedCount =
+          typeof navigator !== "undefined" && navigator.locks
+            ? await navigator.locks.request(
+                `vitrini-clothing-categories:${storeId}:${module}`,
+                seedMissingCategories,
+              )
+            : await seedMissingCategories();
+        await queryClient.invalidateQueries({ queryKey: ["categories", storeId] });
+        if (insertedCount) {
+          toast.success(`${insertedCount} categorias iniciais foram preparadas para sua loja.`);
+        }
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : typeof error === "object" && error !== null && "message" in error
+              ? String(error.message)
+              : "erro inesperado";
+        toast.error(`Não foi possível preparar as categorias de vestuário: ${message}`);
+      }
+    },
+    [queryClient],
+  );
+
+  useEffect(() => {
+    if (!store?.id || store.plan !== "pro") return;
+    const module = getStoreNicheModule(store.category);
+    if (!isFashionProductModule(module)) return;
+    const seedKey = `${store.id}:${module}`;
+    if (attemptedClothingCategorySeeds.current.has(seedKey)) return;
+    attemptedClothingCategorySeeds.current.add(seedKey);
+    void ensureClothingCategories(store.id, module);
+  }, [store?.id, store?.plan, store?.category, ensureClothingCategories]);
+
   const { data: sportsNodes } = useQuery<SportsNode[]>({
     queryKey: ["sports-nodes", store?.id],
     enabled: Boolean(store?.id && store.plan === "pro" && sportsCatalogEnabled),
@@ -899,7 +1011,20 @@ function Products() {
               ? "cafeteria"
               : currentCategoryModule();
     setForm({ ...emptyForm, module, delivery_enabled: module === "marmitaria" });
-    setVariants([]);
+    const initialOptionGroups = isFashionProductModule(module)
+      ? getDefaultFashionOptionGroups()
+      : [];
+    setOptionGroups(initialOptionGroups);
+    setOptionName("Tamanho");
+    setVariants(
+      getProductOptionVariantLabels(initialOptionGroups).map((label) => ({
+        label,
+        price: "",
+        stock: "",
+        sku: "",
+        image_url: null,
+      })),
+    );
     setOrderTiers([]);
     setPhotos([]);
     setSportsNodeId("none");
@@ -979,7 +1104,20 @@ function Products() {
       is_hidden: selectedCatalogSuggestion ? true : emptyForm.is_hidden,
       category_id: guidedCategoryId,
     });
-    setVariants([]);
+    const initialOptionGroups = isFashionProductModule(guidedModule)
+      ? getDefaultFashionOptionGroups()
+      : [];
+    setOptionGroups(initialOptionGroups);
+    setOptionName("Tamanho");
+    setVariants(
+      getProductOptionVariantLabels(initialOptionGroups).map((label) => ({
+        label,
+        price: "",
+        stock: "",
+        sku: "",
+        image_url: null,
+      })),
+    );
     setOrderTiers([]);
     setPhotos(selectedCatalogSuggestion?.imageUrl ? [selectedCatalogSuggestion.imageUrl] : []);
     setSportsNodeId("none");
@@ -991,133 +1129,156 @@ function Products() {
     }
   }
 
-  function openEdit(product: ProductRow) {
-    setEditing(product);
-    setImportedDiscovery(null);
-    setConfectionerySuggestionsOpen(false);
-    setManualShoeBrand("");
-    setManualShoeModel("");
-    if (product.shoe_brand_id) {
-      void supabase
-        .from("shoe_brands")
-        .select("name")
-        .eq("id", product.shoe_brand_id)
-        .eq("store_id", store!.id)
-        .maybeSingle()
-        .then(({ data }) => setManualShoeBrand(data?.name ?? ""));
-    }
-    if (product.shoe_model_id) {
-      void supabase
-        .from("shoe_models")
-        .select("name")
-        .eq("id", product.shoe_model_id)
-        .eq("store_id", store!.id)
-        .maybeSingle()
-        .then(({ data }) => setManualShoeModel(data?.name ?? ""));
-    }
-    setForm({
-      module: product.module ?? "roupas",
-      name: product.name,
-      description: product.description,
-      service_estimated_time: product.service_estimated_time ?? "",
-      price: String(product.price),
-      purchase_enabled: product.purchase_enabled ?? true,
-      quantity_enabled: product.quantity_enabled ?? true,
-      price_visible: product.price_visible ?? true,
-      show_price_from: product.show_price_from ?? false,
-      quote_enabled: product.quote_enabled ?? false,
-      stock: String(product.stock),
-      track_stock: product.track_stock,
-      is_available: product.is_available ?? true,
-      is_hidden: product.is_hidden,
-      is_featured: product.is_featured,
-      category_id: product.category_id ?? "none",
-      order_enabled: product.order_enabled,
-      order_unit_price: product.order_unit_price === null ? "" : String(product.order_unit_price),
-      order_min_quantity: String(product.order_min_quantity ?? 1),
-      order_max_quantity:
-        product.order_max_quantity === null ? "" : String(product.order_max_quantity),
-      order_lead_time: product.order_lead_time ?? "",
-      order_notes: product.order_notes ?? "",
-      order_progressive_pricing: product.order_progressive_pricing,
-      sports_node_id: "none",
-      sports_product_type: product.sports_product_type ?? "none",
-      sports_audience: product.sports_audience ?? "none",
-      sports_is_retro: Boolean(product.sports_is_retro),
-      sports_is_new_release: Boolean(product.sports_is_new_release),
-      sports_is_customized: Boolean(product.sports_is_customized),
-      sports_offer_active: Boolean(product.sports_offer_active),
-      sports_original_price:
-        product.sports_original_price == null ? "" : String(product.sports_original_price),
-      sports_offer_price:
-        product.sports_offer_price == null ? "" : String(product.sports_offer_price),
-      shoe_brand_id: product.shoe_brand_id ?? "none",
-      shoe_model_id: product.shoe_model_id ?? "none",
-      shoe_authenticity: product.shoe_authenticity ?? "original",
-      shoe_gender: product.shoe_gender ?? "unissex",
-      shoe_size: product.shoe_size ?? "",
-      shoe_color: product.shoe_color ?? "",
-      meal_period: product.meal_period ?? "both",
-      delivery_enabled: product.delivery_enabled ?? product.module === "marmitaria",
-      jewelry_material: product.jewelry_material ?? "",
-      jewelry_plating: product.jewelry_plating ?? "",
-      jewelry_color: product.jewelry_color ?? "",
-      jewelry_stone: product.jewelry_stone ?? "",
-      jewelry_is_new_release: Boolean(product.jewelry_is_new_release),
-      jewelry_offer_active: Boolean(product.jewelry_offer_active),
-      jewelry_original_price:
-        product.jewelry_original_price == null ? "" : String(product.jewelry_original_price),
-      jewelry_offer_price:
-        product.jewelry_offer_price == null ? "" : String(product.jewelry_offer_price),
-      jewelry_offer_expires_at: product.jewelry_offer_expires_at ?? "",
-    });
-    setSportsNodeId("none");
-    setSportsCollectionId("none");
-    void sportsDb
-      .from("product_sports")
-      .select("node_id")
-      .eq("product_id", product.id)
-      .maybeSingle()
-      .then(({ data }: { data: { node_id?: string | null } | null }) =>
-        setSportsNodeId(data?.node_id ?? "none"),
-      );
-    void sportsDb
-      .from("sports_collection_products")
-      .select("collection_id")
-      .eq("product_id", product.id)
-      .maybeSingle()
-      .then(({ data }: { data: { collection_id?: string | null } | null }) =>
-        setSportsCollectionId(data?.collection_id ?? "none"),
-      );
-    setVariants(
-      product.product_variants.map((v) => ({
-        id: v.id,
-        label: v.label,
-        price: v.price === null ? "" : String(v.price),
-        stock: String(v.stock),
-        sku: v.sku ?? "",
-        image_url: v.image_url ?? null,
-      })),
-    );
-    setOrderTiers(
-      (product.product_order_tiers ?? []).map((tier) => ({
-        minQuantity: String(tier.min_quantity),
-        unitPrice: String(tier.unit_price),
-      })),
-    );
-    setPhotos(product.image_url ? [product.image_url] : []);
-    supabase
-      .from("product_images")
-      .select("image_url, position")
-      .eq("product_id", product.id)
-      .eq("store_id", store!.id)
-      .order("position")
-      .then(({ data }) => {
-        const list = (data ?? []).map((row) => row.image_url as string);
-        if (list.length) setPhotos(list);
+  const openEdit = useCallback(
+    (product: ProductRow) => {
+      setEditing(product);
+      setImportedDiscovery(null);
+      setConfectionerySuggestionsOpen(false);
+      setManualShoeBrand("");
+      setManualShoeModel("");
+      if (product.shoe_brand_id) {
+        void supabase
+          .from("shoe_brands")
+          .select("name")
+          .eq("id", product.shoe_brand_id)
+          .eq("store_id", store!.id)
+          .maybeSingle()
+          .then(({ data }) => setManualShoeBrand(data?.name ?? ""));
+      }
+      if (product.shoe_model_id) {
+        void supabase
+          .from("shoe_models")
+          .select("name")
+          .eq("id", product.shoe_model_id)
+          .eq("store_id", store!.id)
+          .maybeSingle()
+          .then(({ data }) => setManualShoeModel(data?.name ?? ""));
+      }
+      setForm({
+        module: product.module ?? "roupas",
+        name: product.name,
+        description: product.description,
+        service_estimated_time: product.service_estimated_time ?? "",
+        price: String(product.price),
+        purchase_enabled: product.purchase_enabled ?? true,
+        quantity_enabled: product.quantity_enabled ?? true,
+        price_visible: product.price_visible ?? true,
+        show_price_from: product.show_price_from ?? false,
+        quote_enabled: product.quote_enabled ?? false,
+        stock: String(product.stock),
+        track_stock: product.track_stock,
+        is_available: product.is_available ?? true,
+        is_hidden: product.is_hidden,
+        is_featured: product.is_featured,
+        category_id: product.category_id ?? "none",
+        order_enabled: product.order_enabled,
+        order_unit_price: product.order_unit_price === null ? "" : String(product.order_unit_price),
+        order_min_quantity: String(product.order_min_quantity ?? 1),
+        order_max_quantity:
+          product.order_max_quantity === null ? "" : String(product.order_max_quantity),
+        order_lead_time: product.order_lead_time ?? "",
+        order_notes: product.order_notes ?? "",
+        order_progressive_pricing: product.order_progressive_pricing,
+        sports_node_id: "none",
+        sports_product_type: product.sports_product_type ?? "none",
+        sports_audience: product.sports_audience ?? "none",
+        sports_is_retro: Boolean(product.sports_is_retro),
+        sports_is_new_release: Boolean(product.sports_is_new_release),
+        sports_is_customized: Boolean(product.sports_is_customized),
+        sports_offer_active: Boolean(product.sports_offer_active),
+        sports_original_price:
+          product.sports_original_price == null ? "" : String(product.sports_original_price),
+        sports_offer_price:
+          product.sports_offer_price == null ? "" : String(product.sports_offer_price),
+        shoe_brand_id: product.shoe_brand_id ?? "none",
+        shoe_model_id: product.shoe_model_id ?? "none",
+        shoe_authenticity: product.shoe_authenticity ?? "original",
+        shoe_gender: product.shoe_gender ?? "unissex",
+        shoe_size: product.shoe_size ?? "",
+        shoe_color: product.shoe_color ?? "",
+        meal_period: product.meal_period ?? "both",
+        delivery_enabled: product.delivery_enabled ?? product.module === "marmitaria",
+        jewelry_material: product.jewelry_material ?? "",
+        jewelry_plating: product.jewelry_plating ?? "",
+        jewelry_color: product.jewelry_color ?? "",
+        jewelry_stone: product.jewelry_stone ?? "",
+        jewelry_is_new_release: Boolean(product.jewelry_is_new_release),
+        jewelry_offer_active: Boolean(product.jewelry_offer_active),
+        jewelry_original_price:
+          product.jewelry_original_price == null ? "" : String(product.jewelry_original_price),
+        jewelry_offer_price:
+          product.jewelry_offer_price == null ? "" : String(product.jewelry_offer_price),
+        jewelry_offer_expires_at: product.jewelry_offer_expires_at ?? "",
       });
-    setOpen(true);
-  }
+      setSportsNodeId("none");
+      setSportsCollectionId("none");
+      void sportsDb
+        .from("product_sports")
+        .select("node_id")
+        .eq("product_id", product.id)
+        .maybeSingle()
+        .then(({ data }: { data: { node_id?: string | null } | null }) =>
+          setSportsNodeId(data?.node_id ?? "none"),
+        );
+      void sportsDb
+        .from("sports_collection_products")
+        .select("collection_id")
+        .eq("product_id", product.id)
+        .maybeSingle()
+        .then(({ data }: { data: { collection_id?: string | null } | null }) =>
+          setSportsCollectionId(data?.collection_id ?? "none"),
+        );
+      setVariants(
+        product.product_variants.map((v) => ({
+          id: v.id,
+          label: v.label,
+          price: v.price === null ? "" : String(v.price),
+          stock: String(v.stock),
+          sku: v.sku ?? "",
+          image_url: v.image_url ?? null,
+        })),
+      );
+      const sortedOptions = [...(product.product_options ?? [])].sort(
+        (a, b) => a.position - b.position,
+      );
+      setOptionGroups(
+        sortedOptions.map((option) => ({
+          name: option.name,
+          values: [...option.product_option_values]
+            .sort((a, b) => a.position - b.position)
+            .map((value) => value.value),
+        })),
+      );
+      setOptionName(sortedOptions[0]?.name ?? "Tamanho");
+      setOrderTiers(
+        (product.product_order_tiers ?? []).map((tier) => ({
+          minQuantity: String(tier.min_quantity),
+          unitPrice: String(tier.unit_price),
+        })),
+      );
+      setPhotos(product.image_url ? [product.image_url] : []);
+      supabase
+        .from("product_images")
+        .select("image_url, position")
+        .eq("product_id", product.id)
+        .eq("store_id", store!.id)
+        .order("position")
+        .then(({ data }) => {
+          const list = (data ?? []).map((row) => row.image_url as string);
+          if (list.length) setPhotos(list);
+        });
+      setOpen(true);
+    },
+    [store],
+  );
+
+  useEffect(() => {
+    if (!productId || !products || autoOpenedProductId.current === productId) return;
+    const product = products.find((row) => row.id === productId);
+    if (!product) return;
+    autoOpenedProductId.current = productId;
+    openEdit(product);
+  }, [productId, products, openEdit]);
 
   async function uploadVariantImage(index: number, file: File) {
     if (!store?.owner_id) return;
@@ -1132,6 +1293,24 @@ function Products() {
         error instanceof Error ? error.message : "Não foi possível enviar a imagem da variação.",
       );
     }
+  }
+
+  function toggleFashionOption(optionName: string, value: string) {
+    const nextGroups = toggleProductOptionValue(optionGroups, optionName, value);
+    const existingVariants = new Map(variants.map((variant) => [variant.label, variant]));
+    setOptionGroups(nextGroups);
+    setVariants(
+      getProductOptionVariantLabels(nextGroups).map(
+        (label) =>
+          existingVariants.get(label) ?? {
+            label,
+            price: "",
+            stock: "",
+            sku: "",
+            image_url: null,
+          },
+      ),
+    );
   }
 
   async function save() {
@@ -1363,6 +1542,22 @@ function Products() {
     }
 
     const cleanVariants = variants.filter((v) => v.label.trim());
+    const cleanOptionGroups = optionGroups
+      .map((option) => ({
+        ...option,
+        values: option.values.map((value) => value.trim()).filter(Boolean),
+      }))
+      .filter((option) => option.name.trim() && option.values.length > 0);
+    const optionsToSave = cleanOptionGroups.length
+      ? cleanOptionGroups
+      : cleanVariants.length
+        ? [
+            {
+              name: optionName.trim() || "Opção",
+              values: [...new Set(cleanVariants.map((variant) => variant.label.trim()))],
+            },
+          ]
+        : [];
     const productModule = jewelryOnly
       ? "joias"
       : trainingOnly
@@ -1556,21 +1751,31 @@ function Products() {
     await supabase.from("product_options").delete().eq("product_id", saved.id);
 
     if (cleanVariants.length) {
-      const { data: option } = await supabase
-        .from("product_options")
-        .insert({ product_id: saved.id, name: optionName || "Opção" })
-        .select("id")
-        .single();
-      if (option) {
-        await supabase.from("product_option_values").insert(
-          cleanVariants.map((v, index) => ({
+      for (const [optionIndex, optionDraft] of optionsToSave.entries()) {
+        const { data: option, error: optionError } = await supabase
+          .from("product_options")
+          .insert({ product_id: saved.id, name: optionDraft.name.trim(), position: optionIndex })
+          .select("id")
+          .single();
+        if (optionError || !option) {
+          setSaving(false);
+          toast.error(optionError?.message || "Não foi possível salvar as opções do produto.");
+          return;
+        }
+        const { error: valuesError } = await supabase.from("product_option_values").insert(
+          optionDraft.values.map((value, index) => ({
             option_id: option.id,
-            value: v.label.trim(),
+            value,
             position: index,
           })),
         );
+        if (valuesError) {
+          setSaving(false);
+          toast.error(valuesError.message);
+          return;
+        }
       }
-      await supabase.from("product_variants").insert(
+      const { error: variantsError } = await supabase.from("product_variants").insert(
         cleanVariants.map((v) => ({
           product_id: saved.id,
           label: v.label.trim(),
@@ -1580,6 +1785,11 @@ function Products() {
           image_url: v.image_url,
         })),
       );
+      if (variantsError) {
+        setSaving(false);
+        toast.error(variantsError.message);
+        return;
+      }
     }
 
     await sportsDb.from("product_sports").delete().eq("product_id", saved.id);
@@ -1653,16 +1863,42 @@ function Products() {
   }
 
   async function addCategory() {
-    if (!newCategory.trim() || !store) return;
+    const name = newCategory.trim();
+    if (!name || !store) return;
+    const module = currentCategoryModule();
+    const { data: existing, error: lookupError } = await supabase
+      .from("categories")
+      .select("name, position")
+      .eq("store_id", store.id)
+      .eq("module", module);
+    if (lookupError) {
+      toast.error(`Não foi possível verificar as categorias: ${lookupError.message}`);
+      return;
+    }
+    if (
+      (existing ?? []).some(
+        (category) => normalizeCatalogName(category.name) === normalizeCatalogName(name),
+      )
+    ) {
+      toast.error("Já existe uma categoria com esse nome neste módulo.");
+      return;
+    }
+    const position =
+      Math.max(-1, ...(existing ?? []).map((category) => category.position ?? -1)) + 1;
     const { error } = await supabase
       .from("categories")
-      .insert({ store_id: store.id, name: newCategory.trim(), module: currentCategoryModule() });
+      .insert({ store_id: store.id, name, module, position });
     if (error) {
-      toast.error("Não foi possível criar a categoria.");
+      toast.error(
+        error.code === "23505"
+          ? "Já existe uma categoria com esse nome neste módulo."
+          : `Não foi possível criar a categoria: ${error.message}`,
+      );
       return;
     }
     setNewCategory("");
-    queryClient.invalidateQueries({ queryKey: ["categories", store.id] });
+    await queryClient.invalidateQueries({ queryKey: ["categories", store.id] });
+    toast.success("Categoria criada.");
   }
 
   async function saveCategoryName(categoryId: string) {
@@ -2638,7 +2874,26 @@ function Products() {
                         | "marmitaria"
                         | "joias"
                         | "informatica",
-                    ) => setForm({ ...form, module: value })}
+                    ) => {
+                      if (!editing) {
+                        const wasFashionModule = isFashionProductModule(form.module);
+                        const isFashionModule = isFashionProductModule(value);
+                        if (wasFashionModule !== isFashionModule) {
+                          const nextGroups = isFashionModule ? getDefaultFashionOptionGroups() : [];
+                          setOptionGroups(nextGroups);
+                          setVariants(
+                            getProductOptionVariantLabels(nextGroups).map((label) => ({
+                              label,
+                              price: "",
+                              stock: "",
+                              sku: "",
+                              image_url: null,
+                            })),
+                          );
+                        }
+                      }
+                      setForm((current) => ({ ...current, module: value }));
+                    }}
                   >
                     <SelectTrigger>
                       <SelectValue />
@@ -3240,6 +3495,12 @@ function Products() {
                 <Button
                   size="sm"
                   variant="outline"
+                  disabled={optionGroups.length > 0}
+                  title={
+                    optionGroups.length > 0
+                      ? "Desmarque opções para remover combinações"
+                      : undefined
+                  }
                   onClick={() =>
                     setVariants([
                       ...variants,
@@ -3250,7 +3511,51 @@ function Products() {
                   <Plus className="size-4" />
                 </Button>
               </div>
-              {variants.length ? (
+              {!editing && isFashionProductModule(form.module) ? (
+                <div className="space-y-3 rounded-md bg-muted/40 p-3">
+                  <p className="text-sm font-medium">Opções pré-selecionadas</p>
+                  <p className="text-xs text-muted-foreground">
+                    Desmarque os tamanhos ou as cores que não vende. As combinações serão
+                    atualizadas automaticamente.
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Preencha o preço e o estoque de cada combinação; variações com estoque zero não
+                    poderão ser compradas.
+                  </p>
+                  {[
+                    { name: "Cor", values: FASHION_COLOR_PRESETS },
+                    { name: "Tamanho", values: FASHION_SIZE_PRESETS },
+                  ].map((group) => (
+                    <fieldset key={group.name} className="space-y-2">
+                      <legend className="text-xs font-medium">{group.name}</legend>
+                      <div className="flex flex-wrap gap-x-4 gap-y-2">
+                        {group.values.map((value) => {
+                          const checked = Boolean(
+                            optionGroups
+                              .find((option) => option.name === group.name)
+                              ?.values.includes(value),
+                          );
+                          return (
+                            <label
+                              key={value}
+                              className="inline-flex cursor-pointer items-center gap-2 text-sm"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleFashionOption(group.name, value)}
+                                className="size-4 accent-primary"
+                              />
+                              {value}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  ))}
+                </div>
+              ) : null}
+              {variants.length && optionGroups.length === 0 ? (
                 <div className="space-y-1.5">
                   <Label>Nome do grupo</Label>
                   <Input
@@ -3269,6 +3574,7 @@ function Products() {
                     <Input
                       placeholder="Opção"
                       value={variant.label}
+                      disabled={optionGroups.length > 0}
                       onChange={(e) => {
                         const next = [...variants];
                         next[index] = { ...variant, label: e.target.value };
@@ -3341,6 +3647,7 @@ function Products() {
                     size="icon"
                     variant="ghost"
                     aria-label="Remover variação"
+                    disabled={optionGroups.length > 0}
                     onClick={() => setVariants(variants.filter((_, i) => i !== index))}
                   >
                     <Trash2 className="size-4" />

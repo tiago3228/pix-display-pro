@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, MessageCircle, Search, TestTube2, Trash2 } from "lucide-react";
+import { FileText, MapPin, MessageCircle, Search, TestTube2, Trash2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { getOrderReceiptUrl } from "@/lib/storefront.functions";
 import { markOrderAsTestCanceled } from "@/lib/revenue.functions";
@@ -25,6 +25,28 @@ export const Route = createFileRoute("/_authenticated/pedidos")({
   component: Orders,
 });
 
+function formatDeliveryAddress(order: {
+  delivery_address: string | null;
+  delivery_number: string | null;
+  delivery_complement: string | null;
+  delivery_neighborhood: string | null;
+  delivery_city: string | null;
+  delivery_state: string | null;
+  delivery_cep: string | null;
+}) {
+  const cep = order.delivery_cep?.replace(/\D/g, "");
+  const formattedCep =
+    cep?.length === 8 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : order.delivery_cep;
+  const street = [order.delivery_address, order.delivery_number].filter(Boolean).join(", ");
+  const cityState = [order.delivery_city, order.delivery_state].filter(Boolean).join(" - ");
+  return [
+    street,
+    order.delivery_complement ? `Complemento: ${order.delivery_complement}` : "",
+    order.delivery_neighborhood ? `Bairro: ${order.delivery_neighborhood}` : "",
+    [formattedCep ? `CEP ${formattedCep}` : "", cityState].filter(Boolean).join(" · "),
+  ].filter(Boolean);
+}
+
 function Orders() {
   const { data: store } = useMyStore();
   const queryClient = useQueryClient();
@@ -40,7 +62,7 @@ function Orders() {
       const { data, error } = await supabase
         .from("orders")
         .select(
-          "id, number, customer_name, customer_whatsapp, total, status, note, payment_declared, receipt_path, created_at, order_items(id, product_name, variant_label, quantity, unit_price, subtotal)",
+          "id, number, customer_name, customer_whatsapp, total, status, note, payment_declared, receipt_path, created_at, fulfillment_type, delivery_address, delivery_number, delivery_complement, delivery_neighborhood, delivery_city, delivery_state, delivery_cep, delivery_fee, delivery_distance_km, order_items(id, product_id, product_name, variant_label, quantity, unit_price, subtotal)",
         )
         .eq("store_id", store!.id)
         .order("created_at", { ascending: false });
@@ -171,14 +193,66 @@ function Orders() {
             <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
               {order.order_items.map((item) => (
                 <li key={item.id} className="flex justify-between gap-3">
-                  <span className="truncate">
-                    {item.quantity}x {item.product_name}
+                  <span className="min-w-0">
+                    {item.quantity}x{" "}
+                    {item.product_id ? (
+                      <Link
+                        to="/produtos"
+                        search={{ productId: item.product_id }}
+                        className="font-medium text-primary underline-offset-4 hover:underline"
+                        aria-label={`Abrir ${item.product_name} no cadastro de produtos`}
+                      >
+                        {item.product_name}
+                      </Link>
+                    ) : (
+                      item.product_name
+                    )}
                     {item.variant_label ? ` (${item.variant_label})` : ""}
                   </span>
                   <span>{brl(Number(item.subtotal))}</span>
                 </li>
               ))}
             </ul>
+
+            {(() => {
+              const addressLines = formatDeliveryAddress(order);
+              const hasAddress = addressLines.length > 0;
+              if (order.fulfillment_type !== "delivery" && !hasAddress) {
+                return order.fulfillment_type === "pickup" ? (
+                  <p className="mt-3 rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">
+                    Retirada na loja.
+                  </p>
+                ) : null;
+              }
+              return (
+                <div className="mt-3 rounded-lg border bg-muted/30 p-3 text-sm">
+                  <p className="mb-1 flex items-center gap-1.5 font-semibold">
+                    <MapPin className="size-4" />
+                    {order.fulfillment_type === "pickup"
+                      ? "Endereço do cliente"
+                      : "Endereço para entrega"}
+                  </p>
+                  {hasAddress ? (
+                    addressLines.map((line) => (
+                      <p key={line} className="text-muted-foreground">
+                        {line}
+                      </p>
+                    ))
+                  ) : (
+                    <p className="text-muted-foreground">Endereço não informado no pedido.</p>
+                  )}
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {order.fulfillment_type === "pickup"
+                      ? "Modalidade: retirada na loja."
+                      : Number(order.delivery_fee) === 0 && order.delivery_distance_km == null
+                        ? "Frete a combinar com a loja"
+                        : Number(order.delivery_fee) === 0
+                          ? "Frete grátis"
+                          : `Frete: ${brl(Number(order.delivery_fee))}`}
+                  </p>
+                </div>
+              );
+            })()}
 
             {order.note ? (
               <p className="mt-2 rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">

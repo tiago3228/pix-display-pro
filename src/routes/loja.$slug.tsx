@@ -297,6 +297,10 @@ export function StorePage() {
   const isTechnology = isTechnologyStorefront(data?.store.slug);
   const isFashionStorefront = isFashionStoreCategory(data?.store.category);
   const isPizzeriaStorefront = isPizzeriaStoreCategory(data?.store.category);
+  const isMarmitariaStorefront = String(data?.store.category ?? "")
+    .toLowerCase()
+    .includes("marmit");
+  const isPremiumStorefront = Boolean(data?.store.is_premium);
   const showTechnologyCatalog = shouldShowTechnologyCatalog(
     data?.store.slug,
     data?.store.theme_palette,
@@ -505,6 +509,15 @@ export function StorePage() {
       cart.items.map((item) => ({ deliveryEnabled: Boolean(item.deliveryEnabled) })),
     );
   const fashionDelivery = canOfferFashionDelivery && fulfillment === "delivery";
+  const canOfferManualPremiumDelivery =
+    isPremiumStorefront &&
+    !isPizzeriaStorefront &&
+    !isFashionStorefront &&
+    (!isMarmitariaStorefront ||
+      canDeliverEveryItem(
+        cart.items.map((item) => ({ deliveryEnabled: Boolean(item.deliveryEnabled) })),
+      ));
+  const manualPremiumDelivery = canOfferManualPremiumDelivery && fulfillment === "delivery";
   const deliveryQuoteRequired = pizzaDelivery || fashionDelivery;
   const currentQuote =
     deliveryQuote?.cep === delivery.cep.replace(/\D/g, "") ? deliveryQuote : null;
@@ -539,10 +552,8 @@ export function StorePage() {
       ? "max-w-7xl"
       : "max-w-3xl";
   const categoryOptions = isTechnology ? technologyCategories : data.categories;
-  const isMarmitaria = String(store.category ?? "")
-    .toLowerCase()
-    .includes("marmit");
-  const isPremium = Boolean(store.is_premium);
+  const isMarmitaria = isMarmitariaStorefront;
+  const isPremium = isPremiumStorefront;
   const hasFashionFilters =
     fashionFilterOptions.sizes.length > 1 ||
     fashionFilterOptions.colors.length > 1 ||
@@ -558,7 +569,11 @@ export function StorePage() {
   const deliveryRequired =
     pizzaDelivery ||
     fashionDelivery ||
-    (isMarmitaria && cart.items.some((item) => item.deliveryEnabled));
+    manualPremiumDelivery ||
+    (isMarmitaria &&
+      cart.items.some((item) => item.deliveryEnabled) &&
+      (!isPremiumStorefront || canOfferManualPremiumDelivery));
+  const addressRequired = isPremiumStorefront || deliveryRequired;
 
   function openQuote(product: StorefrontProduct, choices: Record<string, string>) {
     const selectedOptions = product.options
@@ -700,8 +715,12 @@ export function StorePage() {
       toast.error("Verifique o CEP de entrega antes de enviar o pedido.");
       return;
     }
+    if (addressRequired && !/^\d{5}-?\d{3}$/.test(delivery.cep.trim())) {
+      toast.error("Informe um CEP válido para o endereço.");
+      return;
+    }
     if (
-      deliveryRequired &&
+      addressRequired &&
       ![
         delivery.address,
         delivery.number,
@@ -710,7 +729,7 @@ export function StorePage() {
         delivery.state,
       ].every((value) => value.trim())
     ) {
-      toast.error("Preencha o endereço completo de entrega.");
+      toast.error("Preencha o endereço completo.");
       return;
     }
     if (
@@ -729,6 +748,7 @@ export function StorePage() {
       const order = await sendOrder({
         data: {
           storeId: store.id,
+          fulfillmentType: deliveryRequired ? "delivery" : "pickup",
           customerName: customer.name,
           customerWhatsapp: customer.whatsapp,
           note:
@@ -739,7 +759,7 @@ export function StorePage() {
           paymentMethod: count > 1 ? "parcelado" : "pix_avista",
           installments: count,
           receiptPath: receipt?.path ?? null,
-          deliveryAddress: deliveryRequired ? delivery : null,
+          deliveryAddress: addressRequired ? delivery : null,
           items: cart.items.map((i) =>
             i.pizza
               ? { pizza: i.pizza, quantity: i.quantity }
@@ -759,6 +779,8 @@ export function StorePage() {
         items: cart.items,
         total: order.total,
         deliveryFee: order.deliveryFee,
+        deliveryFeeToBeAgreed: manualPremiumDelivery,
+        fulfillmentType: deliveryRequired ? "delivery" : "pickup",
         paid: count > 1 ? false : paid,
         customerName: customer.name,
         note:
@@ -2182,6 +2204,37 @@ export function StorePage() {
                     ) : null}
                   </div>
                 ) : null}
+                {isPremiumStorefront && !isPizzeriaStorefront && !isFashionStorefront ? (
+                  <div className="space-y-3 border-b pb-4">
+                    <p className="text-sm font-semibold">Entrega ou retirada</p>
+                    {canOfferManualPremiumDelivery ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          variant={fulfillment === "delivery" ? "default" : "outline"}
+                          onClick={() => setFulfillment("delivery")}
+                        >
+                          Entrega
+                        </Button>
+                        <Button
+                          variant={fulfillment === "pickup" ? "default" : "outline"}
+                          onClick={() => setFulfillment("pickup")}
+                        >
+                          Retirada
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        Um ou mais itens não aceitam entrega; este pedido deve ser retirado na loja.
+                      </p>
+                    )}
+                    {manualPremiumDelivery ? (
+                      <p className="text-sm text-muted-foreground">
+                        O endereço será enviado à loja. O frete e as condições de entrega serão
+                        combinados depois; nenhum valor de frete será acrescentado ao total.
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {plans.length > 0 ? (
                   <div className="rounded-xl border bg-card p-4">
                     <p className="text-sm font-semibold">Como você quer pagar?</p>
@@ -2300,14 +2353,20 @@ export function StorePage() {
                   </div>
                 </div>
 
-                {deliveryRequired ? (
+                {addressRequired ? (
                   <div className="space-y-3 rounded-xl border bg-muted/30 p-4">
                     <div>
-                      <p className="text-sm font-semibold">Endereço de entrega</p>
+                      <p className="text-sm font-semibold">
+                        {deliveryRequired ? "Endereço de entrega" : "Endereço do cliente"}
+                      </p>
                       <p className="text-xs text-muted-foreground">
                         {deliveryQuoteRequired
                           ? "Distância aproximada pelo CEP, em linha reta."
-                          : "Obrigatório para entrega."}
+                          : manualPremiumDelivery
+                            ? "O frete será combinado com a loja e não está incluído no total."
+                            : isPremiumStorefront && !deliveryRequired
+                              ? "Informe seu endereço mesmo escolhendo retirada; ele ficará registrado no pedido."
+                              : "Obrigatório para entrega."}
                       </p>
                     </div>
                     <div className="grid grid-cols-[1fr_auto] gap-2">
