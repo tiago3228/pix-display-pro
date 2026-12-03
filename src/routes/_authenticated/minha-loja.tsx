@@ -247,6 +247,7 @@ type EditableBanner = {
   content_visible: boolean;
   is_active: boolean;
   position: number;
+  duration_seconds: number;
 };
 
 const BANNER_SUGGESTIONS = [
@@ -609,6 +610,7 @@ function MyStore() {
       template_key: suggestion.key,
       is_active: true,
       position: banners.data?.length ?? 0,
+      duration_seconds: 5,
     });
     if (error) {
       toast.error("Não foi possível adicionar o banner.");
@@ -648,6 +650,7 @@ function MyStore() {
           template_key: "custom",
           is_active: true,
           position: firstPosition + index,
+          duration_seconds: 5,
         })),
       );
       const { error } = await supabase.from("storefront_banners").insert(newBanners as never);
@@ -695,26 +698,65 @@ function MyStore() {
   }
 
   async function saveBannerDraft() {
-    if (!bannerDraft) return;
+    if (!bannerDraft || !store) return;
+    const duration = Number(bannerDraft.duration_seconds);
+    if (!Number.isInteger(duration) || duration < 2 || duration > 60) {
+      toast.error("O tempo de exibição deve ficar entre 2 e 60 segundos.");
+      return;
+    }
     const { error } = await supabase
       .from("storefront_banners")
       .update({
-        title: bannerDraft.title,
-        subtitle: bannerDraft.subtitle,
-        cta_label: bannerDraft.cta_label,
-        cta_href: bannerDraft.cta_href,
+        title: bannerDraft.title.trim(),
+        subtitle: bannerDraft.subtitle.trim(),
+        cta_label: bannerDraft.cta_label.trim(),
+        cta_href: bannerDraft.cta_href.trim() || "#produtos",
         content_visible: bannerDraft.content_visible,
         is_active: bannerDraft.is_active,
+        duration_seconds: duration,
       } as never)
-      .eq("id", bannerDraft.id);
+      .eq("id", bannerDraft.id)
+      .eq("store_id", store.id);
     if (error) {
       toast.error("Não foi possível salvar o banner.");
       return;
     }
-    await queryClient.invalidateQueries({ queryKey: ["storefront-banners", store?.id] });
+    await queryClient.invalidateQueries({ queryKey: ["storefront-banners", store.id] });
     setSelectedBanner(null);
     setBannerDraft(null);
     toast.success("Banner atualizado.");
+  }
+
+  async function deleteBanner(bannerId: string, title: string) {
+    if (!store || !window.confirm(`Excluir o banner "${title || "sem título"}"? Essa ação não pode ser desfeita.`)) return;
+    const { error } = await supabase
+      .from("storefront_banners")
+      .delete()
+      .eq("id", bannerId)
+      .eq("store_id", store.id);
+    if (error) {
+      toast.error("Não foi possível excluir o banner.");
+      return;
+    }
+    await queryClient.invalidateQueries({ queryKey: ["storefront-banners", store.id] });
+    setSelectedBanner((current) => current?.id === bannerId ? null : current);
+    setBannerDraft((current) => current?.id === bannerId ? null : current);
+    toast.success("Banner excluído.");
+  }
+
+  async function toggleBannerActive(bannerId: string, isActive: boolean) {
+    if (!store) return;
+    const { error } = await supabase
+      .from("storefront_banners")
+      .update({ is_active: isActive })
+      .eq("id", bannerId)
+      .eq("store_id", store.id);
+    if (error) {
+      toast.error("Não foi possível alterar a ativação do banner.");
+      return;
+    }
+    await queryClient.invalidateQueries({ queryKey: ["storefront-banners", store.id] });
+    toast.success(isActive ? "Banner ativado." : "Banner desativado.");
   }
 
   function applyStoreTheme(theme: (typeof STORE_THEMES)[number]) {
@@ -1820,51 +1862,52 @@ function MyStore() {
                   key={banner.id}
                   className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center"
                 >
-                  {isPro && defaultFashionStoreBanner ? (
-                    <div className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
-                      {banner.image_url ? (
-                        <img
-                          src={banner.image_url}
-                          alt={banner.title || "Miniatura do banner"}
-                          className="size-full object-cover"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <span className="px-2 text-center text-xs text-muted-foreground">
-                          Sem imagem
-                        </span>
-                      )}
-                    </div>
-                  ) : null}
+                  <div className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
+                    {banner.image_url ? (
+                      <img
+                        src={banner.image_url}
+                        alt={banner.title || "Miniatura do banner"}
+                        className="size-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="px-2 text-center text-xs text-muted-foreground">
+                        Sem imagem
+                      </span>
+                    )}
+                  </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold">{banner.title || "Banner sem título"}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {banner.subtitle || "Sem descrição cadastrada"}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {banner.is_active ? "Ativo na vitrine" : "Rascunho"}
+                      {banner.is_active ? "Ativo na vitrine" : "Desativado"} · {banner.duration_seconds ?? 5}s por exibição
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={banner.is_active ? "default" : "outline"}>
-                      {banner.is_active ? "Ativo" : "Rascunho"}
+                      {banner.is_active ? "Ativo" : "Desativado"}
                     </Badge>
-                    {isPro && defaultFashionStoreBanner ? (
-                      <label className="inline-flex cursor-pointer items-center rounded-md border px-3 py-2 text-xs font-medium hover:bg-accent">
-                        Substituir imagem
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="sr-only"
-                          disabled={uploadingBannerImages}
-                          onChange={(event) => {
-                            const file = event.currentTarget.files?.[0];
-                            if (file) void replaceBannerImage(banner.id, file);
-                            event.currentTarget.value = "";
-                          }}
-                        />
-                      </label>
-                    ) : null}
+                    <Switch
+                      checked={banner.is_active}
+                      aria-label={banner.is_active ? "Desativar banner" : "Ativar banner"}
+                      onCheckedChange={(checked) => void toggleBannerActive(banner.id, checked)}
+                    />
+                    <label className="inline-flex cursor-pointer items-center rounded-md border px-3 py-2 text-xs font-medium hover:bg-accent">
+                      Substituir imagem
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        disabled={uploadingBannerImages}
+                        onChange={(event) => {
+                          const file = event.currentTarget.files?.[0];
+                          if (file) void replaceBannerImage(banner.id, file);
+                          event.currentTarget.value = "";
+                        }}
+                      />
+                    </label>
                     <Button
                       type="button"
                       size="sm"
@@ -1875,7 +1918,15 @@ function MyStore() {
                         setBannerDraft({ ...draft });
                       }}
                     >
-                      Editar descrição
+                      Editar
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => void deleteBanner(banner.id, banner.title)}
+                    >
+                      Apagar
                     </Button>
                   </div>
                 </div>
@@ -1928,7 +1979,24 @@ function MyStore() {
                     onChange={(event) =>
                       setBannerDraft({ ...bannerDraft, cta_href: event.target.value })
                     }
+                    placeholder="#produtos ou https://..."
                   />
+                </div>
+                <div>
+                  <Label>Tempo de exibição (segundos)</Label>
+                  <Input
+                    type="number"
+                    min={2}
+                    max={60}
+                    step={1}
+                    value={bannerDraft.duration_seconds}
+                    onChange={(event) =>
+                      setBannerDraft({ ...bannerDraft, duration_seconds: Number(event.target.value) })
+                    }
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    De 2 a 60 segundos antes de passar automaticamente ao próximo banner.
+                  </p>
                 </div>
                 <div className="flex items-center justify-between rounded-lg border p-3">
                   <div>

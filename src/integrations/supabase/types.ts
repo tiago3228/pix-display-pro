@@ -3116,6 +3116,7 @@ export type Database = {
       storefront_banners: {
         Row: {
           content_visible: boolean
+          duration_seconds: number
           created_at: string
           cta_href: string
           cta_label: string
@@ -3134,6 +3135,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           content_visible?: boolean
+          duration_seconds?: number
           created_at?: string
           cta_href?: string
           cta_label?: string
@@ -3151,6 +3153,7 @@ export type Database = {
         }
         Update: {
           content_visible?: boolean
+          duration_seconds?: number
           created_at?: string
           cta_href?: string
           cta_label?: string

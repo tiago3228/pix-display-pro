@@ -345,11 +345,13 @@ export function StorePage() {
 
   useEffect(() => {
     if (promoSlides.length < 2 || bannerPaused) return;
-    const timer = window.setInterval(() => {
+    const currentSlide = promoSlides[bannerIndex % promoSlides.length];
+    const durationMs = Math.min(60, Math.max(2, Number(currentSlide?.duration_seconds) || 5)) * 1000;
+    const timer = window.setTimeout(() => {
       setBannerIndex((current) => (current + 1) % promoSlides.length);
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, [bannerPaused, promoSlides.length]);
+    }, durationMs);
+    return () => window.clearTimeout(timer);
+  }, [bannerPaused, bannerIndex, promoSlides]);
 
   useEffect(() => {
     if (!isTechnology || showTechnologyCatalog || !selected) return;
