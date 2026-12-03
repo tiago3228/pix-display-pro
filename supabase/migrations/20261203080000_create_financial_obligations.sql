@@ -63,6 +63,24 @@ CREATE TABLE public.financial_obligations (
     ON DELETE RESTRICT
 );
 
+-- Transactional discriminator: the primary key serializes competing inserts
+-- for one order, and the stored model prevents cash/installment mixing.
+CREATE TABLE public.financial_obligation_order_models (
+  store_id uuid NOT NULL,
+  order_id uuid NOT NULL,
+  model text NOT NULL CHECK (model IN ('cash', 'installment')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (store_id, order_id),
+  CONSTRAINT financial_obligation_order_models_order_fk
+    FOREIGN KEY (store_id, order_id)
+    REFERENCES public.orders (store_id, id)
+    ON DELETE RESTRICT
+);
+
+ALTER TABLE public.financial_obligation_order_models ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.financial_obligation_order_models
+  FROM PUBLIC, anon, authenticated, service_role;
+
 -- One cash obligation per order; one obligation per installment.
 CREATE UNIQUE INDEX financial_obligations_one_cash_per_order_uq
   ON public.financial_obligations (store_id, order_id)
@@ -98,3 +116,46 @@ CREATE POLICY "owners read financial obligations"
         AND s.owner_id = auth.uid()
     )
   );
+
+-- An atomic upsert into the unique per-order row is the concurrency gate. A
+-- conflicting transaction waits on the primary-key conflict; it can proceed
+-- only if its model matches. A failed later FK/check rolls this row back too.
+CREATE OR REPLACE FUNCTION public.enforce_financial_obligation_order_model()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  requested_model text;
+BEGIN
+  requested_model := CASE
+    WHEN NEW.installment_id IS NULL THEN 'cash'
+    ELSE 'installment'
+  END;
+
+  INSERT INTO public.financial_obligation_order_models (store_id, order_id, model)
+  VALUES (NEW.store_id, NEW.order_id, requested_model)
+  ON CONFLICT (store_id, order_id)
+  DO UPDATE
+    SET model = EXCLUDED.model
+    WHERE public.financial_obligation_order_models.model = EXCLUDED.model;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING
+      ERRCODE = '23514',
+      MESSAGE = 'an order cannot mix cash and installment financial obligations';
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.enforce_financial_obligation_order_model()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER financial_obligations_enforce_order_model
+  BEFORE INSERT OR UPDATE OF store_id, order_id, installment_id
+  ON public.financial_obligations
+  FOR EACH ROW
+  EXECUTE FUNCTION public.enforce_financial_obligation_order_model();
