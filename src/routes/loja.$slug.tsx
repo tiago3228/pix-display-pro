@@ -1224,19 +1224,28 @@ export function StorePage() {
           />
         ) : null}
         {data.categories.length > 0 && !isTechnology ? (
-          <section id={isFashionStorefront ? "categorias" : undefined}>
-            <div className="mb-2 flex items-center justify-between">
+          <section
+            id={isFashionStorefront ? "categorias" : undefined}
+            className="surface rounded-2xl border p-4 shadow-sm"
+          >
+            <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-bold">{isPremium ? "Categorias" : "📂 Categorias"}</h2>
               <span className="text-xs text-muted-foreground">
                 {data.categories.length} disponíveis
               </span>
             </div>
-            <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+            <div className="flex flex-wrap gap-2">
               {data.categories.map((category) => (
                 <button
                   key={category.id}
                   type="button"
-                  className="surface shrink-0 rounded-xl px-3 py-2 text-xs font-semibold transition"
+                  aria-pressed={activeCategory === category.id}
+                  className={cn(
+                    "flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition hover:-translate-y-0.5 hover:shadow-sm",
+                    activeCategory === category.id
+                      ? "border-[var(--store-links)] bg-[var(--store-links)] text-white shadow-sm"
+                      : "bg-background/80",
+                  )}
                   style={{ borderColor: store.theme_palette?.["borders"] ?? "#e2e8f0" }}
                   onClick={() => {
                     setActiveCategory(category.id);
@@ -1252,7 +1261,7 @@ export function StorePage() {
                       src={category.image}
                       alt=""
                       loading="lazy"
-                      className="mb-1 size-10 rounded-lg object-cover"
+                      className="size-7 rounded-full object-cover"
                     />
                   ) : null}
                   {category.name}
@@ -1472,26 +1481,28 @@ export function StorePage() {
               color={data.sports.settings?.secondary_color ?? store.primary_color}
             />
           ) : null}
-          {categoryOptions
-            .filter(
-              (category) =>
-                isTechnology ||
-                moduleFilter === "all" ||
-                !category.module ||
-                category.module === moduleFilter,
-            )
-            .map((c) => (
-              <CategoryChip
-                key={c.id}
-                label={c.name}
-                active={activeCategory === c.id}
-                onClick={() => {
-                  setModuleFilter("all");
-                  setActiveCategory(c.id);
-                }}
-                color={store.primary_color}
-              />
-            ))}
+          {!isFashionStorefront
+            ? categoryOptions
+                .filter(
+                  (category) =>
+                    isTechnology ||
+                    moduleFilter === "all" ||
+                    !category.module ||
+                    category.module === moduleFilter,
+                )
+                .map((c) => (
+                  <CategoryChip
+                    key={c.id}
+                    label={c.name}
+                    active={activeCategory === c.id}
+                    onClick={() => {
+                      setModuleFilter("all");
+                      setActiveCategory(c.id);
+                    }}
+                    color={store.primary_color}
+                  />
+                ))
+            : null}
         </div>
       </div>
 
