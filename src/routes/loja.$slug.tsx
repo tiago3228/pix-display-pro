@@ -571,10 +571,12 @@ export function StorePage() {
     visibleFashionHeroContent?.subtitle ||
     store.welcome_message ||
     "Descubra peças escolhidas para o seu estilo.";
-  const mainStorefrontBanner =
-    store.banner ||
-    data.sports.settings?.banner_url ||
-    getFashionStoreDefaultBanner(store.category);
+  // Nas três categorias de moda Premium, usamos a arte editorial padrão do nicho
+  // para evitar que banners antigos ou fotos pessoais substituam a identidade visual.
+  const fashionDefaultBanner = getFashionStoreDefaultBanner(store.category);
+  const mainStorefrontBanner = isFashionPremium
+    ? fashionDefaultBanner
+    : store.banner || data.sports.settings?.banner_url || fashionDefaultBanner;
   const storefrontWidth = isTechnology
     ? "max-w-6xl"
     : isFashionStorefront
@@ -986,7 +988,7 @@ export function StorePage() {
               : "linear-gradient(120deg, #ffffff 0%, #f8fafc 52%, #e2e8f0 150%)",
           }}
         >
-          {currentPromoSlide?.image_url ? (
+          {!isFashionPremium && currentPromoSlide?.image_url ? (
             <img
               key={currentPromoSlide.image_url}
               src={currentPromoSlide.image_url}
@@ -1344,12 +1346,15 @@ export function StorePage() {
                     });
                   }}
                 >
-                  {category.image ? (
+                  {category.image || (isFashionPremium ? fashionDefaultBanner : null) ? (
                     <img
-                      src={category.image}
+                      src={category.image || fashionDefaultBanner || ""}
                       alt=""
                       loading="lazy"
-                      className="size-7 rounded-full object-cover"
+                      className={cn(
+                        "size-7 rounded-full object-cover",
+                        isFashionPremium && "size-14 rounded-xl",
+                      )}
                     />
                   ) : null}
                   {category.name}
