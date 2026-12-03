@@ -1351,21 +1351,21 @@ export function StorePage() {
                   }}
                 >
                   {(() => {
-                    const categoryProductImage = data.products.find(
+                    const productImage = data.products.find(
                       (product) => product.category_id === category.id && product.image,
                     )?.image;
-                    const categoryImage =
-                      category.image || (isFashionPremium ? categoryProductImage || fashionDefaultBanner : null);
-                    return categoryImage ? (
-                    <img
-                      src={categoryImage}
-                      alt=""
-                      loading="lazy"
-                      className={cn(
-                        "size-7 rounded-full object-cover",
-                        isFashionPremium && "size-14 rounded-xl",
-                      )}
-                    />
+                    const image =
+                      category.image || (isFashionPremium ? productImage || fashionDefaultBanner : null);
+                    return image ? (
+                      <img
+                        src={image}
+                        alt=""
+                        loading="lazy"
+                        className={cn(
+                          "size-7 rounded-full object-cover",
+                          isFashionPremium && "size-14 rounded-xl",
+                        )}
+                      />
                     ) : null;
                   })()}
                   {category.name}
