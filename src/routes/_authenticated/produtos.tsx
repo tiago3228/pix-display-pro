@@ -56,6 +56,7 @@ import {
   getDefaultFashionOptionGroups,
   getProductOptionVariantLabels,
   isFashionProductModule,
+  setProductOptionValues,
   toggleProductOptionValue,
   type ProductOptionDraft,
 } from "@/lib/fashion-product-options";
@@ -1037,6 +1038,13 @@ function Products() {
   const limitReached =
     store?.plan !== "pro" &&
     (products?.filter((product) => !product.is_hidden).length ?? 0) >= FREE_PLAN_PRODUCT_LIMIT;
+  const selectedFashionColors = optionGroups.find((option) => option.name === "Cor")?.values ?? [];
+  const colorPresetSelection =
+    selectedFashionColors.length === 0
+      ? "none"
+      : selectedFashionColors.length === 1
+        ? selectedFashionColors[0]!
+        : "multiple";
 
   function openNew() {
     if (limitReached) {
@@ -1355,6 +1363,24 @@ function Products() {
 
   function toggleFashionOption(optionName: string, value: string) {
     const nextGroups = toggleProductOptionValue(optionGroups, optionName, value);
+    const existingVariants = new Map(variants.map((variant) => [variant.label, variant]));
+    setOptionGroups(nextGroups);
+    setVariants(
+      getProductOptionVariantLabels(nextGroups).map(
+        (label) =>
+          existingVariants.get(label) ?? {
+            label,
+            price: "",
+            stock: "",
+            sku: "",
+            image_url: null,
+          },
+      ),
+    );
+  }
+
+  function chooseFashionColor(value: string) {
+    const nextGroups = setProductOptionValues(optionGroups, "Cor", value === "none" ? [] : [value]);
     const existingVariants = new Map(variants.map((variant) => [variant.label, variant]));
     setOptionGroups(nextGroups);
     setVariants(
@@ -3706,6 +3732,31 @@ function Products() {
                     Preencha o preço e o estoque de cada combinação; variações com estoque zero não
                     poderão ser compradas.
                   </p>
+                  <div className="space-y-1.5 rounded-md border bg-background p-3">
+                    <Label>Escolher cor predefinida (opcional)</Label>
+                    <Select value={colorPresetSelection} onValueChange={chooseFashionColor}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Sem cor" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Sem cor</SelectItem>
+                        {colorPresetSelection === "multiple" ? (
+                          <SelectItem value="multiple" disabled>
+                            Várias cores selecionadas abaixo
+                          </SelectItem>
+                        ) : null}
+                        {FASHION_COLOR_SUGGESTIONS.map((color) => (
+                          <SelectItem key={color} value={color}>
+                            {color}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      A cor é opcional. Escolher aqui deixa uma cor selecionada; para usar várias,
+                      marque as cores desejadas logo abaixo.
+                    </p>
+                  </div>
                   {[
                     { name: "Cor", values: FASHION_COLOR_SUGGESTIONS },
                     { name: "Tamanho", values: FASHION_SIZE_SUGGESTIONS },

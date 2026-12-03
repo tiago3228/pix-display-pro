@@ -9,6 +9,7 @@ import {
   getDefaultFashionOptionGroups,
   getProductOptionVariantLabels,
   isFashionProductModule,
+  setProductOptionValues,
   toggleProductOptionValue,
 } from "./fashion-product-options.ts";
 
@@ -53,6 +54,21 @@ test("allows reselecting an option value after it was removed", () => {
   const restored = toggleProductOptionValue(withoutWhite, "Cor", "Branco");
   assert.equal(getProductOptionVariantLabels(restored).length, 24);
   assert.equal(restored[0]?.values.includes("Branco"), true);
+});
+
+test("selects one predefined color or leaves color optional without affecting sizes", () => {
+  const withRed = setProductOptionValues(getDefaultFashionOptionGroups(), "Cor", ["Vermelho"]);
+  assert.equal(getProductOptionVariantLabels(withRed).length, 4);
+  assert.equal(getProductOptionVariantLabels(withRed)[0], "Vermelho / P");
+
+  const withoutColor = setProductOptionValues(withRed, "Cor", []);
+  assert.deepEqual(getProductOptionVariantLabels(withoutColor), ["P", "M", "G", "GG"]);
+  assert.deepEqual(withoutColor.find((option) => option.name === "Tamanho")?.values, [
+    "P",
+    "M",
+    "G",
+    "GG",
+  ]);
 });
 
 test("provides apparel defaults only for apparel modules", () => {
