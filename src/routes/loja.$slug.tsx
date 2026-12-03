@@ -138,10 +138,14 @@ export const Route = createFileRoute("/loja/$slug")({
     }
     const { store } = loaderData;
     const { title, description } = getStorefrontSeoMetadata(store);
+    const fashionBanner =
+      store.is_premium && isFashionStoreCategory(store.category)
+        ? getFashionStoreDefaultBanner(store.category)
+        : null;
     const shareImage =
+      fashionBanner ||
       store.banner ||
       loaderData.sports.settings?.banner_url ||
-      getFashionStoreDefaultBanner(store.category) ||
       store.logo ||
       "https://vitrini-br.lovable.app/og-default.png";
     const shareUrl = `https://vitrini-br.lovable.app/s/${store.slug}`;
@@ -571,10 +575,12 @@ export function StorePage() {
     visibleFashionHeroContent?.subtitle ||
     store.welcome_message ||
     "Descubra peças escolhidas para o seu estilo.";
-  const mainStorefrontBanner =
-    store.banner ||
-    data.sports.settings?.banner_url ||
-    getFashionStoreDefaultBanner(store.category);
+  // Nas três categorias de moda Premium, usamos a arte editorial padrão do nicho
+  // para evitar que banners antigos ou fotos pessoais substituam a identidade visual.
+  const fashionDefaultBanner = getFashionStoreDefaultBanner(store.category);
+  const mainStorefrontBanner = isFashionPremium
+    ? fashionDefaultBanner
+    : store.banner || data.sports.settings?.banner_url || fashionDefaultBanner;
   const storefrontWidth = isTechnology
     ? "max-w-6xl"
     : isFashionStorefront
@@ -986,7 +992,7 @@ export function StorePage() {
               : "linear-gradient(120deg, #ffffff 0%, #f8fafc 52%, #e2e8f0 150%)",
           }}
         >
-          {currentPromoSlide?.image_url ? (
+          {!isFashionPremium && currentPromoSlide?.image_url ? (
             <img
               key={currentPromoSlide.image_url}
               src={currentPromoSlide.image_url}
@@ -1344,14 +1350,24 @@ export function StorePage() {
                     });
                   }}
                 >
-                  {category.image ? (
-                    <img
-                      src={category.image}
-                      alt=""
-                      loading="lazy"
-                      className="size-7 rounded-full object-cover"
-                    />
-                  ) : null}
+                  {(() => {
+                    const productImage = data.products.find(
+                      (product) => product.category_id === category.id && product.image,
+                    )?.image;
+                    const image =
+                      category.image || (isFashionPremium ? productImage || fashionDefaultBanner : null);
+                    return image ? (
+                      <img
+                        src={image}
+                        alt=""
+                        loading="lazy"
+                        className={cn(
+                          "size-7 rounded-full object-cover",
+                          isFashionPremium && "size-14 rounded-xl",
+                        )}
+                      />
+                    ) : null;
+                  })()}
                   {category.name}
                 </button>
               ))}
