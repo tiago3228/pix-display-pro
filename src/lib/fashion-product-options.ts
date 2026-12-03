@@ -118,3 +118,13 @@ export function toggleProductOptionValue(
     return { ...option, values: [...option.values, value] };
   });
 }
+
+export function setProductOptionValues(
+  options: ProductOptionDraft[],
+  optionName: string,
+  values: string[],
+): ProductOptionDraft[] {
+  return options.map((option) =>
+    option.name === optionName ? { ...option, values: [...new Set(values)] } : option,
+  );
+}
