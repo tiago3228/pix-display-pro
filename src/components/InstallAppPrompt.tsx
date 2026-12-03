@@ -1,19 +1,19 @@
 import { useEffect, useState } from "react";
 import { Download, Share, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { isAppInstalled, OPEN_INSTALL_EVENT } from "@/lib/install-app";
+import {
+  isAppInstalled,
+  OPEN_INSTALL_EVENT,
+  shouldShowAutomaticInstallPrompt,
+} from "@/lib/install-app";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-const DISMISS_KEY = "vitrini:install-dismissed-at";
-const DISMISS_DAYS = 14;
-
-function isStandalone() {
-  return isAppInstalled();
-}
+const AUTO_SHOW_COUNT_KEY = "vitrini:install-auto-prompt-count";
+const LEGACY_DISMISS_KEY = "vitrini:install-dismissed-at";
 
 function isIos() {
   if (typeof navigator === "undefined") return false;
@@ -23,12 +23,21 @@ function isIos() {
   );
 }
 
-function recentlyDismissed() {
+function claimAutomaticPrompt() {
   try {
-    const raw = localStorage.getItem(DISMISS_KEY);
-    if (!raw) return false;
-    return Date.now() - Number(raw) < DISMISS_DAYS * 24 * 60 * 60 * 1000;
+    const storedCount = localStorage.getItem(AUTO_SHOW_COUNT_KEY);
+    // Treat a dismissal saved by the previous implementation as one prior display.
+    const shownCount =
+      storedCount === null
+        ? localStorage.getItem(LEGACY_DISMISS_KEY)
+          ? 1
+          : 0
+        : Number(storedCount);
+    if (!shouldShowAutomaticInstallPrompt(shownCount)) return false;
+    localStorage.setItem(AUTO_SHOW_COUNT_KEY, String(shownCount + 1));
+    return true;
   } catch {
+    // If the counter cannot be persisted, keep the prompt available manually in Settings.
     return false;
   }
 }
@@ -42,10 +51,13 @@ export function InstallAppPrompt() {
     function onPrompt(event: Event) {
       event.preventDefault();
       setDeferred(event as BeforeInstallPromptEvent);
-      setVisible(true);
+      if (!isAppInstalled() && claimAutomaticPrompt()) {
+        setIosHelp(false);
+        setVisible(true);
+      }
     }
     function onOpenInstall() {
-      if (isStandalone()) return;
+      if (isAppInstalled()) return;
       setIosHelp(isIos());
       setVisible(true);
     }
@@ -59,9 +71,13 @@ export function InstallAppPrompt() {
     window.addEventListener("appinstalled", onInstalled);
 
     let timer: ReturnType<typeof setTimeout> | undefined;
-    if (!isStandalone() && !recentlyDismissed() && isIos()) {
-      setIosHelp(true);
-      timer = setTimeout(() => setVisible(true), 2500);
+    if (!isAppInstalled() && isIos()) {
+      timer = setTimeout(() => {
+        if (claimAutomaticPrompt()) {
+          setIosHelp(true);
+          setVisible(true);
+        }
+      }, 2500);
     }
 
     return () => {
@@ -74,19 +90,17 @@ export function InstallAppPrompt() {
 
   function dismiss() {
     setVisible(false);
-    try {
-      localStorage.setItem(DISMISS_KEY, String(Date.now()));
-    } catch {
-      /* ignore */
-    }
   }
 
   async function install() {
     if (!deferred) return;
-    await deferred.prompt();
-    await deferred.userChoice;
-    setDeferred(null);
-    dismiss();
+    try {
+      await deferred.prompt();
+      await deferred.userChoice;
+    } finally {
+      setDeferred(null);
+      setVisible(false);
+    }
   }
 
   if (!visible) return null;
@@ -114,23 +128,36 @@ export function InstallAppPrompt() {
           </button>
         </div>
 
-        {iosHelp && !deferred ? (
-          <ol className="mt-3 space-y-1.5 text-xs text-muted-foreground">
-            <li className="flex items-center gap-2">
-              <Share className="size-4 shrink-0 text-primary" /> 1. Toque em Compartilhar no Safari.
-            </li>
-            <li className="flex items-center gap-2">
-              <Plus className="size-4 shrink-0 text-primary" /> 2. Escolha “Adicionar à Tela de
-              Início”.
-            </li>
-          </ol>
-        ) : (
+        {deferred ? (
           <div className="mt-3 flex gap-2">
-            <Button size="sm" className="flex-1" onClick={install}>
+            <Button size="sm" className="flex-1" onClick={() => void install()}>
               Instalar aplicativo
             </Button>
             <Button size="sm" variant="ghost" onClick={dismiss}>
               Agora não
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-3 space-y-3">
+            {iosHelp ? (
+              <ol className="space-y-1.5 text-xs text-muted-foreground">
+                <li className="flex items-center gap-2">
+                  <Share className="size-4 shrink-0 text-primary" /> 1. Toque em Compartilhar no
+                  Safari.
+                </li>
+                <li className="flex items-center gap-2">
+                  <Plus className="size-4 shrink-0 text-primary" /> 2. Escolha “Adicionar à Tela de
+                  Início”.
+                </li>
+              </ol>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Abra o menu do navegador e escolha “Instalar aplicativo” ou “Adicionar à tela
+                inicial”.
+              </p>
+            )}
+            <Button size="sm" variant="ghost" className="w-full" onClick={dismiss}>
+              Fechar
             </Button>
           </div>
         )}

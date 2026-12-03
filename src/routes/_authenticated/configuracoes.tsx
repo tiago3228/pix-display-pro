@@ -7,11 +7,12 @@ import { useMyStore } from "@/hooks/useAuth";
 import { DEFAULT_SHARE_MESSAGE, StoreWhatsAppShare } from "@/components/StoreWhatsAppShare";
 import { Button } from "@/components/ui/button";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
-import { Bell, Megaphone, Shield, UserRound } from "lucide-react";
+import { Bell, Download, Megaphone, Shield, UserRound } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { isAppInstalled, openInstallPrompt } from "@/lib/install-app";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   component: Settings,
@@ -24,6 +25,7 @@ function Settings() {
   const [passwords, setPasswords] = useState({ current: "", next: "" });
   const [saving, setSaving] = useState(false);
   const [openSection, setOpenSection] = useState("profile");
+  const [appInstalled, setAppInstalled] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -46,6 +48,13 @@ function Settings() {
   useEffect(() => {
     setShareMessage(store?.share_message?.trim() || DEFAULT_SHARE_MESSAGE);
   }, [store?.share_message]);
+
+  useEffect(() => {
+    const updateInstallState = () => setAppInstalled(isAppInstalled());
+    updateInstallState();
+    window.addEventListener("appinstalled", updateInstallState);
+    return () => window.removeEventListener("appinstalled", updateInstallState);
+  }, []);
 
   async function saveProfile() {
     setSaving(true);
@@ -189,6 +198,25 @@ function Settings() {
             </div>
             <Button variant="outline" disabled={saving} onClick={changePassword}>
               Alterar senha
+            </Button>
+          </div>
+        </CollapsibleSection>
+        <CollapsibleSection
+          title="Aplicativo Vitrini"
+          description="Instale no dispositivo para abrir sua loja rapidamente"
+          icon={<Download className="size-4" />}
+          open={openSection === "app"}
+          onOpenChange={(open) => setOpenSection(open ? "app" : "")}
+        >
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              {appInstalled
+                ? "O Vitrini já está instalado neste dispositivo."
+                : "Você pode instalar o Vitrini agora ou voltar a esta seção quando quiser. No iPhone e iPad, siga as instruções para adicioná-lo à Tela de Início."}
+            </p>
+            <Button disabled={appInstalled} onClick={openInstallPrompt}>
+              <Download className="mr-2 size-4" />
+              {appInstalled ? "Vitrini já instalado" : "Instalar aplicativo"}
             </Button>
           </div>
         </CollapsibleSection>
