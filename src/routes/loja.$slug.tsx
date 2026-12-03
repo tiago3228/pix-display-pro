@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
+  Heart,
   Instagram,
   Minus,
   MessageCircle,
@@ -17,9 +18,11 @@ import {
   Plus,
   PackageOpen,
   Play,
+  ShieldCheck,
   Share2,
   ShoppingBag,
   Store as StoreIcon,
+  Truck,
   Trash2,
 } from "lucide-react";
 import {
@@ -301,6 +304,7 @@ export function StorePage() {
 
   const isTechnology = isTechnologyStorefront(data?.store.slug);
   const isFashionStorefront = isFashionStoreCategory(data?.store.category);
+  const isFashionPremium = isFashionStorefront && Boolean(data?.store.is_premium);
   const isPizzeriaStorefront = isPizzeriaStoreCategory(data?.store.category);
   const isMarmitariaStorefront = String(data?.store.category ?? "")
     .toLowerCase()
@@ -561,6 +565,12 @@ export function StorePage() {
   const { store } = data;
   const currentPromoSlide = promoSlides[bannerIndex % Math.max(promoSlides.length, 1)] ?? null;
   const heroContent = currentPromoSlide ?? store.promo_banner;
+  const visibleFashionHeroContent = heroContent?.content_visible ? heroContent : null;
+  const fashionHeroTitle = visibleFashionHeroContent?.title || "Uma nova forma de vestir você";
+  const fashionHeroSubtitle =
+    visibleFashionHeroContent?.subtitle ||
+    store.welcome_message ||
+    "Descubra peças escolhidas para o seu estilo.";
   const mainStorefrontBanner =
     store.banner ||
     data.sports.settings?.banner_url ||
@@ -834,7 +844,10 @@ export function StorePage() {
 
   return (
     <div
-      className="vitrini-storefront min-h-screen pb-28"
+      className={cn(
+        "vitrini-storefront min-h-screen pb-28",
+        isFashionPremium && "fashion-premium-storefront",
+      )}
       style={{
         ["--brand" as string]: store.primary_color,
         ["--store-secondary" as string]: store.secondary_color,
@@ -960,10 +973,13 @@ export function StorePage() {
       ) : null}
       <header
         id={isTechnology ? undefined : "inicio"}
-        className={cn("relative", isTechnology && "hidden")}
+        className={cn("relative", isTechnology && "hidden", isFashionPremium && "fashion-hero")}
       >
         <div
-          className="relative min-h-[180px] aspect-[2.4/1] w-full overflow-hidden sm:min-h-[260px] lg:min-h-[340px]"
+          className={cn(
+            "relative min-h-[180px] aspect-[2.4/1] w-full overflow-hidden sm:min-h-[260px] lg:min-h-[340px]",
+            isFashionPremium && "fashion-hero__media",
+          )}
           style={{
             background: mainStorefrontBanner
               ? `center/cover url("${mainStorefrontBanner}")`
@@ -978,7 +994,30 @@ export function StorePage() {
               className="absolute inset-0 size-full object-cover"
             />
           ) : null}
-          {heroContent?.content_visible ? (
+          {isFashionPremium ? (
+            <div className="fashion-hero__overlay absolute inset-0">
+              <div className={cn("relative mx-auto flex h-full items-center px-6", storefrontWidth)}>
+                <div className="max-w-xl text-white drop-shadow-[0_2px_18px_rgb(0_0_0_/_45%)]">
+                  <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.28em] text-white/80 sm:text-xs">
+                    {store.name} · coleção premium
+                  </p>
+                  <h1 className="max-w-lg text-3xl font-semibold leading-[1.02] tracking-[-0.04em] sm:text-5xl lg:text-6xl">
+                    {fashionHeroTitle}
+                  </h1>
+                  <p className="mt-4 max-w-md text-sm leading-6 text-white/85 sm:text-base">
+                    {fashionHeroSubtitle}
+                  </p>
+                  <a
+                    href={visibleFashionHeroContent?.cta_href || "#catalogo"}
+                    className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-bold shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
+                    style={{ backgroundColor: store.button_color }}
+                  >
+                    {visibleFashionHeroContent?.cta_label || "Ver coleção"}
+                  </a>
+                </div>
+              </div>
+            </div>
+          ) : heroContent?.content_visible ? (
             <div
               className={cn(
                 "relative mx-auto flex h-full items-center px-6 drop-shadow-lg",
@@ -1071,7 +1110,10 @@ export function StorePage() {
         <div className={cn("mx-auto px-4", storefrontWidth)}>
           <div
             id={isTechnology ? undefined : "contato"}
-            className="surface vitrini-glow mt-4 flex items-start gap-4 p-4 sm:p-5"
+            className={cn(
+              "surface vitrini-glow mt-4 flex items-start gap-4 p-4 sm:p-5",
+              isFashionPremium && "fashion-brand-card",
+            )}
           >
             <StoreLogoPreview
               logo={store.logo}
@@ -1143,6 +1185,22 @@ export function StorePage() {
               {store.welcome_message}
             </p>
           ) : null}
+          {isFashionPremium ? (
+            <div className="fashion-trust-strip mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div>
+                <ShieldCheck className="size-4" aria-hidden="true" />
+                <span>Compra segura pelo WhatsApp</span>
+              </div>
+              <div>
+                <Truck className="size-4" aria-hidden="true" />
+                <span>{data.deliveryAvailable ? "Entrega e retirada" : "Retirada na loja"}</span>
+              </div>
+              <div>
+                <Heart className="size-4" aria-hidden="true" />
+                <span>Atendimento próximo e personalizado</span>
+              </div>
+            </div>
+          ) : null}
         </div>
       </header>
 
@@ -1155,6 +1213,7 @@ export function StorePage() {
           "mx-auto mt-4 px-4",
           storefrontWidth,
           isTechnology && !showTechnologyCatalog && "hidden",
+          isFashionPremium && "fashion-search-wrap",
         )}
       >
         <Input
@@ -1244,15 +1303,25 @@ export function StorePage() {
         {data.categories.length > 0 && !isTechnology ? (
           <section
             id={isFashionStorefront ? "categorias" : undefined}
-            className="surface rounded-2xl border p-4 shadow-sm"
+            className={cn(
+              "surface rounded-2xl border p-4 shadow-sm",
+              isFashionPremium && "fashion-collections",
+            )}
           >
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-bold">{isPremium ? "Categorias" : "📂 Categorias"}</h2>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+                  {isFashionPremium ? "Explore por estilo" : "Navegue"}
+                </p>
+                <h2 className="mt-1 text-sm font-bold">
+                  {isFashionPremium ? "Coleções" : isPremium ? "Categorias" : "📂 Categorias"}
+                </h2>
+              </div>
               <span className="text-xs text-muted-foreground">
                 {data.categories.length} disponíveis
               </span>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className={cn("flex flex-wrap gap-2", isFashionPremium && "fashion-collections__grid")}>
               {data.categories.map((category) => (
                 <button
                   key={category.id}
@@ -1260,6 +1329,7 @@ export function StorePage() {
                   aria-pressed={activeCategory === category.id}
                   className={cn(
                     "flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition hover:-translate-y-0.5 hover:shadow-sm",
+                    isFashionPremium && "fashion-collection-chip",
                     activeCategory === category.id
                       ? "border-[var(--store-links)] bg-[var(--store-links)] text-white shadow-sm"
                       : "bg-background/80",
@@ -1295,6 +1365,7 @@ export function StorePage() {
           "sticky z-20 mt-4 border-y py-2 backdrop-blur",
           isFashionStorefront ? "top-16" : "top-0",
           isTechnology && !showTechnologyCatalog && "hidden",
+          isFashionPremium && "fashion-filter-bar",
         )}
         style={{
           backgroundColor: `${store.theme_palette?.["header"] ?? store.primary_color}eF`,
@@ -1546,7 +1617,10 @@ export function StorePage() {
         {!selected && isFashionStorefront && hasFashionFilters ? (
           <section
             aria-labelledby="fashion-filters-title"
-            className="mb-5 rounded-2xl border bg-card p-3 shadow-sm sm:p-4"
+            className={cn(
+              "mb-5 rounded-2xl border bg-card p-3 shadow-sm sm:p-4",
+              isFashionPremium && "fashion-filters",
+            )}
           >
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 id="fashion-filters-title" className="text-sm font-semibold">
@@ -1748,6 +1822,7 @@ export function StorePage() {
                   className={cn(
                     "surface group flex gap-3 p-3 transition hover:-translate-y-0.5 hover:border-[var(--store-accent)]/50 sm:p-4",
                     isFashionStorefront && "flex-col gap-0 overflow-hidden p-0 sm:p-0",
+                    isFashionPremium && "fashion-product-card",
                   )}
                 >
                   <button
@@ -1756,7 +1831,7 @@ export function StorePage() {
                     className={cn(
                       "relative shrink-0 overflow-hidden bg-muted",
                       isFashionStorefront
-                        ? "aspect-[4/5] w-full rounded-none"
+                        ? "fashion-product-card__media aspect-[4/5] w-full rounded-none"
                         : "size-24 rounded-xl sm:size-28",
                     )}
                     onClick={() => setSelected(product)}
@@ -1783,9 +1858,10 @@ export function StorePage() {
                     className={cn(
                       "flex min-w-0 flex-1 flex-col",
                       isFashionStorefront && "p-3 sm:p-4",
+                      isFashionPremium && "fashion-product-card__body",
                     )}
                   >
-                    <h2 className="font-semibold">{product.name}</h2>
+                    <h2 className="font-semibold leading-tight sm:text-lg">{product.name}</h2>
                     {product.brand || product.model || product.collection ? (
                       <p className="text-[11px] text-muted-foreground">
                         {[product.brand, product.model, product.collection]
@@ -1795,7 +1871,7 @@ export function StorePage() {
                     ) : null}
                     <p
                       className={cn(
-                        "text-xs text-muted-foreground",
+                        "mt-1 text-xs leading-5 text-muted-foreground",
                         !expandedDescriptions[product.id] && "line-clamp-3",
                       )}
                     >
@@ -1816,7 +1892,12 @@ export function StorePage() {
                         {expandedDescriptions[product.id] ? "Ver menos" : "Ver descrição completa"}
                       </button>
                     ) : null}
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <div
+                      className={cn(
+                        "mt-3 flex flex-wrap items-center gap-2",
+                        isFashionPremium && "fashion-product-card__meta",
+                      )}
+                    >
                       {isPremium && !product.priceVisible ? (
                         <span className="text-sm font-semibold text-muted-foreground">
                           Consulte o preço
@@ -1889,7 +1970,7 @@ export function StorePage() {
                           {!isPremium || product.purchaseEnabled ? (
                             <Button
                               size="sm"
-                              className="w-full"
+                              className={cn("w-full", isFashionPremium && "rounded-full")}
                               style={{ backgroundColor: store.primary_color }}
                               disabled={
                                 status === "sold_out" ||
@@ -1905,7 +1986,7 @@ export function StorePage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="w-full"
+                              className={cn("w-full", isFashionPremium && "rounded-full")}
                               onClick={() => setSelected(product)}
                             >
                               <MessageCircle className="mr-1 size-4" />{" "}
@@ -1916,7 +1997,7 @@ export function StorePage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="w-full"
+                              className={cn("w-full", isFashionPremium && "rounded-full")}
                               onClick={() => setOrderProduct(product)}
                             >
                               <PackageOpen className="mr-1 size-4" /> Encomendar
@@ -2063,6 +2144,41 @@ export function StorePage() {
           Pagamento realizado diretamente para o vendedor via Pix.
         </p>
       </main>
+
+      {isFashionPremium ? (
+        <footer className="fashion-storefront-footer mt-16">
+          <div className={cn("mx-auto grid gap-8 px-4 py-10 sm:grid-cols-[1.4fr_1fr_1fr] sm:px-6", storefrontWidth)}>
+            <div>
+              <p className="text-lg font-semibold">{store.name}</p>
+              <p className="mt-2 max-w-sm text-sm leading-6 opacity-75">
+                Uma seleção especial para vestir seus dias com personalidade e cuidado.
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] opacity-70">Atendimento</p>
+              <a
+                className="mt-3 inline-flex items-center gap-2 text-sm font-semibold hover:underline"
+                href={whatsappLink(store.whatsapp, `Olá, ${store.seller_name || store.name}!`)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <MessageCircle className="size-4" /> Falar pelo WhatsApp
+              </a>
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] opacity-70">Navegação</p>
+              <div className="mt-3 flex flex-col items-start gap-2 text-sm font-semibold">
+                <a href="#inicio" className="hover:underline">Início</a>
+                <a href="#categorias" className="hover:underline">Coleções</a>
+                <a href="#catalogo" className="hover:underline">Catálogo</a>
+              </div>
+            </div>
+          </div>
+          <div className="border-t border-current/10 px-4 py-4 text-center text-xs opacity-60">
+            Pagamento realizado diretamente para o vendedor via Pix · Vitrini
+          </div>
+        </footer>
+      ) : null}
 
       {isTechnology ? (
         <TechnologyStorefrontBottom
