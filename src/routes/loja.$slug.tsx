@@ -1350,9 +1350,15 @@ export function StorePage() {
                     });
                   }}
                 >
-                  {category.image || (isFashionPremium ? fashionDefaultBanner : null) ? (
+                  {(() => {
+                    const categoryProductImage = data.products.find(
+                      (product) => product.category_id === category.id && product.image,
+                    )?.image;
+                    const categoryImage =
+                      category.image || (isFashionPremium ? categoryProductImage || fashionDefaultBanner : null);
+                    return categoryImage ? (
                     <img
-                      src={category.image || fashionDefaultBanner || ""}
+                      src={categoryImage}
                       alt=""
                       loading="lazy"
                       className={cn(
@@ -1360,7 +1366,8 @@ export function StorePage() {
                         isFashionPremium && "size-14 rounded-xl",
                       )}
                     />
-                  ) : null}
+                    ) : null;
+                  })()}
                   {category.name}
                 </button>
               ))}
