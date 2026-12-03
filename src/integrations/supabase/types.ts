@@ -280,8 +280,8 @@ export type Database = {
       }
       clothing_store_settings: {
         Row: {
-          custom_colors: string[]
           custom_collections: string[]
+          custom_colors: string[]
           custom_sizes: string[]
           sell_accessories: boolean
           sell_clothing: boolean
@@ -291,8 +291,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          custom_colors?: string[]
           custom_collections?: string[]
+          custom_colors?: string[]
           custom_sizes?: string[]
           sell_accessories?: boolean
           sell_clothing?: boolean
@@ -301,8 +301,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          custom_colors?: string[]
           custom_collections?: string[]
+          custom_colors?: string[]
           custom_sizes?: string[]
           sell_accessories?: boolean
           sell_clothing?: boolean
@@ -317,6 +317,245 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "stores"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_payment_allocation_entry_balances: {
+        Row: {
+          allocation_entry_id: string
+          customer_id: string
+          original_amount: number
+          reversed_amount: number
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allocation_entry_id: string
+          customer_id: string
+          original_amount: number
+          reversed_amount?: number
+          store_id: string
+        }
+        Update: {
+          allocation_entry_id?: string
+          customer_id?: string
+          original_amount?: number
+          reversed_amount?: number
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_payment_allocation_entry_fk"
+            columns: ["store_id", "customer_id", "allocation_entry_id"]
+            isOneToOne: false
+            referencedRelation: "customer_payment_allocations"
+            referencedColumns: ["store_id", "customer_id", "id"]
+          },
+        ]
+      }
+      customer_payment_allocation_receipt_balances: {
+        Row: {
+          customer_id: string
+          net_allocated_amount: number
+          payment_entry_id: string
+          receipt_amount: number
+          reversed_amount: number
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          customer_id: string
+          net_allocated_amount?: number
+          payment_entry_id: string
+          receipt_amount: number
+          reversed_amount?: number
+          store_id: string
+        }
+        Update: {
+          customer_id?: string
+          net_allocated_amount?: number
+          payment_entry_id?: string
+          receipt_amount?: number
+          reversed_amount?: number
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_payment_allocation_receipt_fk"
+            columns: ["store_id", "customer_id", "payment_entry_id"]
+            isOneToOne: false
+            referencedRelation: "customer_payment_entries"
+            referencedColumns: ["store_id", "customer_id", "id"]
+          },
+        ]
+      }
+      customer_payment_allocations: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string
+          customer_id: string
+          entry_type: string
+          financial_obligation_id: string
+          id: string
+          payment_entry_id: string
+          reverses_allocation_id: string | null
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by: string
+          customer_id: string
+          entry_type: string
+          financial_obligation_id: string
+          id?: string
+          payment_entry_id: string
+          reverses_allocation_id?: string | null
+          store_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string
+          customer_id?: string
+          entry_type?: string
+          financial_obligation_id?: string
+          id?: string
+          payment_entry_id?: string
+          reverses_allocation_id?: string | null
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_payment_allocations_obligation_customer_fk"
+            columns: ["store_id", "customer_id", "financial_obligation_id"]
+            isOneToOne: false
+            referencedRelation: "financial_obligations"
+            referencedColumns: ["store_id", "customer_id", "id"]
+          },
+          {
+            foreignKeyName: "customer_payment_allocations_payment_customer_fk"
+            columns: ["store_id", "customer_id", "payment_entry_id"]
+            isOneToOne: false
+            referencedRelation: "customer_payment_entries"
+            referencedColumns: ["store_id", "customer_id", "id"]
+          },
+          {
+            foreignKeyName: "customer_payment_allocations_reversal_target_fk"
+            columns: ["store_id", "customer_id", "reverses_allocation_id"]
+            isOneToOne: false
+            referencedRelation: "customer_payment_allocations"
+            referencedColumns: ["store_id", "customer_id", "id"]
+          },
+          {
+            foreignKeyName: "customer_payment_allocations_store_fk"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_payment_entries: {
+        Row: {
+          amount: number
+          customer_id: string
+          effective_at: string
+          entry_type: string
+          id: string
+          idempotency_key: string | null
+          payment_method: string
+          recorded_at: string
+          recorded_by: string
+          reference: string | null
+          reverses_entry_id: string | null
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          customer_id: string
+          effective_at: string
+          entry_type: string
+          id?: string
+          idempotency_key?: string | null
+          payment_method: string
+          recorded_at?: string
+          recorded_by: string
+          reference?: string | null
+          reverses_entry_id?: string | null
+          store_id: string
+        }
+        Update: {
+          amount?: number
+          customer_id?: string
+          effective_at?: string
+          entry_type?: string
+          id?: string
+          idempotency_key?: string | null
+          payment_method?: string
+          recorded_at?: string
+          recorded_by?: string
+          reference?: string | null
+          reverses_entry_id?: string | null
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_payment_entries_customer_store_fk"
+            columns: ["store_id", "customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["store_id", "id"]
+          },
+          {
+            foreignKeyName: "customer_payment_entries_reversal_target_fk"
+            columns: ["store_id", "customer_id", "reverses_entry_id"]
+            isOneToOne: false
+            referencedRelation: "customer_payment_entries"
+            referencedColumns: ["store_id", "customer_id", "id"]
+          },
+          {
+            foreignKeyName: "customer_payment_entries_store_fk"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_payment_reversal_balances: {
+        Row: {
+          customer_id: string
+          original_amount: number
+          receipt_entry_id: string
+          reversed_amount: number
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          customer_id: string
+          original_amount: number
+          receipt_entry_id: string
+          reversed_amount?: number
+          store_id: string
+        }
+        Update: {
+          customer_id?: string
+          original_amount?: number
+          receipt_entry_id?: string
+          reversed_amount?: number
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_payment_reversal_balances_receipt_fk"
+            columns: ["store_id", "customer_id", "receipt_entry_id"]
+            isOneToOne: false
+            referencedRelation: "customer_payment_entries"
+            referencedColumns: ["store_id", "customer_id", "id"]
           },
         ]
       }
@@ -634,6 +873,181 @@ export type Database = {
           },
           {
             foreignKeyName: "encomendas_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      financial_obligation_allocation_balances: {
+        Row: {
+          customer_id: string
+          financial_obligation_id: string
+          net_allocated_amount: number
+          obligation_amount: number
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          customer_id: string
+          financial_obligation_id: string
+          net_allocated_amount?: number
+          obligation_amount: number
+          store_id: string
+        }
+        Update: {
+          customer_id?: string
+          financial_obligation_id?: string
+          net_allocated_amount?: number
+          obligation_amount?: number
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financial_obligation_allocation_obligation_fk"
+            columns: ["store_id", "customer_id", "financial_obligation_id"]
+            isOneToOne: false
+            referencedRelation: "financial_obligations"
+            referencedColumns: ["store_id", "customer_id", "id"]
+          },
+        ]
+      }
+      financial_obligation_order_models: {
+        Row: {
+          created_at: string
+          model: string
+          order_id: string
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          model: string
+          order_id: string
+          store_id: string
+        }
+        Update: {
+          created_at?: string
+          model?: string
+          order_id?: string
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financial_obligation_order_models_order_fk"
+            columns: ["store_id", "order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["store_id", "id"]
+          },
+        ]
+      }
+      financial_obligations: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          customer_id: string
+          due_date: string
+          id: string
+          installment_id: string | null
+          order_id: string
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          customer_id: string
+          due_date: string
+          id?: string
+          installment_id?: string | null
+          order_id: string
+          store_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string
+          due_date?: string
+          id?: string
+          installment_id?: string | null
+          order_id?: string
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financial_obligations_customer_store_fk"
+            columns: ["store_id", "customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["store_id", "id"]
+          },
+          {
+            foreignKeyName: "financial_obligations_installment_order_fk"
+            columns: ["store_id", "order_id", "customer_id", "installment_id"]
+            isOneToOne: false
+            referencedRelation: "installments"
+            referencedColumns: ["store_id", "order_id", "customer_id", "id"]
+          },
+          {
+            foreignKeyName: "financial_obligations_order_customer_fk"
+            columns: ["store_id", "order_id", "customer_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["store_id", "id", "customer_id"]
+          },
+          {
+            foreignKeyName: "financial_obligations_order_store_fk"
+            columns: ["store_id", "order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["store_id", "id"]
+          },
+          {
+            foreignKeyName: "financial_obligations_store_fk"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      financial_operation_idempotency: {
+        Row: {
+          created_at: string
+          created_by: string
+          idempotency_key: string
+          operation_type: string
+          request_payload: NonNullable<Json>
+          result_payload: NonNullable<Json>
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          idempotency_key: string
+          operation_type: string
+          request_payload: NonNullable<Json>
+          result_payload: NonNullable<Json>
+          store_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          idempotency_key?: string
+          operation_type?: string
+          request_payload?: NonNullable<Json>
+          result_payload?: NonNullable<Json>
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financial_operation_idempotency_store_fk"
             columns: ["store_id"]
             isOneToOne: false
             referencedRelation: "stores"
@@ -1880,6 +2294,8 @@ export type Database = {
         Row: {
           brand: string | null
           category_id: string | null
+          clothing_collection: string | null
+          clothing_model: string | null
           created_at: string
           created_via: string
           delivery_enabled: boolean
@@ -1892,6 +2308,7 @@ export type Database = {
           id: string
           image_url: string | null
           is_available: boolean
+          is_customized: boolean
           is_featured: boolean
           is_hidden: boolean
           jewelry_color: string | null
@@ -1946,14 +2363,13 @@ export type Database = {
           store_id: string
           track_stock: boolean
           updated_at: string
-          clothing_collection: string | null
-          clothing_model: string | null
-          is_customized: boolean
         }
         ComputedFields: never
         Insert: {
           brand?: string | null
           category_id?: string | null
+          clothing_collection?: string | null
+          clothing_model?: string | null
           created_at?: string
           created_via?: string
           delivery_enabled?: boolean
@@ -1966,6 +2382,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_available?: boolean
+          is_customized?: boolean
           is_featured?: boolean
           is_hidden?: boolean
           jewelry_color?: string | null
@@ -2020,13 +2437,12 @@ export type Database = {
           store_id: string
           track_stock?: boolean
           updated_at?: string
-          clothing_collection?: string | null
-          clothing_model?: string | null
-          is_customized?: boolean
         }
         Update: {
           brand?: string | null
           category_id?: string | null
+          clothing_collection?: string | null
+          clothing_model?: string | null
           created_at?: string
           created_via?: string
           delivery_enabled?: boolean
@@ -2039,6 +2455,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_available?: boolean
+          is_customized?: boolean
           is_featured?: boolean
           is_hidden?: boolean
           jewelry_color?: string | null
@@ -2093,9 +2510,6 @@ export type Database = {
           store_id?: string
           track_stock?: boolean
           updated_at?: string
-          clothing_collection?: string | null
-          clothing_model?: string | null
-          is_customized?: boolean
         }
         Relationships: [
           {
@@ -3191,14 +3605,45 @@ export type Database = {
     }
     Functions: {
       add_clothing_catalog_option: {
-        Args: {
-          p_option_type: string
-          p_store_id: string
-          p_value: string
-        }
+        Args: { p_option_type: string; p_store_id: string; p_value: string }
         Returns: {
           option_values: string[]
           was_added: boolean
+        }[]
+      }
+      allocate_customer_payment_receipt: {
+        Args: {
+          p_allocations: Json
+          p_idempotency_key: string
+          p_payment_entry_id: string
+          p_store_id: string
+        }
+        Returns: Json
+      }
+      assert_financial_event_input: {
+        Args: {
+          p_amount: number
+          p_effective_at: string
+          p_idempotency_key: string
+        }
+        Returns: string
+      }
+      assert_financial_store_owner: {
+        Args: { p_store_id: string }
+        Returns: string
+      }
+      claim_financial_operation: {
+        Args: {
+          p_actor_id: string
+          p_idempotency_key: string
+          p_operation_type: string
+          p_request_payload: Json
+          p_result_payload: Json
+          p_store_id: string
+        }
+        Returns: {
+          is_duplicate: boolean
+          result_payload: Json
         }[]
       }
       create_storefront_order_atomic: {
@@ -3268,6 +3713,27 @@ export type Database = {
         Args: { _enabled: boolean; _store_id: string }
         Returns: Json
       }
+      normalize_financial_allocation_requests: {
+        Args: { p_requests: Json }
+        Returns: Json
+      }
+      normalize_financial_allocation_reversals: {
+        Args: { p_requests: Json }
+        Returns: Json
+      }
+      record_customer_payment_receipt: {
+        Args: {
+          p_allocations?: Json
+          p_amount: number
+          p_customer_id: string
+          p_effective_at: string
+          p_idempotency_key: string
+          p_payment_method: string
+          p_reference?: string
+          p_store_id: string
+        }
+        Returns: Json
+      }
       repair_champions_2026_27: {
         Args: { target_store_id: string }
         Returns: undefined
@@ -3275,6 +3741,27 @@ export type Database = {
       repair_football_competitions: {
         Args: { target_store_id: string }
         Returns: undefined
+      }
+      reverse_customer_payment_allocation: {
+        Args: {
+          p_allocation_entry_id: string
+          p_amount: number
+          p_idempotency_key: string
+          p_store_id: string
+        }
+        Returns: Json
+      }
+      reverse_customer_payment_receipt: {
+        Args: {
+          p_allocation_reversals?: Json
+          p_amount: number
+          p_effective_at: string
+          p_idempotency_key: string
+          p_payment_entry_id: string
+          p_reference?: string
+          p_store_id: string
+        }
+        Returns: Json
       }
       seed_all_football_catalog: {
         Args: { target_store_id: string }
