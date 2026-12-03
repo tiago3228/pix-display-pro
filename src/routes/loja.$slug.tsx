@@ -346,7 +346,8 @@ export function StorePage() {
   useEffect(() => {
     if (promoSlides.length < 2 || bannerPaused) return;
     const currentSlide = promoSlides[bannerIndex % promoSlides.length];
-    const durationMs = Math.min(60, Math.max(2, Number(currentSlide?.duration_seconds) || 5)) * 1000;
+    const durationMs =
+      Math.min(60, Math.max(2, Number(currentSlide?.duration_seconds) || 5)) * 1000;
     const timer = window.setTimeout(() => {
       setBannerIndex((current) => (current + 1) % promoSlides.length);
     }, durationMs);
@@ -591,7 +592,9 @@ export function StorePage() {
   const mainStorefrontBanner =
     (isFashionPremium ? currentPromoSlide?.image_url : null) ||
     store.banner ||
-    (isFashionPremium ? fashionDefaultBanner : data.sports.settings?.banner_url || fashionDefaultBanner);
+    (isFashionPremium
+      ? fashionDefaultBanner
+      : data.sports.settings?.banner_url || fashionDefaultBanner);
   const storefrontWidth = isTechnology
     ? "max-w-6xl"
     : isFashionStorefront
@@ -1013,7 +1016,9 @@ export function StorePage() {
           ) : null}
           {isFashionPremium ? (
             <div className="fashion-hero__overlay absolute inset-0">
-              <div className={cn("relative mx-auto flex h-full items-center px-6", storefrontWidth)}>
+              <div
+                className={cn("relative mx-auto flex h-full items-center px-6", storefrontWidth)}
+              >
                 <div className="max-w-xl text-white drop-shadow-[0_2px_18px_rgb(0_0_0_/_45%)]">
                   <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.28em] text-white/80 sm:text-xs">
                     {store.name} · coleção premium
@@ -1340,7 +1345,12 @@ export function StorePage() {
                 {data.categories.length} disponíveis
               </span>
             </div>
-            <div className={cn("flex flex-wrap gap-2", isFashionPremium && "fashion-collections__grid")}>
+            <div
+              className={cn(
+                "flex flex-wrap gap-2",
+                isFashionPremium && "fashion-collections__grid",
+              )}
+            >
               {data.categories.map((category) => (
                 <button
                   key={category.id}
@@ -1368,7 +1378,8 @@ export function StorePage() {
                       (product) => product.category_id === category.id && product.image,
                     )?.image;
                     const image =
-                      category.image || (isFashionPremium ? productImage || fashionDefaultBanner : null);
+                      category.image ||
+                      (isFashionPremium ? productImage || fashionDefaultBanner : null);
                     return image ? (
                       <img
                         src={image}
@@ -2176,7 +2187,12 @@ export function StorePage() {
 
       {isFashionPremium ? (
         <footer className="fashion-storefront-footer mt-16">
-          <div className={cn("mx-auto grid gap-8 px-4 py-10 sm:grid-cols-[1.4fr_1fr_1fr] sm:px-6", storefrontWidth)}>
+          <div
+            className={cn(
+              "mx-auto grid gap-8 px-4 py-10 sm:grid-cols-[1.4fr_1fr_1fr] sm:px-6",
+              storefrontWidth,
+            )}
+          >
             <div>
               <p className="text-lg font-semibold">{store.name}</p>
               <p className="mt-2 max-w-sm text-sm leading-6 opacity-75">
@@ -2184,7 +2200,9 @@ export function StorePage() {
               </p>
             </div>
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] opacity-70">Atendimento</p>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] opacity-70">
+                Atendimento
+              </p>
               <a
                 className="mt-3 inline-flex items-center gap-2 text-sm font-semibold hover:underline"
                 href={whatsappLink(store.whatsapp, `Olá, ${store.seller_name || store.name}!`)}
@@ -2197,9 +2215,15 @@ export function StorePage() {
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.18em] opacity-70">Navegação</p>
               <div className="mt-3 flex flex-col items-start gap-2 text-sm font-semibold">
-                <a href="#inicio" className="hover:underline">Início</a>
-                <a href="#categorias" className="hover:underline">Coleções</a>
-                <a href="#catalogo" className="hover:underline">Catálogo</a>
+                <a href="#inicio" className="hover:underline">
+                  Início
+                </a>
+                <a href="#categorias" className="hover:underline">
+                  Coleções
+                </a>
+                <a href="#catalogo" className="hover:underline">
+                  Catálogo
+                </a>
               </div>
             </div>
           </div>

@@ -13,6 +13,7 @@ import { isJewelryOfferCurrent } from "@/lib/jewelry";
 import { deliveryTotal } from "./delivery";
 import { canUseManualPremiumDelivery } from "./fashion-delivery";
 import { filterCategoriesWithProducts } from "./storefront-visibility";
+import { isMissingBannerDurationColumn } from "./storefront-banners";
 import {
   hasStoreProAccess,
   quoteForStore,
@@ -410,15 +411,43 @@ export const getStorefront = createServerFn({ method: "GET" })
       storefrontProducts,
       (product) => legacyJewelryCategoryIds.get(product.id) ?? product.category_id,
     );
-    const { data: promoBanners } = await supabase
+    const bannersNow = new Date().toISOString();
+    const { data: bannersWithDuration, error: bannersError } = await supabase
       .from("storefront_banners")
       .select("title, subtitle, cta_label, cta_href, image_url, content_visible, duration_seconds")
       .eq("store_id", store.id)
       .eq("is_active", true)
-      .or("starts_at.is.null,starts_at.lte." + new Date().toISOString())
-      .or("ends_at.is.null,ends_at.gte." + new Date().toISOString())
+      .or("starts_at.is.null,starts_at.lte." + bannersNow)
+      .or("ends_at.is.null,ends_at.gte." + bannersNow)
       .order("position")
       .order("created_at", { ascending: false });
+    let promoBanners = bannersWithDuration;
+    if (isMissingBannerDurationColumn(bannersError)) {
+      const { data: legacyBanners, error: legacyBannersError } = await supabase
+        .from("storefront_banners")
+        .select("title, subtitle, cta_label, cta_href, image_url, content_visible")
+        .eq("store_id", store.id)
+        .eq("is_active", true)
+        .or("starts_at.is.null,starts_at.lte." + bannersNow)
+        .or("ends_at.is.null,ends_at.gte." + bannersNow)
+        .order("position")
+        .order("created_at", { ascending: false });
+      if (legacyBannersError) {
+        console.error("[storefront] falha ao buscar banners compatíveis", {
+          storeId: store.id,
+          code: legacyBannersError.code,
+        });
+      }
+      promoBanners = (legacyBanners ?? []).map((banner) => ({
+        ...banner,
+        duration_seconds: 5,
+      }));
+    } else if (bannersError) {
+      console.error("[storefront] falha ao buscar banners", {
+        storeId: store.id,
+        code: bannersError.code,
+      });
+    }
     const promoBanner = promoBanners?.[0] ?? null;
     const productIds = storefrontProducts.map((p) => p.id);
     // These tables are introduced by the migrations in this change; generated
