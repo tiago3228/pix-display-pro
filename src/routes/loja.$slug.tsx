@@ -138,10 +138,14 @@ export const Route = createFileRoute("/loja/$slug")({
     }
     const { store } = loaderData;
     const { title, description } = getStorefrontSeoMetadata(store);
+    const fashionBanner =
+      store.is_premium && isFashionStoreCategory(store.category)
+        ? getFashionStoreDefaultBanner(store.category)
+        : null;
     const shareImage =
+      fashionBanner ||
       store.banner ||
       loaderData.sports.settings?.banner_url ||
-      getFashionStoreDefaultBanner(store.category) ||
       store.logo ||
       "https://vitrini-br.lovable.app/og-default.png";
     const shareUrl = `https://vitrini-br.lovable.app/s/${store.slug}`;
