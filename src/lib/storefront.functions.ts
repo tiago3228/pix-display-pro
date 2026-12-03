@@ -146,6 +146,7 @@ export type Storefront = {
       cta_href: string;
       content_visible: boolean;
       image_url: string | null;
+      duration_seconds: number;
     }[];
     promo_banner: {
       title: string;
@@ -402,7 +403,7 @@ export const getStorefront = createServerFn({ method: "GET" })
     );
     const { data: promoBanners } = await supabase
       .from("storefront_banners")
-      .select("title, subtitle, cta_label, cta_href, image_url, content_visible")
+      .select("title, subtitle, cta_label, cta_href, image_url, content_visible, duration_seconds")
       .eq("store_id", store.id)
       .eq("is_active", true)
       .or("starts_at.is.null,starts_at.lte." + new Date().toISOString())
@@ -581,6 +582,7 @@ export const getStorefront = createServerFn({ method: "GET" })
           cta_href: banner.cta_href,
           content_visible: banner.content_visible !== false,
           image_url: resolve(banner.image_url),
+          duration_seconds: banner.duration_seconds ?? 5,
         })),
         promo_banner: promoBanner
           ? {
