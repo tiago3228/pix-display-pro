@@ -9,6 +9,7 @@ import { AppShell } from "@/components/AppShell";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { uploadAsset } from "@/lib/images";
 import { PIX_KEY_TYPES, STORE_CATEGORIES, slugify } from "@/lib/format";
+import { getDefaultClothingCategories } from "@/lib/clothing-categories";
 import {
   getFashionStoreDefaultBanner,
   getStoreNicheModule,
@@ -795,37 +796,9 @@ function MyStore() {
     const colors = [...suggestionColors, "#ffffff", "#111827"];
     const module = getStoreNicheModule(suggestionNiche);
     const categoriesByNiche: Record<string, string[]> = {
-      roupas: [
-        "Blusas",
-        "Camisas",
-        "Calças",
-        "Vestidos",
-        "Shorts",
-        "Conjuntos",
-        "Moda Praia",
-        "Íntimos",
-        "Acessórios",
-      ],
-      esportes: [
-        "Futebol",
-        "Basquete",
-        "Vôlei",
-        "Corrida",
-        "Treino",
-        "Clubes",
-        "Seleções",
-        "Retrô",
-      ],
-      treino: [
-        "Camisetas",
-        "Dry Fit",
-        "Regatas",
-        "Tops",
-        "Leggings",
-        "Shorts",
-        "Conjuntos",
-        "Acessórios",
-      ],
+      roupas: getDefaultClothingCategories("roupas"),
+      esportes: getDefaultClothingCategories("roupas_esportivas"),
+      treino: getDefaultClothingCategories("roupas_treino"),
       calcados: [
         "Tênis",
         "Casual",

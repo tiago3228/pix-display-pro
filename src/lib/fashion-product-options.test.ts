@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  FASHION_COLOR_PRESETS,
+  FASHION_SIZE_PRESETS,
+  getDefaultFashionOptionGroups,
+  getProductOptionVariantLabels,
+  isFashionProductModule,
+  toggleProductOptionValue,
+} from "./fashion-product-options.ts";
+
+test("preselects the requested apparel colors and sizes", () => {
+  const options = getDefaultFashionOptionGroups();
+  assert.deepEqual(
+    options.map((option) => option.name),
+    ["Cor", "Tamanho"],
+  );
+  assert.deepEqual(options[0]?.values, [...FASHION_COLOR_PRESETS]);
+  assert.deepEqual(options[1]?.values, [...FASHION_SIZE_PRESETS]);
+  assert.equal(options.flatMap((option) => option.values).includes("PP"), false);
+});
+
+test("creates one variant for every selected color and size pair", () => {
+  const labels = getProductOptionVariantLabels(getDefaultFashionOptionGroups());
+  assert.equal(labels.length, 24);
+  assert.equal(labels[0], "Preto / P");
+  assert.equal(labels.at(-1), "Rosa / GG");
+});
+
+test("removing a color drops its combinations without changing other options", () => {
+  const options = toggleProductOptionValue(getDefaultFashionOptionGroups(), "Cor", "Branco");
+  const labels = getProductOptionVariantLabels(options);
+  assert.equal(labels.length, 20);
+  assert.equal(
+    labels.some((label) => label.startsWith("Branco /")),
+    false,
+  );
+  assert.deepEqual(options[1]?.values, [...FASHION_SIZE_PRESETS]);
+});
+
+test("allows reselecting an option value after it was removed", () => {
+  const withoutWhite = toggleProductOptionValue(getDefaultFashionOptionGroups(), "Cor", "Branco");
+  const restored = toggleProductOptionValue(withoutWhite, "Cor", "Branco");
+  assert.equal(getProductOptionVariantLabels(restored).length, 24);
+  assert.equal(restored[0]?.values.includes("Branco"), true);
+});
+
+test("provides apparel defaults only for apparel modules", () => {
+  assert.equal(isFashionProductModule("roupas"), true);
+  assert.equal(isFashionProductModule("roupas_esportivas"), true);
+  assert.equal(isFashionProductModule("roupas_treino"), true);
+  assert.equal(isFashionProductModule("calcados"), false);
+});

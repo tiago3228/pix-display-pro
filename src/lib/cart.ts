@@ -104,6 +104,8 @@ export function buildOrderMessage(opts: {
   installments?: number;
   receiptUrl?: string | null;
   deliveryFee?: number;
+  deliveryFeeToBeAgreed?: boolean;
+  fulfillmentType?: "delivery" | "pickup";
   deliveryAddress?: {
     cep: string;
     address: string;
@@ -132,7 +134,11 @@ export function buildOrderMessage(opts: {
   }
   lines.push("");
   if (opts.deliveryAddress) {
-    lines.push(`🚚 Frete: ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(opts.deliveryFee ?? 0)}`);
+    lines.push(
+      opts.deliveryFeeToBeAgreed
+        ? "🚚 Frete: a combinar com a loja (não incluído no total)."
+        : `🚚 Frete: ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(opts.deliveryFee ?? 0)}`,
+    );
   }
   lines.push(
     `💰 Total: ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
@@ -151,6 +157,9 @@ export function buildOrderMessage(opts: {
     lines.push(
       `📍 Entrega: ${a.address}, ${a.number}${a.complement ? `, ${a.complement}` : ""} - ${a.neighborhood}, ${a.city}/${a.state} - CEP ${a.cep}`,
     );
+  }
+  if (opts.fulfillmentType === "pickup") {
+    lines.push("📦 Modalidade: retirada na loja.");
   }
   if (opts.receiptUrl) {
     lines.push("");
