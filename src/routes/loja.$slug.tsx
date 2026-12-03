@@ -581,6 +581,11 @@ export function StorePage() {
     visibleFashionHeroContent?.subtitle ||
     store.welcome_message ||
     "Descubra peças escolhidas para o seu estilo.";
+  const fashionHeroCtaLabel = visibleFashionHeroContent
+    ? visibleFashionHeroContent.cta_label.trim()
+    : "Ver coleção";
+  const showFashionHeroCta =
+    fashionHeroCtaLabel.length > 0 && !/^[-–—]+$/u.test(fashionHeroCtaLabel);
   // Preserva sempre o banner configurado pelo lojista; a arte do nicho é apenas fallback.
   const fashionDefaultBanner = getFashionStoreDefaultBanner(store.category);
   const mainStorefrontBanner =
@@ -1019,13 +1024,15 @@ export function StorePage() {
                   <p className="mt-4 max-w-md text-sm leading-6 text-white/85 sm:text-base">
                     {fashionHeroSubtitle}
                   </p>
-                  <a
-                    href={visibleFashionHeroContent?.cta_href || "#catalogo"}
-                    className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-bold shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
-                    style={{ backgroundColor: store.button_color }}
-                  >
-                    {visibleFashionHeroContent?.cta_label || "Ver coleção"}
-                  </a>
+                  {showFashionHeroCta ? (
+                    <a
+                      href={visibleFashionHeroContent?.cta_href || "#catalogo"}
+                      className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-bold shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
+                      style={{ backgroundColor: store.button_color }}
+                    >
+                      {fashionHeroCtaLabel}
+                    </a>
+                  ) : null}
                 </div>
               </div>
             </div>
