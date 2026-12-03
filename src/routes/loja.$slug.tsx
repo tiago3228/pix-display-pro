@@ -66,7 +66,11 @@ import {
   getFashionStorefrontFilterOptions,
 } from "@/lib/fashion-storefront-filters";
 import { isJewelryOfferCurrent } from "@/lib/jewelry";
-import { missingOptionsMessage } from "@/lib/product-options";
+import {
+  findVariantForChoices,
+  missingOptionsMessage,
+  toggleOptionChoice,
+} from "@/lib/product-options";
 import { EncomendaDialog } from "@/components/EncomendaDialog";
 import { PizzeriaBuilder } from "@/components/PizzeriaBuilder";
 import { quoteDelivery } from "@/lib/delivery.functions";
@@ -2933,17 +2937,14 @@ function ProductDetail({
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState(1);
   const baseImages = product.images.length ? product.images : product.image ? [product.image] : [];
-  const label = product.options
-    .map((option) => choices[option.name])
-    .filter(Boolean)
-    .join(" / ");
-  const variant = product.variants.find((item) => item.label === label) ?? null;
+  const variant = findVariantForChoices(product.variants, product.options, choices);
   const images = variant?.image
     ? [variant.image, ...baseImages.filter((image) => image !== variant.image)]
     : baseImages;
   const complete = product.options.every((option) => choices[option.name]);
   const simpleProduct = product.options.length === 0;
-  const variantUnavailable = complete && (!variant || variant.stock <= 0 || !variant.is_available);
+  const variantUnavailable =
+    complete && (!variant || (product.track_stock && variant.stock <= 0) || !variant.is_available);
   const outOfStock =
     !product.is_available ||
     (simpleProduct ? product.track_stock && product.stock <= 0 : variantUnavailable);
@@ -2955,7 +2956,13 @@ function ProductDetail({
       : product.sportsOfferActive && product.sportsOfferPrice !== null
         ? product.sportsOfferPrice
         : product.price);
-  const maxQuantity = simpleProduct && product.track_stock ? product.stock : (variant?.stock ?? 99);
+  const maxQuantity = simpleProduct
+    ? product.track_stock
+      ? product.stock
+      : 99
+    : product.track_stock
+      ? (variant?.stock ?? 99)
+      : 99;
 
   function addToCart() {
     if (!simpleProduct && !complete) {
@@ -3164,7 +3171,7 @@ function ProductDetail({
                     type="button"
                     aria-pressed={choices[option.name] === value}
                     onClick={() => {
-                      setChoices((current) => ({ ...current, [option.name]: value }));
+                      setChoices((current) => toggleOptionChoice(current, option.name, value));
                       setQuantity(1);
                     }}
                     className={cn(
@@ -3265,15 +3272,12 @@ function VariantDialog({
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState(1);
 
-  const label = product
-    ? product.options
-        .map((o) => choices[o.name])
-        .filter(Boolean)
-        .join(" / ")
-    : "";
-  const variant = product?.variants.find((v) => v.label === label) ?? null;
+  const variant = product
+    ? findVariantForChoices(product.variants, product.options, choices)
+    : null;
   const complete = product ? product.options.every((o) => choices[o.name]) : false;
-  const outOfStock = complete && (!variant || variant.stock <= 0 || !variant.is_available);
+  const outOfStock =
+    complete && (!variant || (product?.track_stock && variant.stock <= 0) || !variant.is_available);
 
   return (
     <Dialog
@@ -3324,7 +3328,7 @@ function VariantDialog({
                         type="button"
                         aria-pressed={active}
                         onClick={() => {
-                          setChoices((c) => ({ ...c, [option.name]: value }));
+                          setChoices((c) => toggleOptionChoice(c, option.name, value));
                           setQuantity(1);
                         }}
                         className={cn(

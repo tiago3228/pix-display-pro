@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { missingOptionsMessage } from "./product-options.ts";
+import {
+  findVariantForChoices,
+  missingOptionsMessage,
+  toggleOptionChoice,
+} from "./product-options.ts";
 
 const options = [{ name: "Tamanho" }, { name: "Cor" }, { name: "Modelo" }];
 
@@ -30,4 +34,32 @@ test("não mostra mensagem quando todas as opções foram selecionadas", () => {
     missingOptionsMessage(options, { Tamanho: "M", Cor: "Azul", Modelo: "Clássico" }),
     null,
   );
+});
+
+test("resolve variante legada quando o rótulo está em ordem diferente das opções exibidas", () => {
+  const variant = { id: "preto-m", label: "M / Preto" };
+  assert.equal(
+    findVariantForChoices([variant], [{ name: "Cor" }, { name: "Tamanho" }], {
+      Cor: "Preto",
+      Tamanho: "M",
+    }),
+    variant,
+  );
+});
+
+test("resolve variante com separador legado e não resolve seleção incompleta", () => {
+  const variant = { id: "preto-m", label: "Preto · M" };
+  const options = [{ name: "Cor" }, { name: "Tamanho" }];
+  assert.equal(findVariantForChoices([variant], options, { Cor: "Preto" }), null);
+  assert.equal(
+    findVariantForChoices([variant], options, { Cor: " preto ", Tamanho: " M " }),
+    variant,
+  );
+});
+
+test("permite selecionar, trocar e remover uma opção clicando novamente", () => {
+  const selected = toggleOptionChoice({}, "Cor", "Preto");
+  assert.deepEqual(selected, { Cor: "Preto" });
+  assert.deepEqual(toggleOptionChoice(selected, "Cor", "Branco"), { Cor: "Branco" });
+  assert.deepEqual(toggleOptionChoice(selected, "Cor", "Preto"), {});
 });
