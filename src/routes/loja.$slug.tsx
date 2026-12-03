@@ -1245,7 +1245,10 @@ export function StorePage() {
                   onClick={() => {
                     setActiveCategory(category.id);
                     setModuleFilter(category.module ?? "all");
-                    window.scrollTo({ top: 0, behavior: "smooth" });
+                    document.getElementById("catalogo")?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    });
                   }}
                 >
                   {category.image ? (
