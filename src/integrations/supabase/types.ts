@@ -280,6 +280,9 @@ export type Database = {
       }
       clothing_store_settings: {
         Row: {
+          custom_colors: string[]
+          custom_collections: string[]
+          custom_sizes: string[]
           sell_accessories: boolean
           sell_clothing: boolean
           sell_shoes: boolean
@@ -288,6 +291,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          custom_colors?: string[]
+          custom_collections?: string[]
+          custom_sizes?: string[]
           sell_accessories?: boolean
           sell_clothing?: boolean
           sell_shoes?: boolean
@@ -295,6 +301,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          custom_colors?: string[]
+          custom_collections?: string[]
+          custom_sizes?: string[]
           sell_accessories?: boolean
           sell_clothing?: boolean
           sell_shoes?: boolean
@@ -3181,6 +3190,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_clothing_catalog_option: {
+        Args: {
+          p_option_type: string
+          p_store_id: string
+          p_value: string
+        }
+        Returns: {
+          option_values: string[]
+          was_added: boolean
+        }[]
+      }
       create_storefront_order_atomic: {
         Args: {
           p_customer_name: string
