@@ -582,7 +582,9 @@ export function StorePage() {
   // Preserva sempre o banner configurado pelo lojista; a arte do nicho é apenas fallback.
   const fashionDefaultBanner = getFashionStoreDefaultBanner(store.category);
   const mainStorefrontBanner =
-    store.banner || (isFashionPremium ? fashionDefaultBanner : data.sports.settings?.banner_url || fashionDefaultBanner);
+    (isFashionPremium ? currentPromoSlide?.image_url : null) ||
+    store.banner ||
+    (isFashionPremium ? fashionDefaultBanner : data.sports.settings?.banner_url || fashionDefaultBanner);
   const storefrontWidth = isTechnology
     ? "max-w-6xl"
     : isFashionStorefront
