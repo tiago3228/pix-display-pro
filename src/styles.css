@@ -269,6 +269,21 @@
   color: var(--store-text, #111827);
 }
 
+.fashion-premium-nav {
+  background: color-mix(in srgb, var(--store-menu, #ffffff) 92%, transparent);
+  border-color: var(--store-borders, #e2e8f0);
+  color: var(--store-text, #111827);
+}
+
+.fashion-premium-nav__link {
+  color: color-mix(in srgb, var(--store-text, #111827) 76%, transparent);
+  transition: color 150ms ease, opacity 150ms ease;
+}
+
+.fashion-premium-nav__link:hover {
+  color: var(--store-links, #111827);
+}
+
 @media print {
   .no-print {
     display: none !important;

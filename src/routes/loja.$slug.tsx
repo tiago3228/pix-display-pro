@@ -945,7 +945,19 @@ export function StorePage() {
           }}
         />
       ) : null}
-      {isPremium && !isTechnology ? <PremiumStorefrontNav store={store} /> : null}
+      {isPremium && !isTechnology ? (
+        <PremiumStorefrontNav
+          store={store}
+          variant={isFashionStorefront ? "fashion" : "default"}
+          cartCount={cart.count}
+          onOpenCart={() => {
+            setCartOpen(true);
+            if (cart.count) {
+              void track({ data: { storeId: store.id, type: "checkout_started" } });
+            }
+          }}
+        />
+      ) : null}
       <header
         id={isTechnology ? undefined : "inicio"}
         className={cn("relative", isTechnology && "hidden")}
