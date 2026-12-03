@@ -1862,29 +1862,27 @@ function MyStore() {
                   key={banner.id}
                   className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center"
                 >
-                  {isPro && defaultFashionStoreBanner ? (
-                    <div className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
-                      {banner.image_url ? (
-                        <img
-                          src={banner.image_url}
-                          alt={banner.title || "Miniatura do banner"}
-                          className="size-full object-cover"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <span className="px-2 text-center text-xs text-muted-foreground">
-                          Sem imagem
-                        </span>
-                      )}
-                    </div>
-                  ) : null}
+                  <div className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
+                    {banner.image_url ? (
+                      <img
+                        src={banner.image_url}
+                        alt={banner.title || "Miniatura do banner"}
+                        className="size-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="px-2 text-center text-xs text-muted-foreground">
+                        Sem imagem
+                      </span>
+                    )}
+                  </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold">{banner.title || "Banner sem título"}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {banner.subtitle || "Sem descrição cadastrada"}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {banner.is_active ? "Ativo na vitrine" : "Rascunho"}
+                      {banner.is_active ? "Ativo na vitrine" : "Desativado"} · {banner.duration_seconds ?? 5}s por exibição
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1896,22 +1894,20 @@ function MyStore() {
                       aria-label={banner.is_active ? "Desativar banner" : "Ativar banner"}
                       onCheckedChange={(checked) => void toggleBannerActive(banner.id, checked)}
                     />
-                    {isPro && defaultFashionStoreBanner ? (
-                      <label className="inline-flex cursor-pointer items-center rounded-md border px-3 py-2 text-xs font-medium hover:bg-accent">
-                        Substituir imagem
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="sr-only"
-                          disabled={uploadingBannerImages}
-                          onChange={(event) => {
-                            const file = event.currentTarget.files?.[0];
-                            if (file) void replaceBannerImage(banner.id, file);
-                            event.currentTarget.value = "";
-                          }}
-                        />
-                      </label>
-                    ) : null}
+                    <label className="inline-flex cursor-pointer items-center rounded-md border px-3 py-2 text-xs font-medium hover:bg-accent">
+                      Substituir imagem
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        disabled={uploadingBannerImages}
+                        onChange={(event) => {
+                          const file = event.currentTarget.files?.[0];
+                          if (file) void replaceBannerImage(banner.id, file);
+                          event.currentTarget.value = "";
+                        }}
+                      />
+                    </label>
                     <Button
                       type="button"
                       size="sm"
