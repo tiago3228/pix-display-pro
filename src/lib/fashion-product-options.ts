@@ -38,6 +38,7 @@ export const FASHION_COLOR_SUGGESTIONS = [
   "Rosa",
   "Roxo",
   "Marrom",
+  "Dourado",
   "Bege",
   "Nude",
   "Off-white",
@@ -100,6 +101,18 @@ export function getDefaultFashionOptionGroups(): ProductOptionDraft[] {
   return [
     { name: "Cor", values: [...FASHION_COLOR_PRESETS] },
     { name: "Tamanho", values: [...FASHION_SIZE_PRESETS] },
+  ];
+}
+
+export function getFashionEditOptionGroups(
+  savedOptions: ProductOptionDraft[] | null | undefined,
+): ProductOptionDraft[] {
+  if (savedOptions?.length) {
+    return savedOptions.map((option) => ({ name: option.name, values: [...option.values] }));
+  }
+  return [
+    { name: "Cor", values: [] },
+    { name: "Tamanho", values: [] },
   ];
 }
 
