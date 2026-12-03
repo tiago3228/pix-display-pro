@@ -47,8 +47,12 @@ import {
 import { canOwnerEnableProductDelivery } from "@/lib/fashion-delivery";
 import { getMissingClothingCategories } from "@/lib/clothing-categories";
 import {
+  FASHION_BRAND_SUGGESTIONS,
   FASHION_COLOR_PRESETS,
+  FASHION_COLOR_SUGGESTIONS,
+  FASHION_COLLECTION_SUGGESTIONS,
   FASHION_SIZE_PRESETS,
+  FASHION_SIZE_SUGGESTIONS,
   getDefaultFashionOptionGroups,
   getProductOptionVariantLabels,
   isFashionProductModule,
@@ -257,6 +261,10 @@ type ProductRow = {
   is_hidden: boolean;
   is_featured: boolean;
   image_url: string | null;
+  brand?: string | null;
+  clothing_model?: string | null;
+  clothing_collection?: string | null;
+  is_customized?: boolean;
   category_id: string | null;
   product_variants: {
     id: string;
@@ -312,6 +320,13 @@ type ProductRow = {
 const emptyForm = {
   module: "roupas" as ProductRow["module"],
   name: "",
+  brand: "",
+  model: "",
+  collection: "",
+  brand_enabled: true,
+  model_enabled: false,
+  collection_enabled: false,
+  is_customized: false,
   description: "",
   service_estimated_time: "",
   price: "",
@@ -687,6 +702,42 @@ function Products() {
     },
   });
 
+  const { data: clothingSettings } = useQuery({
+    queryKey: ["clothing-settings", store?.id],
+    enabled: Boolean(store?.id && isFashionProductModule(form.module)),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("clothing_store_settings")
+        .select("store_id,sell_clothing,sell_accessories,sell_shoes")
+        .eq("store_id", store!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return (
+        data ?? {
+          store_id: store!.id,
+          sell_clothing: true,
+          sell_accessories: false,
+          sell_shoes: false,
+        }
+      );
+    },
+  });
+
+  async function updateClothingSetting(
+    field: "sell_clothing" | "sell_accessories" | "sell_shoes",
+    value: boolean,
+  ) {
+    if (!store) return;
+    const { error } = await supabase
+      .from("clothing_store_settings")
+      .upsert({ store_id: store.id, [field]: value } as never);
+    if (error) {
+      toast.error("Não foi possível salvar a preferência da loja.");
+      return;
+    }
+    await queryClient.invalidateQueries({ queryKey: ["clothing-settings", store.id] });
+  }
+
   const { data: products } = useQuery({
     queryKey: [
       "products",
@@ -705,7 +756,7 @@ function Products() {
       let query = supabase
         .from("products")
         .select(
-          "id, module, name, description, service_estimated_time, price, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, stock, track_stock, has_variants, is_available, is_hidden, is_featured, image_url, category_id, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_original_price, sports_offer_price, sports_offer_percent, sports_is_customized, sports_offer_active, meal_period, delivery_enabled, shoe_brand_id, shoe_model_id, shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_offer_active, jewelry_original_price, jewelry_offer_price, jewelry_offer_percent, jewelry_offer_expires_at, product_variants(id, label, price, stock, sku, image_url), product_options(id, name, position, product_option_values(value, position)), product_order_tiers(min_quantity, unit_price)",
+          "id, module, name, description, service_estimated_time, price, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, stock, track_stock, has_variants, is_available, is_hidden, is_featured, image_url, brand, clothing_model, clothing_collection, is_customized, category_id, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_original_price, sports_offer_price, sports_offer_percent, sports_is_customized, sports_offer_active, meal_period, delivery_enabled, shoe_brand_id, shoe_model_id, shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_offer_active, jewelry_original_price, jewelry_offer_price, jewelry_offer_percent, jewelry_offer_expires_at, product_variants(id, label, price, stock, sku, image_url), product_options(id, name, position, product_option_values(value, position)), product_order_tiers(min_quantity, unit_price)",
         )
         .eq("store_id", store!.id);
       if (!guidedProductOpen) {
@@ -1157,6 +1208,13 @@ function Products() {
       setForm({
         module: product.module ?? "roupas",
         name: product.name,
+        brand: product.brand ?? "",
+        model: product.clothing_model ?? "",
+        collection: product.clothing_collection ?? "",
+        brand_enabled: Boolean(product.brand),
+        model_enabled: Boolean(product.clothing_model),
+        collection_enabled: Boolean(product.clothing_collection),
+        is_customized: Boolean(product.is_customized),
         description: product.description,
         service_estimated_time: product.service_estimated_time ?? "",
         price: String(product.price),
@@ -1592,6 +1650,16 @@ function Products() {
       store_id: store.id,
       module: productModule,
       name: form.name.trim(),
+      brand: form.brand_enabled ? form.brand.trim() || null : null,
+      clothing_model:
+        isFashionProductModule(productModule) && form.model_enabled
+          ? form.model.trim() || null
+          : null,
+      clothing_collection:
+        isFashionProductModule(productModule) && form.collection_enabled
+          ? form.collection.trim() || null
+          : null,
+      is_customized: isFashionProductModule(productModule) && Boolean(form.is_customized),
       service_estimated_time:
         form.module === "informatica" ? form.service_estimated_time.trim() || null : null,
       purchase_enabled: store.plan === "pro" ? Boolean(form.purchase_enabled) : true,
@@ -3136,6 +3204,107 @@ function Products() {
                   </SelectContent>
                 </Select>
               </div>
+              {isFashionProductModule(form.module) ? (
+                <>
+                  <div className="space-y-3 rounded-lg border border-primary/20 bg-primary/5 p-3">
+                    <div>
+                      <p className="text-sm font-semibold">Preferências gerais desta loja</p>
+                      <p className="text-xs text-muted-foreground">
+                        Estas opções valem para a loja inteira, não apenas para este produto.
+                      </p>
+                    </div>
+                    <ToggleRow
+                      label="👕 Vender roupas"
+                      checked={clothingSettings?.sell_clothing ?? true}
+                      onChange={(value) => void updateClothingSetting("sell_clothing", value)}
+                    />
+                    <ToggleRow
+                      label="👜 Vender acessórios"
+                      checked={clothingSettings?.sell_accessories ?? false}
+                      onChange={(value) => void updateClothingSetting("sell_accessories", value)}
+                    />
+                    <ToggleRow
+                      label="👟 Vender calçados"
+                      checked={clothingSettings?.sell_shoes ?? false}
+                      onChange={(value) => void updateClothingSetting("sell_shoes", value)}
+                    />
+                  </div>
+                  <div className="space-y-3 rounded-lg border p-3">
+                    <div>
+                      <p className="text-sm font-semibold">Atributos deste produto</p>
+                      <p className="text-xs text-muted-foreground">
+                        Ative somente os campos úteis. Marca usa o cadastro existente; modelo e
+                        coleção são opcionais.
+                      </p>
+                    </div>
+                    <ToggleRow
+                      label="Usar marca"
+                      checked={form.brand_enabled}
+                      onChange={(value) => setForm({ ...form, brand_enabled: value })}
+                    />
+                    {form.brand_enabled ? (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="fashion-brand">Marca (opcional)</Label>
+                        <Input
+                          id="fashion-brand"
+                          list="fashion-brand-suggestions"
+                          placeholder="Digite ou escolha uma sugestão"
+                          value={form.brand}
+                          onChange={(event) => setForm({ ...form, brand: event.target.value })}
+                        />
+                        <datalist id="fashion-brand-suggestions">
+                          {FASHION_BRAND_SUGGESTIONS.map((brand) => (
+                            <option key={brand} value={brand} />
+                          ))}
+                        </datalist>
+                      </div>
+                    ) : null}
+                    <ToggleRow
+                      label="Usar modelo"
+                      checked={form.model_enabled}
+                      onChange={(value) => setForm({ ...form, model_enabled: value })}
+                    />
+                    {form.model_enabled ? (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="fashion-model">Modelo (opcional)</Label>
+                        <Input
+                          id="fashion-model"
+                          placeholder="Ex.: Cropped, Classic, Air Max 90"
+                          value={form.model}
+                          onChange={(event) => setForm({ ...form, model: event.target.value })}
+                        />
+                      </div>
+                    ) : null}
+                    <ToggleRow
+                      label="Usar coleção"
+                      checked={form.collection_enabled}
+                      onChange={(value) => setForm({ ...form, collection_enabled: value })}
+                    />
+                    {form.collection_enabled ? (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="fashion-collection">Coleção (opcional)</Label>
+                        <Input
+                          id="fashion-collection"
+                          list="fashion-collection-suggestions"
+                          placeholder="Digite ou escolha uma sugestão"
+                          value={form.collection}
+                          onChange={(event) => setForm({ ...form, collection: event.target.value })}
+                        />
+                        <datalist id="fashion-collection-suggestions">
+                          {FASHION_COLLECTION_SUGGESTIONS.map((collection) => (
+                            <option key={collection} value={collection} />
+                          ))}
+                        </datalist>
+                      </div>
+                    ) : null}
+                    <ToggleRow
+                      label="Produto personalizado sob encomenda"
+                      checked={form.is_customized}
+                      onChange={(value) => setForm({ ...form, is_customized: value })}
+                    />
+                  </div>
+                </>
+              ) : null}
               {form.module === "joias" || jewelryOnly ? (
                 <div className="space-y-3 rounded-xl border border-amber-300/60 bg-gradient-to-br from-amber-50/70 to-background p-4 dark:border-amber-900/60 dark:from-amber-950/20">
                   <div>
@@ -3510,10 +3679,6 @@ function Products() {
                   <p className="text-xs text-muted-foreground">
                     Ex.: tamanhos, volumes, sabores ou cores com preço e estoque próprios.
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    SKU é um código interno opcional para identificar a variação (ex.: CAM-PRETA-P);
-                    não aparece para o cliente.
-                  </p>
                 </div>
                 <Button
                   size="sm"
@@ -3542,8 +3707,8 @@ function Products() {
                     poderão ser compradas.
                   </p>
                   {[
-                    { name: "Cor", values: FASHION_COLOR_PRESETS },
-                    { name: "Tamanho", values: FASHION_SIZE_PRESETS },
+                    { name: "Cor", values: FASHION_COLOR_SUGGESTIONS },
+                    { name: "Tamanho", values: FASHION_SIZE_SUGGESTIONS },
                   ].map((group) => (
                     <fieldset key={group.name} className="space-y-2">
                       <legend className="text-xs font-medium">{group.name}</legend>
@@ -3607,7 +3772,8 @@ function Products() {
                     />
                     <Input
                       placeholder="SKU (opcional)"
-                      title="Código interno opcional para identificar esta variação."
+                      title="Código interno para identificar a variação."
+                      aria-label="SKU opcional: código interno da variação"
                       value={variant.sku}
                       onChange={(e) => {
                         const next = [...variants];

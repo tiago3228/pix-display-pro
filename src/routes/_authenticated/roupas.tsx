@@ -8,6 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useMyStore } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  FASHION_COLOR_SUGGESTIONS,
+  FASHION_COLLECTION_SUGGESTIONS,
+  FASHION_SIZE_SUGGESTIONS,
+} from "@/lib/fashion-product-options";
 
 export const Route = createFileRoute("/_authenticated/roupas")({ component: ClothingStore });
 
@@ -32,61 +37,9 @@ const initialCategories = [
   "Social",
   "Personalizados",
 ];
-const sizes = [
-  "PP",
-  "P",
-  "M",
-  "G",
-  "GG",
-  "XGG",
-  "34",
-  "36",
-  "38",
-  "40",
-  "42",
-  "44",
-  "46",
-  "48",
-  "50",
-  "52",
-];
-const colors = [
-  "Preto",
-  "Branco",
-  "Cinza",
-  "Azul",
-  "Azul-marinho",
-  "Vermelho",
-  "Verde",
-  "Amarelo",
-  "Laranja",
-  "Rosa",
-  "Roxo",
-  "Marrom",
-  "Bege",
-  "Nude",
-  "Off-white",
-  "Estampado",
-  "Multicolorido",
-];
-const collections = [
-  "Nova coleção",
-  "Verão",
-  "Inverno",
-  "Primavera",
-  "Outono",
-  "Casual",
-  "Social",
-  "Streetwear",
-  "Fitness",
-  "Praia",
-  "Feminina",
-  "Masculina",
-  "Infantil",
-  "Lançamentos",
-  "Básicos",
-  "Outlet",
-];
+const sizes = FASHION_SIZE_SUGGESTIONS;
+const colors = FASHION_COLOR_SUGGESTIONS;
+const collections = FASHION_COLLECTION_SUGGESTIONS;
 
 function ClothingStore() {
   const { data: store } = useMyStore();

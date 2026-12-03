@@ -12,8 +12,10 @@ import {
   Instagram,
   Minus,
   MessageCircle,
+  Pause,
   Plus,
   PackageOpen,
+  Play,
   Share2,
   ShoppingBag,
   Store as StoreIcon,
@@ -255,6 +257,8 @@ export function StorePage() {
   const [expandedStoreDescription, setExpandedStoreDescription] = useState(false);
   const [gallery, setGallery] = useState<StorefrontProduct | null>(null);
   const [galleryIndex, setGalleryIndex] = useState(0);
+  const [bannerIndex, setBannerIndex] = useState(0);
+  const [bannerPaused, setBannerPaused] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [step, setStep] = useState<Step>("cart");
   const [paid, setPaid] = useState(false);
@@ -321,6 +325,18 @@ export function StorePage() {
     () => getFashionStorefrontFilterOptions(data?.products ?? [], Boolean(data?.store.is_premium)),
     [data],
   );
+  const promoSlides = useMemo(
+    () => (data?.store.promo_banners ?? []).filter((banner) => Boolean(banner.image_url)),
+    [data?.store.promo_banners],
+  );
+
+  useEffect(() => {
+    if (promoSlides.length < 2 || bannerPaused) return;
+    const timer = window.setInterval(() => {
+      setBannerIndex((current) => (current + 1) % promoSlides.length);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [bannerPaused, promoSlides.length]);
 
   useEffect(() => {
     if (!isTechnology || showTechnologyCatalog || !selected) return;
@@ -542,6 +558,8 @@ export function StorePage() {
   }
 
   const { store } = data;
+  const currentPromoSlide = promoSlides[bannerIndex % Math.max(promoSlides.length, 1)] ?? null;
+  const heroContent = currentPromoSlide ?? store.promo_banner;
   const mainStorefrontBanner =
     store.banner ||
     data.sports.settings?.banner_url ||
@@ -929,40 +947,107 @@ export function StorePage() {
         className={cn("relative", isTechnology && "hidden")}
       >
         <div
-          className="min-h-[180px] aspect-[2.4/1] w-full sm:min-h-[260px] lg:min-h-[340px]"
+          className="relative min-h-[180px] aspect-[2.4/1] w-full overflow-hidden sm:min-h-[260px] lg:min-h-[340px]"
           style={{
             background: mainStorefrontBanner
               ? `center/cover url("${mainStorefrontBanner}")`
               : "linear-gradient(120deg, #ffffff 0%, #f8fafc 52%, #e2e8f0 150%)",
           }}
         >
-          {store.promo_banner?.content_visible ? (
+          {currentPromoSlide?.image_url ? (
+            <img
+              key={currentPromoSlide.image_url}
+              src={currentPromoSlide.image_url}
+              alt={currentPromoSlide.title || `Banner ${bannerIndex + 1}`}
+              className="absolute inset-0 size-full object-cover"
+            />
+          ) : null}
+          {heroContent?.content_visible ? (
             <div
               className={cn(
-                "mx-auto flex h-full items-center px-6 drop-shadow-lg",
+                "relative mx-auto flex h-full items-center px-6 drop-shadow-lg",
                 storefrontWidth,
               )}
               style={{ color: store.theme_palette?.["header"] ?? store.primary_color }}
             >
               <div>
-                <p className="text-2xl font-black uppercase sm:text-4xl">
-                  {store.promo_banner.title}
-                </p>
+                <p className="text-2xl font-black uppercase sm:text-4xl">{heroContent.title}</p>
                 <p
                   className="mt-1 text-sm sm:text-base"
                   style={{
                     color: store.theme_palette?.["text_secondary"] ?? store.secondary_color,
                   }}
                 >
-                  {store.promo_banner.subtitle}
+                  {heroContent.subtitle}
                 </p>
                 <a
-                  href={store.promo_banner.cta_href || "#produtos"}
+                  href={heroContent.cta_href || "#produtos"}
                   className="mt-3 inline-flex rounded-full px-4 py-2 text-xs font-bold"
                   style={{ backgroundColor: store.button_color }}
                 >
-                  {store.promo_banner.cta_label}
+                  {heroContent.cta_label}
                 </a>
+              </div>
+            </div>
+          ) : null}
+          {promoSlides.length > 1 ? (
+            <div
+              role="region"
+              aria-roledescription="carrossel"
+              aria-label="Banners principais da loja"
+              className="pointer-events-none absolute inset-0"
+            >
+              <Button
+                type="button"
+                size="icon"
+                variant="secondary"
+                aria-label="Banner anterior"
+                className="pointer-events-auto absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full shadow"
+                onClick={() =>
+                  setBannerIndex(
+                    (current) => (current - 1 + promoSlides.length) % promoSlides.length,
+                  )
+                }
+              >
+                <ChevronLeft />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="secondary"
+                aria-label="Próximo banner"
+                className="pointer-events-auto absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full shadow"
+                onClick={() => setBannerIndex((current) => (current + 1) % promoSlides.length)}
+              >
+                <ChevronRight />
+              </Button>
+              <div className="pointer-events-auto absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2">
+                {promoSlides.map((slide, index) => (
+                  <button
+                    key={`${slide.image_url}-${index}`}
+                    type="button"
+                    aria-label={`Exibir banner ${index + 1} de ${promoSlides.length}`}
+                    aria-pressed={index === bannerIndex % promoSlides.length}
+                    onClick={() => setBannerIndex(index)}
+                    className={cn(
+                      "size-3 rounded-full border border-white shadow",
+                      index === bannerIndex % promoSlides.length ? "bg-white" : "bg-white/40",
+                    )}
+                  />
+                ))}
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="secondary"
+                  aria-label={
+                    bannerPaused ? "Retomar rotação dos banners" : "Pausar rotação dos banners"
+                  }
+                  aria-pressed={bannerPaused}
+                  className="ml-1 size-8 rounded-full shadow"
+                  onClick={() => setBannerPaused((paused) => !paused)}
+                >
+                  {bannerPaused ? <Play className="size-4" /> : <Pause className="size-4" />}
+                </Button>
               </div>
             </div>
           ) : null}
@@ -1672,6 +1757,13 @@ export function StorePage() {
                     )}
                   >
                     <h2 className="font-semibold">{product.name}</h2>
+                    {product.brand || product.model || product.collection ? (
+                      <p className="text-[11px] text-muted-foreground">
+                        {[product.brand, product.model, product.collection]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    ) : null}
                     <p
                       className={cn(
                         "text-xs text-muted-foreground",
@@ -2787,6 +2879,14 @@ function ProductDetail({
           </div>
           <div>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{product.name}</h1>
+            {product.brand || product.model || product.collection || product.isCustomized ? (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                {product.brand ? <span>Marca: {product.brand}</span> : null}
+                {product.model ? <span>Modelo: {product.model}</span> : null}
+                {product.collection ? <span>Coleção: {product.collection}</span> : null}
+                {product.isCustomized ? <Badge variant="secondary">Personalizado</Badge> : null}
+              </div>
+            ) : null}
             <div className="mt-3 flex flex-wrap items-baseline gap-3">
               {product.module === "joias" &&
               isJewelryOfferCurrent(product.jewelryOfferActive, product.jewelryOfferExpiresAt) &&

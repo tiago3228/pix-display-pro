@@ -47,6 +47,10 @@ export type StorefrontProduct = {
   deliveryEnabled: boolean;
   name: string;
   description: string;
+  brand?: string | null;
+  model?: string | null;
+  collection?: string | null;
+  isCustomized?: boolean;
   price: number;
   image: string | null;
   images: string[];
@@ -134,6 +138,14 @@ export type Storefront = {
     text_color: string;
     button_color: string;
     theme_palette: Record<string, string>;
+    promo_banners: {
+      title: string;
+      subtitle: string;
+      cta_label: string;
+      cta_href: string;
+      content_visible: boolean;
+      image_url: string | null;
+    }[];
     promo_banner: {
       title: string;
       subtitle: string;
@@ -214,6 +226,10 @@ type StorefrontProductDbRow = {
     | "informatica";
   name: string;
   description: string;
+  brand: string | null;
+  clothing_model: string | null;
+  clothing_collection: string | null;
+  is_customized: boolean;
   price: number | string;
   purchase_enabled?: boolean | null;
   quantity_enabled?: boolean | null;
@@ -324,7 +340,7 @@ export const getStorefront = createServerFn({ method: "GET" })
       supabase
         .from("products")
         .select(
-          "id, module, name, description, price, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, image_url, stock, track_stock, is_available, is_featured, has_variants, category_id, position, meal_period, delivery_enabled, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_is_customized, sports_offer_active, sports_original_price, sports_offer_price, sports_offer_percent, shoe_brand_id, shoe_model_id, shoe_brands(name), shoe_models(name), shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_original_price, jewelry_offer_active, jewelry_offer_percent, jewelry_offer_expires_at",
+          "id, module, name, description, brand, clothing_model, clothing_collection, is_customized, price, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, image_url, stock, track_stock, is_available, is_featured, has_variants, category_id, position, meal_period, delivery_enabled, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_is_customized, sports_offer_active, sports_original_price, sports_offer_price, sports_offer_percent, shoe_brand_id, shoe_model_id, shoe_brands(name), shoe_models(name), shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_original_price, jewelry_offer_active, jewelry_offer_percent, jewelry_offer_expires_at",
         )
         .eq("store_id", store.id)
         .or(
@@ -382,7 +398,7 @@ export const getStorefront = createServerFn({ method: "GET" })
       storefrontProducts,
       (product) => legacyJewelryCategoryIds.get(product.id) ?? product.category_id,
     );
-    const { data: promoBanner } = await supabase
+    const { data: promoBanners } = await supabase
       .from("storefront_banners")
       .select("title, subtitle, cta_label, cta_href, image_url, content_visible")
       .eq("store_id", store.id)
@@ -390,8 +406,8 @@ export const getStorefront = createServerFn({ method: "GET" })
       .or("starts_at.is.null,starts_at.lte." + new Date().toISOString())
       .or("ends_at.is.null,ends_at.gte." + new Date().toISOString())
       .order("position")
-      .limit(1)
-      .maybeSingle();
+      .order("created_at", { ascending: false });
+    const promoBanner = promoBanners?.[0] ?? null;
     const productIds = storefrontProducts.map((p) => p.id);
     // These tables are introduced by the migrations in this change; generated
     // Supabase types are refreshed by Lovable when the SQL is published.
@@ -499,6 +515,7 @@ export const getStorefront = createServerFn({ method: "GET" })
       ...(pizzeriaRaw?.addons ?? []).map((a) => a.image_url),
       store.logo_url,
       store.banner_url,
+      ...(promoBanners ?? []).map((banner) => banner.image_url),
       sportsSettings?.logo_url,
       sportsSettings?.banner_url,
       ...storefrontProducts.map((p) => p.image_url),
@@ -555,6 +572,14 @@ export const getStorefront = createServerFn({ method: "GET" })
         text_color: store.text_color ?? "#111827",
         button_color: store.button_color ?? store.primary_color,
         theme_palette: (store.theme_palette as Record<string, string> | null | undefined) ?? {},
+        promo_banners: (promoBanners ?? []).map((banner) => ({
+          title: banner.title,
+          subtitle: banner.subtitle,
+          cta_label: banner.cta_label,
+          cta_href: banner.cta_href,
+          content_visible: banner.content_visible !== false,
+          image_url: resolve(banner.image_url),
+        })),
         promo_banner: promoBanner
           ? {
               title: promoBanner.title,
@@ -623,6 +648,10 @@ export const getStorefront = createServerFn({ method: "GET" })
           module: legacyJewelryCategoryIds.has(p.id) ? "joias" : (p.module ?? activeModule),
           name: p.name,
           description: p.description,
+          brand: p.brand ?? null,
+          model: p.clothing_model ?? null,
+          collection: p.clothing_collection ?? null,
+          isCustomized: Boolean(p.is_customized),
           price: Number(p.price),
           purchaseEnabled: p.purchase_enabled !== false,
           quantityEnabled: p.quantity_enabled !== false,
