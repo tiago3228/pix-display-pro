@@ -355,6 +355,7 @@ function MyStore() {
   const [generationStep, setGenerationStep] = useState(0);
   const [selectedBanner, setSelectedBanner] = useState<EditableBanner | null>(null);
   const [bannerDraft, setBannerDraft] = useState<EditableBanner | null>(null);
+  const [uploadingBannerImages, setUploadingBannerImages] = useState(false);
   const [nicheOpen, setNicheOpen] = useState(false);
   const [selectedNiche, setSelectedNiche] = useState("cafeteria");
   const [customNiche, setCustomNiche] = useState("");
@@ -600,7 +601,6 @@ function MyStore() {
 
   async function addBannerSuggestion(suggestion: (typeof BANNER_SUGGESTIONS)[number]) {
     if (!store) return;
-    await supabase.from("storefront_banners").update({ is_active: false }).eq("store_id", store.id);
     const { error } = await supabase.from("storefront_banners").insert({
       store_id: store.id,
       title: suggestion.title,
@@ -618,15 +618,56 @@ function MyStore() {
     toast.success("Banner copiado para sua loja. Agora você pode editá-lo.");
   }
 
+  async function addBannerImages(files: FileList | null) {
+    if (!store || !files?.length) return;
+    const selectedFiles = Array.from(files);
+    if (selectedFiles.some((file) => !file.type.startsWith("image/"))) {
+      toast.error("Selecione somente arquivos de imagem.");
+      return;
+    }
+    if (selectedFiles.some((file) => file.size > 10 * 1024 * 1024)) {
+      toast.error("Cada imagem deve ter no máximo 10 MB.");
+      return;
+    }
+
+    setUploadingBannerImages(true);
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) throw new Error("Faça login novamente para enviar imagens.");
+
+      const firstPosition =
+        Math.max(-1, ...(banners.data ?? []).map((banner) => banner.position)) + 1;
+      const newBanners = await Promise.all(
+        selectedFiles.map(async (file, index) => ({
+          store_id: store.id,
+          title: file.name.replace(/\.[^.]+$/, "").trim() || `Banner ${index + 1}`,
+          subtitle: "",
+          cta_label: "Ver produtos",
+          cta_href: "#produtos",
+          image_url: await uploadAsset(userData.user.id, file),
+          template_key: "custom",
+          is_active: true,
+          position: firstPosition + index,
+        })),
+      );
+      const { error } = await supabase.from("storefront_banners").insert(newBanners as never);
+      if (error) throw error;
+
+      await queryClient.invalidateQueries({ queryKey: ["storefront-banners", store.id] });
+      toast.success(
+        selectedFiles.length === 1
+          ? "Imagem adicionada ao carrossel principal."
+          : `${selectedFiles.length} imagens adicionadas ao carrossel principal.`,
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível enviar as imagens.");
+    } finally {
+      setUploadingBannerImages(false);
+    }
+  }
+
   async function saveBannerDraft() {
     if (!bannerDraft) return;
-    if (bannerDraft.is_active && store) {
-      await supabase
-        .from("storefront_banners")
-        .update({ is_active: false })
-        .eq("store_id", store.id)
-        .neq("id", bannerDraft.id);
-    }
     const { error } = await supabase
       .from("storefront_banners")
       .update({
@@ -1902,6 +1943,29 @@ function MyStore() {
                 if (file) uploadImage("banner_url", file);
               }}
             />
+            <div className="mt-3 space-y-2 rounded-lg border border-dashed p-3">
+              <Label htmlFor="storefront-banner-images">Adicionar imagens rotativas</Label>
+              <Input
+                id="storefront-banner-images"
+                type="file"
+                accept="image/*"
+                multiple
+                disabled={uploadingBannerImages}
+                onChange={(event) => {
+                  void addBannerImages(event.currentTarget.files);
+                  event.currentTarget.value = "";
+                }}
+              />
+              <p className="text-xs text-muted-foreground">
+                Selecione uma ou mais imagens. Elas serão exibidas em sequência na vitrine; você
+                pode ativar ou desativar cada banner na seção “Banners”. Máximo de 10 MB por imagem.
+              </p>
+              {uploadingBannerImages ? (
+                <p className="text-xs font-medium" role="status">
+                  Enviando imagens…
+                </p>
+              ) : null}
+            </div>
             <p className="text-xs text-muted-foreground">
               {defaultFashionStoreBanner
                 ? "Para Roupas, Roupas Esportivas e Roupas de Treino / Academia, o banner padrão é usado enquanto não houver uma imagem própria. "

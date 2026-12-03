@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   FASHION_COLOR_PRESETS,
+  FASHION_COLOR_SUGGESTIONS,
+  FASHION_COLLECTION_SUGGESTIONS,
   FASHION_SIZE_PRESETS,
+  FASHION_SIZE_SUGGESTIONS,
   getDefaultFashionOptionGroups,
   getProductOptionVariantLabels,
   isFashionProductModule,
@@ -18,6 +21,13 @@ test("preselects the requested apparel colors and sizes", () => {
   assert.deepEqual(options[0]?.values, [...FASHION_COLOR_PRESETS]);
   assert.deepEqual(options[1]?.values, [...FASHION_SIZE_PRESETS]);
   assert.equal(options.flatMap((option) => option.values).includes("PP"), false);
+  assert.equal(options[0]?.values.length, 6);
+  assert.equal(options[1]?.values.length, 4);
+  assert.equal(FASHION_SIZE_SUGGESTIONS.includes("PP"), true);
+  assert.equal(FASHION_SIZE_SUGGESTIONS.includes("52"), true);
+  assert.equal(FASHION_COLOR_SUGGESTIONS.includes("Preto"), true);
+  assert.equal(FASHION_COLOR_SUGGESTIONS.includes("Off-white"), true);
+  assert.equal(FASHION_COLLECTION_SUGGESTIONS.includes("Fitness"), true);
 });
 
 test("creates one variant for every selected color and size pair", () => {

@@ -1937,6 +1937,9 @@ export type Database = {
           store_id: string
           track_stock: boolean
           updated_at: string
+          clothing_collection: string | null
+          clothing_model: string | null
+          is_customized: boolean
         }
         ComputedFields: never
         Insert: {
@@ -2008,6 +2011,9 @@ export type Database = {
           store_id: string
           track_stock?: boolean
           updated_at?: string
+          clothing_collection?: string | null
+          clothing_model?: string | null
+          is_customized?: boolean
         }
         Update: {
           brand?: string | null
@@ -2078,6 +2084,9 @@ export type Database = {
           store_id?: string
           track_stock?: boolean
           updated_at?: string
+          clothing_collection?: string | null
+          clothing_model?: string | null
+          is_customized?: boolean
         }
         Relationships: [
           {
