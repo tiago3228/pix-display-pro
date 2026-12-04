@@ -1975,6 +1975,14 @@ export function StorePage() {
                         : "size-24 rounded-xl sm:size-28",
                     )}
                     onClick={() => setSelected(product)}
+                    onMouseEnter={() => {
+                      if (isFashionPremium && cardImages.length > 1) {
+                        setCardImageIndexes((current) => ({
+                          ...current,
+                          [product.id]: (cardImageIndex + 1) % cardImages.length,
+                        }));
+                      }
+                    }}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
@@ -2407,7 +2415,7 @@ export function StorePage() {
           title="Falar pelo WhatsApp"
           className={cn(
             "fixed right-4 z-40 flex size-14 items-center justify-center rounded-full bg-white p-1 shadow-[0_8px_24px_rgb(37_211_102_/_35%)] ring-2 ring-white transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#25D366]/40",
-            cart.count > 0 ? "bottom-24" : "bottom-5",
+            cart.count > 0 ? "bottom-28" : "bottom-7",
           )}
         >
           <WhatsAppIcon className="size-full" />
