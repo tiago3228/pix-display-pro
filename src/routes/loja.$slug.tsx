@@ -270,6 +270,7 @@ export function StorePage() {
   const [expandedStoreDescription, setExpandedStoreDescription] = useState(false);
   const [gallery, setGallery] = useState<StorefrontProduct | null>(null);
   const [galleryIndex, setGalleryIndex] = useState(0);
+  const [cardImageIndexes, setCardImageIndexes] = useState<Record<string, number>>({});
   const [bannerIndex, setBannerIndex] = useState(0);
   const trackedStoreView = useRef<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
@@ -1944,6 +1945,16 @@ export function StorePage() {
           >
             {visibleProducts.map((product) => {
               const status = statusOf(product);
+              const cardImages = product.images.length
+                ? product.images
+                : product.image
+                  ? [product.image]
+                  : [];
+              const cardImageIndex = Math.min(
+                cardImageIndexes[product.id] ?? 0,
+                Math.max(cardImages.length - 1, 0),
+              );
+              const cardImage = cardImages[cardImageIndex] ?? product.image;
               return (
                 <article
                   key={product.id}
@@ -1953,20 +1964,28 @@ export function StorePage() {
                     isFashionPremium && "fashion-product-card",
                   )}
                 >
-                  <button
-                    type="button"
+                  <div
+                    role="button"
+                    tabIndex={0}
                     aria-label={`Ver fotos de ${product.name}`}
                     className={cn(
-                      "relative shrink-0 overflow-hidden bg-muted",
+                      "group/photo relative shrink-0 overflow-hidden bg-muted",
                       isFashionStorefront
                         ? "fashion-product-card__media aspect-[4/5] w-full rounded-none"
                         : "size-24 rounded-xl sm:size-28",
                     )}
                     onClick={() => setSelected(product)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setSelected(product);
+                      }
+                    }}
                   >
-                    {product.image ? (
+                    {cardImage ? (
                       <img
-                        src={product.image}
+                        key={cardImage}
+                        src={cardImage}
                         alt={product.name}
                         loading="lazy"
                         className="size-full object-cover transition duration-500 group-hover:scale-105"
@@ -1976,12 +1995,45 @@ export function StorePage() {
                         <ShoppingBag className="size-6" />
                       </div>
                     )}
+                    {isFashionPremium && cardImages.length > 1 ? (
+                      <>
+                        <button
+                          type="button"
+                          aria-label={`Foto anterior de ${product.name}`}
+                          className="absolute left-2 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/20 text-white opacity-0 shadow-sm backdrop-blur-sm transition hover:bg-black/40 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white group-hover/photo:opacity-100"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setCardImageIndexes((current) => ({
+                              ...current,
+                              [product.id]:
+                                (cardImageIndex - 1 + cardImages.length) % cardImages.length,
+                            }));
+                          }}
+                        >
+                          <ChevronLeft className="size-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Próxima foto de ${product.name}`}
+                          className="absolute right-2 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/20 text-white opacity-0 shadow-sm backdrop-blur-sm transition hover:bg-black/40 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white group-hover/photo:opacity-100"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setCardImageIndexes((current) => ({
+                              ...current,
+                              [product.id]: (cardImageIndex + 1) % cardImages.length,
+                            }));
+                          }}
+                        >
+                          <ChevronRight className="size-4" aria-hidden="true" />
+                        </button>
+                      </>
+                    ) : null}
                     {product.images.length > 1 ? (
                       <span className="absolute bottom-1 right-1 rounded bg-background/90 px-1 text-[10px] font-semibold">
                         {product.images.length} fotos
                       </span>
                     ) : null}
-                  </button>
+                  </div>
                   <div
                     className={cn(
                       "flex min-w-0 flex-1 flex-col",
