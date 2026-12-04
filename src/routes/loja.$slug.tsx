@@ -1098,7 +1098,7 @@ export function StorePage() {
                 variant="ghost"
                 aria-label="Banner anterior"
                 className={cn(
-                  "pointer-events-auto absolute left-3 top-[66%] z-10 -translate-y-1/2 rounded-full border border-white/40 bg-black/25 text-white shadow-md backdrop-blur-sm transition-colors hover:bg-black/40 hover:text-white",
+                  "pointer-events-auto absolute left-3 top-[74%] z-10 -translate-y-1/2 rounded-full border border-white/40 bg-black/25 text-white shadow-md backdrop-blur-sm transition-colors hover:bg-black/40 hover:text-white",
                   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:top-[58%] dark:bg-black/25 dark:text-white dark:hover:bg-black/40",
                 )}
                 onClick={() =>
@@ -1115,7 +1115,7 @@ export function StorePage() {
                 variant="ghost"
                 aria-label="Próximo banner"
                 className={cn(
-                  "pointer-events-auto absolute right-3 top-[66%] z-10 -translate-y-1/2 rounded-full border border-white/40 bg-black/25 text-white shadow-md backdrop-blur-sm transition-colors hover:bg-black/40 hover:text-white",
+                  "pointer-events-auto absolute right-3 top-[74%] z-10 -translate-y-1/2 rounded-full border border-white/40 bg-black/25 text-white shadow-md backdrop-blur-sm transition-colors hover:bg-black/40 hover:text-white",
                   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:top-[58%] dark:bg-black/25 dark:text-white dark:hover:bg-black/40",
                 )}
                 onClick={() => setBannerIndex((current) => (current + 1) % promoSlides.length)}
