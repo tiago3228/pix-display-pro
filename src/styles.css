@@ -754,19 +754,44 @@
     background: linear-gradient(180deg, rgb(20 17 15 / 12%) 0%, rgb(20 17 15 / 72%) 100%);
   }
   .fashion-premium-storefront .fashion-hero__overlay h1 {
-    font-size: 1.55rem;
-    line-height: 1.05;
+    max-width: 15rem;
+    font-size: 1.15rem;
+    line-height: 1.08;
+  }
+  .fashion-premium-storefront .fashion-hero__overlay h1 + p {
+    max-width: 14rem;
+    margin-top: 0.45rem;
+    font-size: 0.72rem;
+    line-height: 1.15rem;
   }
   .fashion-premium-storefront .fashion-product-card__body {
-    padding: 0.45rem 0.4rem 0.6rem;
+    padding: 0.35rem 0.3rem 0.5rem;
   }
   .fashion-premium-storefront .fashion-product-card__media {
     aspect-ratio: 2 / 3;
   }
+  .fashion-premium-storefront .fashion-product-card__body h2 {
+    font-size: 0.78rem;
+    line-height: 1.05;
+  }
+  .fashion-premium-storefront .fashion-product-card__body > p {
+    margin-top: 0.2rem;
+    font-size: 0.63rem;
+    line-height: 0.9rem;
+  }
+  .fashion-premium-storefront .fashion-product-card__body > button {
+    margin-top: 0.1rem;
+    font-size: 0.62rem;
+    line-height: 0.85rem;
+  }
+  .fashion-premium-storefront .fashion-product-card__meta {
+    margin-top: 0.35rem;
+    gap: 0.25rem;
+  }
   .fashion-premium-storefront .fashion-product-card__body .mt-auto button {
-    min-height: 1.9rem;
-    height: 1.9rem;
-    padding-inline: 0.55rem;
-    font-size: 0.66rem;
+    min-height: 1.75rem;
+    height: 1.75rem;
+    padding-inline: 0.45rem;
+    font-size: 0.62rem;
   }
 }

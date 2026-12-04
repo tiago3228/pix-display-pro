@@ -1319,7 +1319,7 @@ export function StorePage() {
       <main
         className={cn(
           "mx-auto mt-5 space-y-5 px-4",
-          isFashionPremium && "px-3 sm:px-4",
+          isFashionPremium && "px-2 sm:px-4",
           storefrontWidth,
         )}
       >
@@ -1949,7 +1949,7 @@ export function StorePage() {
             className={cn(
               "grid gap-3 sm:grid-cols-2",
               isTechnology && "lg:grid-cols-3",
-              isFashionStorefront && "grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-2 xl:grid-cols-4",
+              isFashionStorefront && "grid-cols-2 gap-1 sm:grid-cols-3 sm:gap-2 xl:grid-cols-4",
             )}
           >
             {visibleProducts.map((product) => {
