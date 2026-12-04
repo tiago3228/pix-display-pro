@@ -1316,7 +1316,13 @@ export function StorePage() {
         </section>
       ) : null}
 
-      <main className={cn("mx-auto mt-5 space-y-5 px-4", storefrontWidth)}>
+      <main
+        className={cn(
+          "mx-auto mt-5 space-y-5 px-4",
+          isFashionPremium && "px-3 sm:px-4",
+          storefrontWidth,
+        )}
+      >
         {isPizzeriaStorefront && data.pizzeria ? (
           <PizzeriaBuilder
             menu={data.pizzeria}
@@ -1943,7 +1949,7 @@ export function StorePage() {
             className={cn(
               "grid gap-3 sm:grid-cols-2",
               isTechnology && "lg:grid-cols-3",
-              isFashionStorefront && "grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4",
+              isFashionStorefront && "grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-2 xl:grid-cols-4",
             )}
           >
             {visibleProducts.map((product) => {
@@ -1974,7 +1980,7 @@ export function StorePage() {
                     className={cn(
                       "group/photo relative shrink-0 overflow-hidden bg-muted",
                       isFashionStorefront
-                        ? "fashion-product-card__media aspect-[4/5] w-full rounded-none"
+                        ? "fashion-product-card__media aspect-[2/3] w-full rounded-none"
                         : "size-24 rounded-xl sm:size-28",
                     )}
                     onClick={() => setSelected(product)}

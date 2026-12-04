@@ -758,6 +758,15 @@
     line-height: 1.05;
   }
   .fashion-premium-storefront .fashion-product-card__body {
-    padding: 0.55rem 0.5rem 0.7rem;
+    padding: 0.45rem 0.4rem 0.6rem;
+  }
+  .fashion-premium-storefront .fashion-product-card__media {
+    aspect-ratio: 2 / 3;
+  }
+  .fashion-premium-storefront .fashion-product-card__body .mt-auto button {
+    min-height: 1.9rem;
+    height: 1.9rem;
+    padding-inline: 0.55rem;
+    font-size: 0.66rem;
   }
 }
