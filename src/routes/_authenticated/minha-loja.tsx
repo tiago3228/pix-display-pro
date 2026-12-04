@@ -13,6 +13,7 @@ import { getDefaultClothingCategories } from "@/lib/clothing-categories";
 import {
   getFashionStoreDefaultBanner,
   getStoreNicheModule,
+  isFashionStoreCategory,
   isNeutralCategoryName,
 } from "@/lib/store-niche";
 import { deleteMyStore } from "@/lib/store.functions";
@@ -245,6 +246,7 @@ type EditableBanner = {
   cta_label: string;
   cta_href: string;
   content_visible: boolean;
+  cta_visible: boolean;
   is_active: boolean;
   position: number;
   duration_seconds: number;
@@ -361,6 +363,7 @@ function MyStore() {
   const [selectedNiche, setSelectedNiche] = useState("cafeteria");
   const [customNiche, setCustomNiche] = useState("");
   const isPro = store?.plan === "pro";
+  const isFashionPremiumStore = isPro && isFashionStoreCategory(store?.category);
   const [form, setForm] = useState(createEmptyStoreForm);
   const defaultFashionStoreBanner = getFashionStoreDefaultBanner(form.category);
   const [technologyCatalogVisible, setTechnologyCatalogVisible] = useState(true);
@@ -607,6 +610,8 @@ function MyStore() {
       title: suggestion.title,
       subtitle: suggestion.subtitle,
       cta_label: suggestion.cta,
+      cta_href: isFashionPremiumStore ? "#catalogo" : "#produtos",
+      cta_visible: false,
       template_key: suggestion.key,
       is_active: true,
       position: banners.data?.length ?? 0,
@@ -645,7 +650,8 @@ function MyStore() {
           title: file.name.replace(/\.[^.]+$/, "").trim() || `Banner ${index + 1}`,
           subtitle: "",
           cta_label: "Ver produtos",
-          cta_href: "#produtos",
+          cta_href: isFashionPremiumStore ? "#catalogo" : "#produtos",
+          cta_visible: false,
           image_url: await uploadAsset(userData.user.id, file),
           template_key: "custom",
           is_active: true,
@@ -710,8 +716,10 @@ function MyStore() {
         title: bannerDraft.title.trim(),
         subtitle: bannerDraft.subtitle.trim(),
         cta_label: bannerDraft.cta_label.trim(),
-        cta_href: bannerDraft.cta_href.trim() || "#produtos",
+        cta_href:
+          bannerDraft.cta_href.trim() || (isFashionPremiumStore ? "#catalogo" : "#produtos"),
         content_visible: bannerDraft.content_visible,
+        ...(isFashionPremiumStore ? { cta_visible: bannerDraft.cta_visible } : {}),
         is_active: bannerDraft.is_active,
         duration_seconds: duration,
       } as never)
@@ -728,7 +736,13 @@ function MyStore() {
   }
 
   async function deleteBanner(bannerId: string, title: string) {
-    if (!store || !window.confirm(`Excluir o banner "${title || "sem título"}"? Essa ação não pode ser desfeita.`)) return;
+    if (
+      !store ||
+      !window.confirm(
+        `Excluir o banner "${title || "sem título"}"? Essa ação não pode ser desfeita.`,
+      )
+    )
+      return;
     const { error } = await supabase
       .from("storefront_banners")
       .delete()
@@ -739,8 +753,8 @@ function MyStore() {
       return;
     }
     await queryClient.invalidateQueries({ queryKey: ["storefront-banners", store.id] });
-    setSelectedBanner((current) => current?.id === bannerId ? null : current);
-    setBannerDraft((current) => current?.id === bannerId ? null : current);
+    setSelectedBanner((current) => (current?.id === bannerId ? null : current));
+    setBannerDraft((current) => (current?.id === bannerId ? null : current));
     toast.success("Banner excluído.");
   }
 
@@ -1882,7 +1896,8 @@ function MyStore() {
                       {banner.subtitle || "Sem descrição cadastrada"}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {banner.is_active ? "Ativo na vitrine" : "Desativado"} · {banner.duration_seconds ?? 5}s por exibição
+                      {banner.is_active ? "Ativo na vitrine" : "Desativado"} ·{" "}
+                      {banner.duration_seconds ?? 5}s por exibição
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1979,7 +1994,11 @@ function MyStore() {
                     onChange={(event) =>
                       setBannerDraft({ ...bannerDraft, cta_href: event.target.value })
                     }
-                    placeholder="#produtos ou https://..."
+                    placeholder={
+                      isFashionPremiumStore
+                        ? "#catalogo ou https://..."
+                        : "#produtos ou https://..."
+                    }
                   />
                 </div>
                 <div>
@@ -1991,7 +2010,10 @@ function MyStore() {
                     step={1}
                     value={bannerDraft.duration_seconds}
                     onChange={(event) =>
-                      setBannerDraft({ ...bannerDraft, duration_seconds: Number(event.target.value) })
+                      setBannerDraft({
+                        ...bannerDraft,
+                        duration_seconds: Number(event.target.value),
+                      })
                     }
                   />
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -2002,7 +2024,9 @@ function MyStore() {
                   <div>
                     <p className="text-sm font-medium">Textos do banner</p>
                     <p className="text-xs text-muted-foreground">
-                      Exibir título, subtítulo e botão sobre a imagem
+                      {isFashionPremiumStore
+                        ? "Exibir título e subtítulo cadastrados no banner"
+                        : "Exibir título, subtítulo e botão sobre a imagem"}
                     </p>
                   </div>
                   <Switch
@@ -2012,6 +2036,23 @@ function MyStore() {
                     }
                   />
                 </div>
+                {isFashionPremiumStore ? (
+                  <div className="flex items-center justify-between rounded-lg border p-3">
+                    <div>
+                      <p className="text-sm font-medium">Botão do banner</p>
+                      <p className="text-xs text-muted-foreground">
+                        Oculto por padrão. Ao ocultar, clicar no banner abre o link configurado.
+                      </p>
+                    </div>
+                    <Switch
+                      checked={bannerDraft.cta_visible === true}
+                      aria-label="Exibir botão do banner"
+                      onCheckedChange={(checked) =>
+                        setBannerDraft({ ...bannerDraft, cta_visible: checked })
+                      }
+                    />
+                  </div>
+                ) : null}
                 <div className="flex items-center justify-between rounded-lg border p-3">
                   <div>
                     <p className="text-sm font-medium">Banner ativo</p>

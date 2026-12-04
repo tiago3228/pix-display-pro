@@ -39,6 +39,7 @@ import {
 } from "@/lib/storefront-page-loader";
 import { useCart, buildOrderMessage, type CartItem } from "@/lib/cart";
 import { canDeliverEveryItem } from "@/lib/fashion-delivery";
+import { getFashionBannerAction } from "@/lib/fashion-banner-action";
 import {
   brl,
   storefrontPrice,
@@ -582,11 +583,23 @@ export function StorePage() {
     visibleFashionHeroContent?.subtitle ||
     store.welcome_message ||
     "Descubra peças escolhidas para o seu estilo.";
-  const fashionHeroCtaLabel = visibleFashionHeroContent
-    ? visibleFashionHeroContent.cta_label.trim()
-    : "Ver coleção";
-  const showFashionHeroCta =
-    fashionHeroCtaLabel.length > 0 && !/^[-–—]+$/u.test(fashionHeroCtaLabel);
+  const fashionBannerAction = getFashionBannerAction(heroContent);
+  const fashionHeroCtaLabel = fashionBannerAction.label;
+  const showFashionHeroCta = fashionBannerAction.showCta;
+  const fashionHeroHref = fashionBannerAction.href;
+  const fashionHeroCopy = (
+    <>
+      <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.28em] text-white/80 sm:text-xs">
+        {store.name} · coleção premium
+      </p>
+      <h1 className="max-w-lg text-3xl font-semibold leading-[1.02] tracking-[-0.04em] sm:text-5xl lg:text-6xl">
+        {fashionHeroTitle}
+      </h1>
+      <p className="mt-4 max-w-md text-sm leading-6 text-white/85 sm:text-base">
+        {fashionHeroSubtitle}
+      </p>
+    </>
+  );
   // Preserva sempre o banner configurado pelo lojista; a arte do nicho é apenas fallback.
   const fashionDefaultBanner = getFashionStoreDefaultBanner(store.category);
   const mainStorefrontBanner =
@@ -1015,32 +1028,41 @@ export function StorePage() {
             />
           ) : null}
           {isFashionPremium ? (
-            <div className="fashion-hero__overlay absolute inset-0">
-              <div
-                className={cn("relative mx-auto flex h-full items-center px-6", storefrontWidth)}
-              >
-                <div className="max-w-xl text-white drop-shadow-[0_2px_18px_rgb(0_0_0_/_45%)]">
-                  <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.28em] text-white/80 sm:text-xs">
-                    {store.name} · coleção premium
-                  </p>
-                  <h1 className="max-w-lg text-3xl font-semibold leading-[1.02] tracking-[-0.04em] sm:text-5xl lg:text-6xl">
-                    {fashionHeroTitle}
-                  </h1>
-                  <p className="mt-4 max-w-md text-sm leading-6 text-white/85 sm:text-base">
-                    {fashionHeroSubtitle}
-                  </p>
-                  {showFashionHeroCta ? (
+            showFashionHeroCta ? (
+              <div className="fashion-hero__overlay absolute inset-0">
+                <div
+                  className={cn("relative mx-auto flex h-full items-center px-6", storefrontWidth)}
+                >
+                  <div className="max-w-xl text-white drop-shadow-[0_2px_18px_rgb(0_0_0_/_45%)]">
+                    {fashionHeroCopy}
                     <a
-                      href={visibleFashionHeroContent?.cta_href || "#catalogo"}
-                      className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-bold shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
-                      style={{ backgroundColor: store.button_color }}
+                      href={fashionHeroHref}
+                      className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full border border-white/70 px-5 text-sm font-bold text-white no-underline shadow-none transition hover:-translate-y-0.5 hover:brightness-110 hover:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                      style={{ backgroundColor: store.button_color, color: "#fff" }}
                     >
                       {fashionHeroCtaLabel}
                     </a>
-                  ) : null}
+                  </div>
                 </div>
               </div>
-            </div>
+            ) : (
+              <a
+                href={fashionHeroHref}
+                aria-label={`Abrir coleção: ${fashionHeroTitle}`}
+                className="fashion-hero__overlay absolute inset-0 flex items-center text-white no-underline"
+              >
+                <div
+                  className={cn(
+                    "relative mx-auto flex h-full w-full items-center px-6",
+                    storefrontWidth,
+                  )}
+                >
+                  <div className="max-w-xl text-white drop-shadow-[0_2px_18px_rgb(0_0_0_/_45%)]">
+                    {fashionHeroCopy}
+                  </div>
+                </div>
+              </a>
+            )
           ) : heroContent?.content_visible ? (
             <div
               className={cn(

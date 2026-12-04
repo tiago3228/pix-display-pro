@@ -13,7 +13,10 @@ import { isJewelryOfferCurrent } from "@/lib/jewelry";
 import { deliveryTotal } from "./delivery";
 import { canUseManualPremiumDelivery } from "./fashion-delivery";
 import { filterCategoriesWithProducts } from "./storefront-visibility";
-import { isMissingBannerDurationColumn } from "./storefront-banners";
+import {
+  isMissingBannerCtaVisibilityColumn,
+  isMissingBannerDurationColumn,
+} from "./storefront-banners";
 import {
   hasStoreProAccess,
   quoteForStore,
@@ -146,6 +149,7 @@ export type Storefront = {
       cta_label: string;
       cta_href: string;
       content_visible: boolean;
+      cta_visible: boolean;
       image_url: string | null;
       duration_seconds: number;
     }[];
@@ -155,6 +159,7 @@ export type Storefront = {
       cta_label: string;
       cta_href: string;
       content_visible: boolean;
+      cta_visible: boolean;
       image_url: string | null;
     } | null;
     welcome_message: string;
@@ -412,43 +417,71 @@ export const getStorefront = createServerFn({ method: "GET" })
       (product) => legacyJewelryCategoryIds.get(product.id) ?? product.category_id,
     );
     const bannersNow = new Date().toISOString();
-    const { data: bannersWithDuration, error: bannersError } = await supabase
-      .from("storefront_banners")
-      .select("title, subtitle, cta_label, cta_href, image_url, content_visible, duration_seconds")
-      .eq("store_id", store.id)
-      .eq("is_active", true)
-      .or("starts_at.is.null,starts_at.lte." + bannersNow)
-      .or("ends_at.is.null,ends_at.gte." + bannersNow)
-      .order("position")
-      .order("created_at", { ascending: false });
-    let promoBanners = bannersWithDuration;
-    if (isMissingBannerDurationColumn(bannersError)) {
-      const { data: legacyBanners, error: legacyBannersError } = await supabase
+    const baseBannerColumns = "title, subtitle, cta_label, cta_href, image_url, content_visible";
+    type PromoBannerRecord = {
+      title: string;
+      subtitle: string;
+      cta_label: string;
+      cta_href: string;
+      image_url: string | null;
+      content_visible: boolean | null;
+      cta_visible?: boolean | null;
+      duration_seconds?: number | null;
+    };
+    const queryActiveBanners = <Columns extends string>(columns: Columns) =>
+      supabase
         .from("storefront_banners")
-        .select("title, subtitle, cta_label, cta_href, image_url, content_visible")
+        .select(columns)
         .eq("store_id", store.id)
         .eq("is_active", true)
         .or("starts_at.is.null,starts_at.lte." + bannersNow)
         .or("ends_at.is.null,ends_at.gte." + bannersNow)
         .order("position")
         .order("created_at", { ascending: false });
-      if (legacyBannersError) {
-        console.error("[storefront] falha ao buscar banners compatíveis", {
-          storeId: store.id,
-          code: legacyBannersError.code,
-        });
+
+    const { data: bannersWithOptionalColumns, error: initialBannerError } =
+      await queryActiveBanners(`${baseBannerColumns}, cta_visible, duration_seconds`);
+    let bannerRows = bannersWithOptionalColumns as unknown as PromoBannerRecord[] | null;
+    let bannersError = initialBannerError;
+
+    if (isMissingBannerCtaVisibilityColumn(bannersError)) {
+      const { data: bannersWithoutCtaVisibility, error } = await queryActiveBanners(
+        `${baseBannerColumns}, duration_seconds`,
+      );
+      bannerRows = bannersWithoutCtaVisibility as unknown as PromoBannerRecord[] | null;
+      bannersError = error;
+      if (isMissingBannerDurationColumn(bannersError)) {
+        const { data: legacyBanners, error: legacyError } =
+          await queryActiveBanners(baseBannerColumns);
+        bannerRows = legacyBanners as unknown as PromoBannerRecord[] | null;
+        bannersError = legacyError;
       }
-      promoBanners = (legacyBanners ?? []).map((banner) => ({
-        ...banner,
-        duration_seconds: 5,
-      }));
-    } else if (bannersError) {
+    } else if (isMissingBannerDurationColumn(bannersError)) {
+      const { data: bannersWithoutDuration, error } = await queryActiveBanners(
+        `${baseBannerColumns}, cta_visible`,
+      );
+      bannerRows = bannersWithoutDuration as unknown as PromoBannerRecord[] | null;
+      bannersError = error;
+      if (isMissingBannerCtaVisibilityColumn(bannersError)) {
+        const { data: legacyBanners, error: legacyError } =
+          await queryActiveBanners(baseBannerColumns);
+        bannerRows = legacyBanners as unknown as PromoBannerRecord[] | null;
+        bannersError = legacyError;
+      }
+    }
+
+    if (bannersError) {
       console.error("[storefront] falha ao buscar banners", {
         storeId: store.id,
         code: bannersError.code,
       });
     }
-    const promoBanner = promoBanners?.[0] ?? null;
+    const promoBanners = (bannersError ? [] : (bannerRows ?? [])).map((banner) => ({
+      ...banner,
+      cta_visible: banner.cta_visible === true,
+      duration_seconds: banner.duration_seconds ?? 5,
+    }));
+    const promoBanner = promoBanners[0] ?? null;
     const productIds = storefrontProducts.map((p) => p.id);
     // These tables are introduced by the migrations in this change; generated
     // Supabase types are refreshed by Lovable when the SQL is published.
@@ -618,6 +651,7 @@ export const getStorefront = createServerFn({ method: "GET" })
           cta_label: banner.cta_label,
           cta_href: banner.cta_href,
           content_visible: banner.content_visible !== false,
+          cta_visible: banner.cta_visible === true,
           image_url: resolve(banner.image_url),
           duration_seconds: banner.duration_seconds ?? 5,
         })),
@@ -628,6 +662,7 @@ export const getStorefront = createServerFn({ method: "GET" })
               cta_label: promoBanner.cta_label,
               cta_href: promoBanner.cta_href,
               content_visible: promoBanner.content_visible !== false,
+              cta_visible: promoBanner.cta_visible === true,
               image_url: promoBanner.image_url,
             }
           : null,
