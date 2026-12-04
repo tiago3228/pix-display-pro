@@ -142,8 +142,8 @@ function ProPixAdmin() {
     <AppShell title="Solicitações PRO" description="Pagamentos do Vitrini PRO via Pix">
       {(data?.pendingCount ?? 0) > 0 ? (
         <div className="mb-4 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
-          🔔 <strong>Nova solicitação PRO via Pix</strong> — {data!.pendingCount} solicitação(ões)
-          de {brl(proPrice)} aguardando confirmação.
+          <strong>Nova solicitação PRO via Pix</strong> — {data!.pendingCount} solicitação(ões) de{" "}
+          {brl(proPrice)} aguardando confirmação.
         </div>
       ) : null}
 
@@ -229,9 +229,9 @@ function ProPixAdmin() {
           {selected?.status === "pending" ? (
             <DialogFooter className="gap-2">
               <Button variant="outline" onClick={() => setRejectOpen(true)}>
-                ❌ Recusar
+                Recusar
               </Button>
-              <Button onClick={() => setApproveOpen(true)}>✅ Aprovar pagamento</Button>
+              <Button onClick={() => setApproveOpen(true)}>Aprovar pagamento</Button>
             </DialogFooter>
           ) : null}
         </DialogContent>

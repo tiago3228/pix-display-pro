@@ -1,6 +1,6 @@
 import { MessageCircle, ShoppingBag } from "lucide-react";
 import type { Storefront } from "@/lib/storefront.functions";
-import { whatsappLink } from "@/lib/format";
+import { stripEmoji, whatsappLink } from "@/lib/format";
 import { StoreLogoPreview } from "@/components/storefront/StoreLogoPreview";
 import { Button } from "@/components/ui/button";
 
@@ -93,18 +93,18 @@ export function PremiumStorefrontNav({
             <a
               href={`/s/${store.slug}`}
               className="flex min-w-0 items-center gap-3"
-              aria-label={`Ir para a loja ${store.name}`}
+              aria-label={`Ir para a loja ${stripEmoji(store.name)}`}
             >
               <StoreLogoPreview
                 logo={store.logo}
-                storeName={store.name}
+                storeName={stripEmoji(store.name)}
                 primaryColor={store.primary_color}
                 accentColor={store.accent_color}
                 className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-card shadow-sm sm:size-11"
               />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-bold tracking-tight sm:text-base">
-                  {store.name}
+                  {stripEmoji(store.name)}
                 </span>
                 <span className="hidden text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground sm:block">
                   Moda Premium
@@ -112,9 +112,9 @@ export function PremiumStorefrontNav({
                 {store.description ? (
                   <span
                     className="block max-w-[12rem] break-words text-[9px] leading-tight text-muted-foreground sm:max-w-[18rem] sm:text-[10px]"
-                    title={store.description}
+                    title={stripEmoji(store.description ?? "")}
                   >
-                    {store.description}
+                    {stripEmoji(store.description ?? "")}
                   </span>
                 ) : null}
               </span>
@@ -140,7 +140,10 @@ export function PremiumStorefrontNav({
 
             <div className="ml-auto flex shrink-0 items-center gap-1.5 lg:ml-5">
               <a
-                href={whatsappLink(store.whatsapp, `Olá, ${store.seller_name || store.name}!`)}
+                href={whatsappLink(
+                  store.whatsapp,
+                  `Olá, ${stripEmoji(store.seller_name || store.name)}!`,
+                )}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Abrir conversa no WhatsApp"
@@ -209,7 +212,7 @@ export function PremiumStorefrontNav({
       <div className="flex min-w-0 items-center gap-3">
         <StoreLogoPreview
           logo={store.logo}
-          storeName={store.name}
+          storeName={stripEmoji(store.name)}
           primaryColor={store.primary_color}
           accentColor={store.accent_color}
           className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-card"
@@ -217,9 +220,11 @@ export function PremiumStorefrontNav({
         <a
           href={`/s/${store.slug}`}
           className="min-w-0"
-          aria-label={`Ir para a loja ${store.name}`}
+          aria-label={`Ir para a loja ${stripEmoji(store.name)}`}
         >
-          <span className="block truncate text-sm font-bold sm:text-base">{store.name}</span>
+          <span className="block truncate text-sm font-bold sm:text-base">
+            {stripEmoji(store.name)}
+          </span>
           <span className="block text-xs text-muted-foreground">Vitrine Premium</span>
         </a>
       </div>
@@ -235,7 +240,7 @@ export function PremiumStorefrontNav({
         </a>
       </nav>
       <a
-        href={whatsappLink(store.whatsapp, `Olá, ${store.seller_name || store.name}!`)}
+        href={whatsappLink(store.whatsapp, `Olá, ${stripEmoji(store.seller_name || store.name)}!`)}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"

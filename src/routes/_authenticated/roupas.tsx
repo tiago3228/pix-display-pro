@@ -201,7 +201,7 @@ function ClothingStore() {
   const active = (products.data ?? []).filter((p) => !p.is_hidden).length;
   return (
     <AppShell
-      title="👕 Roupas"
+      title="Roupas"
       description="Loja Premium de moda flexível e personalizável"
       action={
         <Button size="sm" asChild>
@@ -234,7 +234,7 @@ function ClothingStore() {
         </div>
       </div>
       <CollapsibleSection
-        title="📂 Categorias"
+        title="Categorias"
         description={`${categoryNames.length} categorias disponíveis`}
         className="mt-4"
       >
@@ -255,7 +255,7 @@ function ClothingStore() {
         </Button>
       </CollapsibleSection>
       <CollapsibleSection
-        title="🏷️ Marcas e modelos"
+        title="Marcas e modelos"
         description="Sugestões e cadastros personalizados"
         className="mt-4"
       >
@@ -268,7 +268,7 @@ function ClothingStore() {
         </Button>
       </CollapsibleSection>
       <CollapsibleSection
-        title="📏 Tamanhos"
+        title="Tamanhos"
         description={`${sizes.length} opções disponíveis`}
         className="mt-4"
       >
@@ -289,7 +289,7 @@ function ClothingStore() {
         </Button>
       </CollapsibleSection>
       <CollapsibleSection
-        title="🎨 Cores"
+        title="Cores"
         description={`${colors.length} opções disponíveis`}
         className="mt-4"
       >
@@ -310,7 +310,7 @@ function ClothingStore() {
         </Button>
       </CollapsibleSection>
       <CollapsibleSection
-        title="🧵 Coleções"
+        title="Coleções"
         description={`${collections.length} opções disponíveis`}
         className="mt-4"
       >
@@ -331,27 +331,27 @@ function ClothingStore() {
         </Button>
       </CollapsibleSection>
       <CollapsibleSection
-        title="🛍️ O que minha loja vende?"
+        title="O que minha loja vende?"
         description="Ative acessórios e calçados opcionalmente"
         className="mt-4"
       >
         <div className="space-y-3">
           <div className="flex items-center justify-between rounded-lg border p-3">
-            <span>👕 Roupas</span>
+            <span>Roupas</span>
             <Switch
               checked={settings.data?.sell_clothing ?? true}
               onCheckedChange={(value) => void updateSetting("sell_clothing", value)}
             />
           </div>
           <div className="flex items-center justify-between rounded-lg border p-3">
-            <span>👜 Acessórios</span>
+            <span>Acessórios</span>
             <Switch
               checked={settings.data?.sell_accessories ?? false}
               onCheckedChange={(value) => void updateSetting("sell_accessories", value)}
             />
           </div>
           <div className="flex items-center justify-between rounded-lg border p-3">
-            <span>👟 Calçados</span>
+            <span>Calçados</span>
             <Switch
               checked={settings.data?.sell_shoes ?? false}
               onCheckedChange={(value) => void updateSetting("sell_shoes", value)}
@@ -364,7 +364,7 @@ function ClothingStore() {
         </div>
       </CollapsibleSection>
       <CollapsibleSection
-        title="⚙️ Configurações avançadas"
+        title="Configurações avançadas"
         description="Destaques, ofertas, filtros e personalização"
         className="mt-4"
       >

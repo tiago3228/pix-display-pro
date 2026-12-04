@@ -22,7 +22,7 @@ import { ProductPhotos } from "@/components/ProductPhotos";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { getSignedAssetUrl } from "@/lib/images.functions";
 import { resolveAsset, uploadAsset } from "@/lib/images";
-import { FREE_PLAN_PRODUCT_LIMIT, brl } from "@/lib/format";
+import { FREE_PLAN_PRODUCT_LIMIT, brl, stripEmoji } from "@/lib/format";
 import { CAFETERIA_GUIDED_DESCRIPTION_DEFAULTS } from "@/lib/cafeteria-catalog";
 import {
   filterGuidedCategoryProducts,
@@ -85,9 +85,10 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/produtos")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    productId: typeof search["productId"] === "string" ? search["productId"] : undefined,
-  }) as { productId?: string },
+  validateSearch: (search: Record<string, unknown>) =>
+    ({
+      productId: typeof search["productId"] === "string" ? search["productId"] : undefined,
+    }) as { productId?: string },
   head: () => ({
     meta: [
       { title: "Produtos | Vitrini" },
@@ -2093,7 +2094,7 @@ function Products() {
     if (
       !store ||
       !window.confirm(
-        `Excluir a categoria “${category.name}”? Os produtos serão mantidos sem categoria.`,
+        `Excluir a categoria “${stripEmoji(category.name)}”? Os produtos serão mantidos sem categoria.`,
       )
     )
       return;
@@ -2174,7 +2175,7 @@ function Products() {
       return;
     }
     queryClient.invalidateQueries({ queryKey: ["categories", store?.id] });
-    toast.success(`${category.name} ${next ? "ativada" : "desativada"}.`);
+    toast.success(`${stripEmoji(category.name)} ${next ? "ativada" : "desativada"}.`);
   }
 
   if ((jewelryOnly || currentCategoryModule() === "joias") && store && store.plan !== "pro") {
@@ -2282,7 +2283,7 @@ function Products() {
                     className={`min-w-36 flex-1 text-left text-sm font-medium ${active ? "" : "line-through"}`}
                     onClick={() => void toggleCategory(category)}
                   >
-                    {category.name}
+                    {stripEmoji(category.name)}
                     {active ? " ✓" : " · desativada"}
                   </button>
                 )}
@@ -2440,7 +2441,7 @@ function Products() {
       <Dialog open={guidedOpen} onOpenChange={setGuidedOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>✨ O que você deseja cadastrar?</DialogTitle>
+            <DialogTitle>O que você deseja cadastrar?</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             Escolha o tipo e mostraremos somente as informações relevantes para esta loja.
@@ -2597,7 +2598,7 @@ function Products() {
                 openNew();
               }}
             >
-              ✍️ Cadastrar manualmente
+              Cadastrar manualmente
             </Button>
           </div>
         </DialogContent>
@@ -2649,7 +2650,7 @@ function Products() {
               <SelectContent>
                 {guidedCategories.map((category) => (
                   <SelectItem key={category.id} value={category.id}>
-                    {category.name}
+                    {stripEmoji(category.name)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -2756,7 +2757,7 @@ function Products() {
       <Dialog open={internetOpen} onOpenChange={setInternetOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>🌐 Buscar produto na Internet</DialogTitle>
+            <DialogTitle>Buscar produto na Internet</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
@@ -2793,11 +2794,11 @@ function Products() {
                 }
               }}
             >
-              {internetSearching ? "Buscando..." : "🔎 Buscar produto"}
+              {internetSearching ? "Buscando..." : "Buscar produto"}
             </Button>
             {internetResults.length ? (
               <div>
-                <p className="mb-2 text-sm font-semibold">🔎 Encontramos estes produtos</p>
+                <p className="mb-2 text-sm font-semibold">Encontramos estes produtos</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {internetResults.map((result) => (
                     <article key={result.id} className="rounded-xl border p-3">
@@ -2881,7 +2882,7 @@ function Products() {
                   openNew();
                 }}
               >
-                ✍️ Fazer manualmente
+                Fazer manualmente
               </Button>
             </div>
           </div>
@@ -2891,7 +2892,7 @@ function Products() {
       <Dialog open={smartOpen} onOpenChange={setSmartOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>✨ Vamos cadastrar seu produto</DialogTitle>
+            <DialogTitle>Vamos cadastrar seu produto</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
@@ -2914,25 +2915,25 @@ function Products() {
             {smartSuggestion ? (
               <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
                 <p className="mb-3 text-sm font-semibold">
-                  ✨ Entendemos estas informações. Está correto?
+                  Entendemos estas informações. Está correto?
                 </p>
                 <div className="grid gap-2 text-sm sm:grid-cols-2">
                   {[
                     [
                       "Módulo",
                       smartSuggestion.module === "calcados"
-                        ? "👟 Calçados"
+                        ? "Calçados"
                         : smartSuggestion.module === "roupas_treino"
-                          ? "🏋️ Treino"
+                          ? "Treino"
                           : smartSuggestion.module === "roupas_esportivas"
-                            ? "⚽ Esportivas"
+                            ? "Esportivas"
                             : smartSuggestion.module === "cafeteria"
-                              ? "☕ Cafeteria"
+                              ? "Cafeteria"
                               : smartSuggestion.module === "marmitaria"
-                                ? "🍱 Marmitaria"
+                                ? "Marmitaria"
                                 : smartSuggestion.module === "joias"
-                                  ? "💎 Joias e Semijoias"
-                                  : "👕 Roupas",
+                                  ? "Joias e Semijoias"
+                                  : "Roupas",
                     ],
                     ["Marca", smartSuggestion.brand],
                     ["Modelo", smartSuggestion.model],
@@ -2944,7 +2945,8 @@ function Products() {
                     .filter(([, value]) => value)
                     .map(([label, value]) => (
                       <div key={label}>
-                        <span className="text-muted-foreground">{label}:</span> {value}
+                        <span className="text-muted-foreground">{label}:</span>{" "}
+                        {stripEmoji(String(value))}
                       </div>
                     ))}
                 </div>
@@ -2958,7 +2960,7 @@ function Products() {
                   openNew();
                 }}
               >
-                ⚙️ Cadastro manual
+                Cadastro manual
               </Button>
               {smartSuggestion ? (
                 <Button
@@ -3021,16 +3023,16 @@ function Products() {
                 informaticaOnly ? (
                   <div className="rounded-md border bg-background px-3 py-2 text-sm font-medium">
                     {informaticaOnly
-                      ? "💻 Informática & Tecnologia"
+                      ? "Informática & Tecnologia"
                       : jewelryOnly
-                        ? "💎 Joias e Semijoias"
+                        ? "Joias e Semijoias"
                         : marmitariaOnly
-                          ? "🍱 Marmitaria"
+                          ? "Marmitaria"
                           : cafeteriaOnly
                             ? getStoreModuleLabel(store?.category, "cafeteria")
                             : trainingOnly
-                              ? "🏋️ Roupas de Treino / Academia"
-                              : "👟 Calçados"}
+                              ? "Roupas de Treino / Academia"
+                              : "Calçados"}
                   </div>
                 ) : (
                   <Select
@@ -3070,18 +3072,18 @@ function Products() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="roupas">👕 Roupas</SelectItem>
-                      <SelectItem value="roupas_esportivas">⚽ Roupas Esportivas</SelectItem>
-                      <SelectItem value="roupas_treino">🏋️ Roupas de Treino / Academia</SelectItem>
-                      <SelectItem value="calcados">👟 Calçados</SelectItem>
+                      <SelectItem value="roupas">Roupas</SelectItem>
+                      <SelectItem value="roupas_esportivas">Roupas Esportivas</SelectItem>
+                      <SelectItem value="roupas_treino">Roupas de Treino / Academia</SelectItem>
+                      <SelectItem value="calcados">Calçados</SelectItem>
                       <SelectItem value="cafeteria">
                         {getStoreModuleLabel(store?.category, "cafeteria")}
                       </SelectItem>
-                      <SelectItem value="marmitaria">🍱 Marmitaria</SelectItem>
+                      <SelectItem value="marmitaria">Marmitaria</SelectItem>
                       {store?.plan === "pro" ? (
                         <>
-                          <SelectItem value="joias">💎 Joias e Semijoias</SelectItem>
-                          <SelectItem value="informatica">💻 Informática & Tecnologia</SelectItem>
+                          <SelectItem value="joias">Joias e Semijoias</SelectItem>
+                          <SelectItem value="informatica">Informática & Tecnologia</SelectItem>
                         </>
                       ) : null}
                     </SelectContent>
@@ -3093,13 +3095,13 @@ function Products() {
               </div>
               {form.module === "marmitaria" || marmitariaOnly ? (
                 <div className="space-y-2 rounded-lg border border-primary/20 bg-primary/5 p-3">
-                  <Label>🕐 Período da refeição</Label>
+                  <Label>Período da refeição</Label>
                   <div className="grid grid-cols-3 gap-2">
                     {(
                       [
-                        ["lunch", "☀️ Almoço"],
-                        ["dinner", "🌙 Janta"],
-                        ["both", "☀️🌙 Almoço e Janta"],
+                        ["lunch", "Almoço"],
+                        ["dinner", "Janta"],
+                        ["both", "Almoço e Janta"],
                       ] as const
                     ).map(([value, label]) => (
                       <button
@@ -3244,28 +3246,28 @@ function Products() {
               {store?.plan === "pro" ? (
                 <div className="space-y-2 rounded-lg border border-amber-300/60 bg-amber-50/50 p-3 dark:border-amber-900/60 dark:bg-amber-950/20">
                   <div>
-                    <p className="text-sm font-semibold">⭐ Opções da loja Premium</p>
+                    <p className="text-sm font-semibold">Opções da loja Premium</p>
                     <p className="text-xs text-muted-foreground">
                       Escolha como este produto ou serviço será apresentado ao cliente.
                     </p>
                   </div>
                   <ToggleRow
-                    label="🛒 Permitir botão Comprar"
+                    label="Permitir botão Comprar"
                     checked={form.purchase_enabled}
                     onChange={(value) => setForm({ ...form, purchase_enabled: value })}
                   />
                   <ToggleRow
-                    label="🔢 Permitir escolha de quantidade"
+                    label="Permitir escolha de quantidade"
                     checked={form.quantity_enabled}
                     onChange={(value) => setForm({ ...form, quantity_enabled: value })}
                   />
                   <ToggleRow
-                    label="💰 Exibir preço para o cliente"
+                    label="Exibir preço para o cliente"
                     checked={form.price_visible}
                     onChange={(value) => setForm({ ...form, price_visible: value })}
                   />
                   <ToggleRow
-                    label='🏷️ Exibir "A partir de" antes do preço'
+                    label='Exibir "A partir de" antes do preço'
                     checked={form.show_price_from}
                     onChange={(value) => setForm({ ...form, show_price_from: value })}
                   />
@@ -3275,7 +3277,7 @@ function Products() {
                     </p>
                   ) : null}
                   <ToggleRow
-                    label="💬 Permitir Fazer orçamento"
+                    label="Permitir Fazer orçamento"
                     checked={form.quote_enabled}
                     onChange={(value) => setForm({ ...form, quote_enabled: value })}
                   />
@@ -3300,7 +3302,7 @@ function Products() {
                     <SelectItem value="none">Sem categoria</SelectItem>
                     {(categories ?? []).map((category) => (
                       <SelectItem key={category.id} value={category.id}>
-                        {category.name}
+                        {stripEmoji(category.name)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -3316,17 +3318,17 @@ function Products() {
                       </p>
                     </div>
                     <ToggleRow
-                      label="👕 Vender roupas"
+                      label="Vender roupas"
                       checked={clothingSettings?.sell_clothing ?? true}
                       onChange={(value) => void updateClothingSetting("sell_clothing", value)}
                     />
                     <ToggleRow
-                      label="👜 Vender acessórios"
+                      label="Vender acessórios"
                       checked={clothingSettings?.sell_accessories ?? false}
                       onChange={(value) => void updateClothingSetting("sell_accessories", value)}
                     />
                     <ToggleRow
-                      label="👟 Vender calçados"
+                      label="Vender calçados"
                       checked={clothingSettings?.sell_shoes ?? false}
                       onChange={(value) => void updateClothingSetting("sell_shoes", value)}
                     />
@@ -3410,7 +3412,7 @@ function Products() {
               {form.module === "joias" || jewelryOnly ? (
                 <div className="space-y-3 rounded-xl border border-amber-300/60 bg-gradient-to-br from-amber-50/70 to-background p-4 dark:border-amber-900/60 dark:from-amber-950/20">
                   <div>
-                    <p className="font-semibold">💎 Detalhes da joia</p>
+                    <p className="font-semibold">Detalhes da joia</p>
                     <p className="text-xs text-muted-foreground">
                       Material, banho, cor e pedra são opcionais.
                     </p>
@@ -3435,12 +3437,12 @@ function Products() {
                     ))}
                   </div>
                   <ToggleRow
-                    label="⭐ Exibir nos Lançamentos"
+                    label="Exibir nos Lançamentos"
                     checked={form.jewelry_is_new_release}
                     onChange={(value) => setForm({ ...form, jewelry_is_new_release: value })}
                   />
                   <ToggleRow
-                    label="🔥 Ativar oferta"
+                    label="Ativar oferta"
                     checked={form.jewelry_offer_active}
                     onChange={(value) => setForm({ ...form, jewelry_offer_active: value })}
                   />
@@ -3483,7 +3485,7 @@ function Products() {
             </CollapsibleSection>
             {form.module === "calcados" ? (
               <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900 dark:bg-amber-950/20">
-                <p className="text-sm font-semibold">👟 Dados do Calçado</p>
+                <p className="text-sm font-semibold">Dados do Calçado</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="shoe-brand-input">Marca</Label>
@@ -3963,8 +3965,8 @@ function Products() {
                 <ToggleRow
                   label={
                     form.module === "marmitaria" || marmitariaOnly
-                      ? "🚚 Habilitar entrega neste produto (solicita CEP e endereço)"
-                      : "🚚 Permitir entrega para este produto"
+                      ? "Habilitar entrega neste produto (solicita CEP e endereço)"
+                      : "Permitir entrega para este produto"
                   }
                   checked={form.delivery_enabled}
                   onChange={(v) => setForm({ ...form, delivery_enabled: v })}
@@ -3977,7 +3979,7 @@ function Products() {
                 </p>
               ) : null}
               <ToggleRow
-                label="📦 Disponibilizar para encomenda"
+                label="Disponibilizar para encomenda"
                 checked={form.order_enabled}
                 onChange={(v) => setForm({ ...form, order_enabled: v })}
               />

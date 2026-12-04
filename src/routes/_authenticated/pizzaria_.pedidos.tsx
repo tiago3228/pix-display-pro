@@ -16,7 +16,10 @@ export const Route = createFileRoute("/_authenticated/pizzaria_/pedidos")({
       { title: "Pedidos da Pizzaria — Vitrini" },
       { name: "description", content: "Acompanhe cada pedido da pizzaria e atualize o status." },
       { property: "og:title", content: "Pedidos da Pizzaria — Vitrini" },
-      { property: "og:description", content: "Acompanhe cada pedido da pizzaria e atualize o status." },
+      {
+        property: "og:description",
+        content: "Acompanhe cada pedido da pizzaria e atualize o status.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -43,7 +46,11 @@ function PizzeriaOrders() {
   const queryClient = useQueryClient();
   const [showClosed, setShowClosed] = useState(false);
 
-  const { data: orders, refetch, isFetching } = useQuery({
+  const {
+    data: orders,
+    refetch,
+    isFetching,
+  } = useQuery({
     queryKey: ["pizzeria-orders", store?.id],
     enabled: Boolean(store?.id),
     refetchInterval: 30_000,
@@ -83,7 +90,7 @@ function PizzeriaOrders() {
 
   return (
     <AppShell
-      title="🍕 Pedidos da Pizzaria"
+      title="Pedidos da Pizzaria"
       description="Acompanhe cada pedido e avance o status até a entrega."
       action={
         <div className="flex gap-2">
@@ -121,19 +128,30 @@ function PizzeriaOrders() {
               </h2>
               <div className="space-y-3">
                 {list.map((order) => {
-                  const address = [order.delivery_address, order.delivery_number, order.delivery_neighborhood, order.delivery_city]
+                  const address = [
+                    order.delivery_address,
+                    order.delivery_number,
+                    order.delivery_neighborhood,
+                    order.delivery_city,
+                  ]
                     .filter(Boolean)
                     .join(", ");
                   return (
                     <article key={order.id} className="surface p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="font-semibold">#{order.number} · {order.customer_name}</p>
-                          <p className="text-xs text-muted-foreground">{formatDate(order.created_at)}</p>
+                          <p className="font-semibold">
+                            #{order.number} · {order.customer_name}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {formatDate(order.created_at)}
+                          </p>
                         </div>
                         <span className="font-bold">{brl(Number(order.total))}</span>
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground">{statusLabel(order.status)}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {statusLabel(order.status)}
+                      </p>
                       <ul className="mt-2 space-y-0.5 text-sm">
                         {order.order_items.map((item) => (
                           <li key={item.id}>
@@ -143,7 +161,9 @@ function PizzeriaOrders() {
                         ))}
                       </ul>
                       {order.note ? (
-                        <p className="mt-2 rounded-lg bg-muted/60 p-2 text-xs">Obs.: {order.note}</p>
+                        <p className="mt-2 rounded-lg bg-muted/60 p-2 text-xs">
+                          Obs.: {order.note}
+                        </p>
                       ) : null}
                       {address ? (
                         <p className="mt-2 flex gap-1 text-xs text-muted-foreground">
@@ -151,7 +171,9 @@ function PizzeriaOrders() {
                         </p>
                       ) : null}
                       {order.payment_declared ? (
-                        <Badge variant="secondary" className="mt-2">Pix informado</Badge>
+                        <Badge variant="secondary" className="mt-2">
+                          Pix informado
+                        </Badge>
                       ) : null}
                       <div className="mt-3 flex flex-wrap gap-2">
                         {next ? (

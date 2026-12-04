@@ -163,7 +163,7 @@ function AiProductImport() {
         payload.push({ dataUrl, imagePath });
       }
 
-      setProgress(`🤖 Analisando ${payload.length} página(s)...`);
+      setProgress(`Analisando ${payload.length} página(s)...`);
       const result = await analyse({ data: { storeId, pages: payload } });
       await refetchStatus();
 
@@ -242,7 +242,7 @@ function AiProductImport() {
         },
       });
       const total = result.created + result.updated;
-      toast.success(`🎉 ${total} produto(s) cadastrados com sucesso!`);
+      toast.success(`${total} produto(s) cadastrados com sucesso!`);
       if (result.failed) toast.error(`${result.failed} produto(s) não puderam ser salvos.`);
       queryClient.invalidateQueries({ queryKey: ["products", storeId] });
       refetchHistory();
@@ -411,7 +411,7 @@ function AiProductImport() {
             <div className="mt-4 space-y-3">
               <div className="surface flex flex-wrap items-center justify-between gap-2 p-4">
                 <div>
-                  <p className="text-sm font-semibold">🔎 {drafts.length} produtos encontrados</p>
+                  <p className="text-sm font-semibold">{drafts.length} produtos encontrados</p>
                   <p className="text-xs text-muted-foreground">
                     {ready.length} prontos para cadastro · {pending.length} precisam de revisão
                   </p>
@@ -450,10 +450,10 @@ function AiProductImport() {
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       <Badge variant="secondary">
                         {draft.confidence === "high"
-                          ? "🟢 Alta confiança"
+                          ? "Alta confiança"
                           : draft.confidence === "medium"
-                            ? "🟡 Média confiança"
-                            : "🔴 Baixa confiança"}
+                            ? "Média confiança"
+                            : "Baixa confiança"}
                       </Badge>
                       {draft.category ? <Badge variant="outline">{draft.category}</Badge> : null}
                       {draft.brand ? <Badge variant="outline">{draft.brand}</Badge> : null}
@@ -463,13 +463,13 @@ function AiProductImport() {
                     </div>
                     {draft.warnings.length || needsReview(draft) ? (
                       <p className="mt-1 text-xs text-amber-600">
-                        ⚠️ {draft.warnings.join(" · ") || "Precisa de revisão"}
+                        {draft.warnings.join(" · ") || "Precisa de revisão"}
                       </p>
                     ) : null}
                     {draft.duplicate ? (
                       <div className="mt-2 rounded-lg border border-border p-2">
                         <p className="text-xs">
-                          ⚠️ &quot;{draft.duplicate.productName}&quot; já existe na sua loja
+                          &quot;{draft.duplicate.productName}&quot; já existe na sua loja
                           {draft.duplicate.matchedBy === "sku" ? " (mesmo código)" : ""}.
                         </p>
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -507,7 +507,7 @@ function AiProductImport() {
                   <div className="flex shrink-0 flex-col items-end gap-2">
                     {draft.imagePath ? <PagePreview path={draft.imagePath} /> : null}
                     <Button size="sm" variant="ghost" onClick={() => setEditing(draft)}>
-                      ✏️ Editar
+                      Editar
                     </Button>
                   </div>
                 </div>
@@ -536,7 +536,7 @@ function AiProductImport() {
 
       {history?.length ? (
         <div className="surface mt-6 p-4">
-          <p className="text-sm font-semibold">📷 Importações com IA</p>
+          <p className="text-sm font-semibold">Importações com IA</p>
           <div className="mt-2 space-y-2">
             {history.map((row) => (
               <div key={row.id} className="flex items-center justify-between text-xs">

@@ -146,14 +146,14 @@ const newDraft = (): Draft => ({
 });
 
 const PRODUCT_TYPES = [
-  ["software", "💻 Software"],
-  ["app", "📱 Aplicativo"],
-  ["saas", "☁️ SaaS"],
-  ["course", "📚 Curso"],
-  ["service", "🛠️ Serviço digital"],
-  ["digital_product", "📦 Produto digital"],
-  ["tool", "🧰 Ferramenta"],
-  ["other", "➕ Personalizado"],
+  ["software", "Software"],
+  ["app", "Aplicativo"],
+  ["saas", "SaaS"],
+  ["course", "Curso"],
+  ["service", "Serviço digital"],
+  ["digital_product", "Produto digital"],
+  ["tool", "Ferramenta"],
+  ["other", "Personalizado"],
 ] as const;
 
 function slugify(value: string) {
@@ -559,7 +559,7 @@ function AdminDigitalProducts() {
 
   return (
     <AppShell
-      title="🚀 Meus Softwares"
+      title="Meus Softwares"
       description="Vitrine pública de softwares e produtos digitais"
       action={
         <div className="flex gap-2">
@@ -591,7 +591,7 @@ function AdminDigitalProducts() {
         <div className="flex gap-3 text-sm">
           <Badge variant="secondary">{products.length} cadastrados</Badge>
           <Badge>{products.filter((item) => item.is_active).length} publicados</Badge>
-          {featuredCount ? <Badge variant="outline">⭐ {featuredCount} destaque(s)</Badge> : null}
+          {featuredCount ? <Badge variant="outline">{featuredCount} destaque(s)</Badge> : null}
         </div>
       </section>
 
@@ -1226,7 +1226,7 @@ function DigitalProductAdminCard({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-semibold">{product.name}</h3>
-          {product.is_featured ? <Badge variant="outline">⭐ Destaque</Badge> : null}
+          {product.is_featured ? <Badge variant="outline">Destaque</Badge> : null}
           <Badge variant={product.is_active ? "default" : "secondary"}>
             {product.is_active ? "Publicado" : "Rascunho"}
           </Badge>
@@ -1546,7 +1546,7 @@ function DigitalPreview({ draft, imageFile }: { draft: Draft; imageFile: File | 
             <Rocket className="size-10 text-muted-foreground" />
           </div>
         )}
-        {draft.isFeatured ? <Badge className="absolute left-3 top-3">⭐ Destaque</Badge> : null}
+        {draft.isFeatured ? <Badge className="absolute left-3 top-3">Destaque</Badge> : null}
       </div>
       <div className="p-4">
         <h4 className="font-bold">{draft.name || "Nome do software"}</h4>

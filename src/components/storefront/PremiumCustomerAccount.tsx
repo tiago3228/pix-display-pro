@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, LogOut, UserRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { normalizePhone } from "@/lib/format";
+import { normalizePhone, stripEmoji } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -321,7 +321,9 @@ export function PremiumCustomerAccount({
         <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {legal === "terms" ? "Termos de Serviço" : `Política de Privacidade — ${store.name}`}
+              {legal === "terms"
+                ? "Termos de Serviço"
+                : `Política de Privacidade — ${stripEmoji(store.name)}`}
             </DialogTitle>
           </DialogHeader>
           <article className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">

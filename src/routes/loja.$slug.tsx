@@ -46,6 +46,7 @@ import {
   whatsappLink,
   installmentOptions,
   PIX_KEY_TYPES,
+  stripEmoji,
 } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -163,7 +164,7 @@ export const Route = createFileRoute("/loja/$slug")({
       { property: "og:image", content: shareImage },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: `${store.name} — loja online` },
+      { property: "og:image:alt", content: `${stripEmoji(store.name)} — loja online` },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
@@ -502,7 +503,7 @@ export function StorePage() {
               .map((node) => node.name),
             data.categories.find((category) => category.id === product.category_id)?.name ?? "",
           ].join(" ");
-          return `${product.name} ${product.description} ${nodeNames} ${product.sportsProductType ?? ""} ${product.sportsCollectionNames.join(" ")}`
+          return `${stripEmoji(product.name)} ${stripEmoji(String(product.description ?? ""))} ${nodeNames} ${product.sportsProductType ?? ""} ${product.sportsCollectionNames.join(" ")}`
             .toLocaleLowerCase("pt-BR")
             .includes(term);
         })
@@ -659,13 +660,13 @@ export function StorePage() {
   const fashionHeroCopy = (
     <>
       <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.28em] text-white/80 sm:text-xs">
-        {store.name} · coleção premium
+        {stripEmoji(store.name)} · coleção premium
       </p>
       <h1 className="max-w-lg text-3xl font-semibold leading-[1.02] tracking-[-0.04em] sm:text-5xl lg:text-6xl">
-        {fashionHeroTitle}
+        {stripEmoji(fashionHeroTitle)}
       </h1>
       <p className="mt-4 max-w-md text-sm leading-6 text-white/85 sm:text-base">
-        {fashionHeroSubtitle}
+        {stripEmoji(fashionHeroSubtitle)}
       </p>
     </>
   );
@@ -708,14 +709,18 @@ export function StorePage() {
 
   function openQuote(product: StorefrontProduct, choices: Record<string, string>) {
     const selectedOptions = product.options
-      .map((option) => (choices[option.name] ? `${option.name}: ${choices[option.name]}` : null))
+      .map((option) =>
+        choices[option.name]
+          ? `${stripEmoji(option.name)}: ${stripEmoji(choices[option.name])}`
+          : null,
+      )
       .filter((value): value is string => Boolean(value));
     const optionsText = selectedOptions.length
       ? ` Opções escolhidas: ${selectedOptions.join(", ")}.`
       : "";
     const message = isTechnology
-      ? `${buildTechnologyQuoteMessage(product.name)}${optionsText}`
-      : `Olá, gostaria de fazer um orçamento para ${product.name}.${optionsText} Gostaria de ver a disponibilidade para fazer este serviço!`;
+      ? `${buildTechnologyQuoteMessage(stripEmoji(product.name))}${optionsText}`
+      : `Olá, gostaria de fazer um orçamento para ${stripEmoji(product.name)}.${optionsText} Gostaria de ver a disponibilidade para fazer este serviço!`;
     window.open(whatsappLink(store.whatsapp, message), "_blank", "noopener");
   }
 
@@ -796,7 +801,7 @@ export function StorePage() {
     );
     setProductQuantities((current) => ({ ...current, [product.id]: 1 }));
     void track({ data: { storeId: store.id, type: "add_to_cart", productId: product.id } });
-    toast.success(`${product.name} adicionado!`);
+    toast.success(`${stripEmoji(product.name)} adicionado!`);
   }
 
   async function handleReceiptChange(file: File | null) {
@@ -994,7 +999,7 @@ export function StorePage() {
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
               <StoreLogoPreview
                 logo={store.logo}
-                storeName={store.name}
+                storeName={stripEmoji(store.name)}
                 primaryColor={store.primary_color}
                 accentColor={store.accent_color}
                 className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-card"
@@ -1002,9 +1007,9 @@ export function StorePage() {
               <a
                 href={`/s/${store.slug}`}
                 className="truncate text-sm font-bold hover:underline sm:text-base"
-                aria-label={`Ir para a loja ${store.name}`}
+                aria-label={`Ir para a loja ${stripEmoji(store.name)}`}
               >
-                {store.name}
+                {stripEmoji(store.name)}
               </a>
             </div>
             <nav
@@ -1099,7 +1104,7 @@ export function StorePage() {
             <img
               key={currentPromoSlide.image_url}
               src={currentPromoSlide.image_url}
-              alt={currentPromoSlide.title || `Banner ${bannerIndex + 1}`}
+              alt={stripEmoji(currentPromoSlide.title || `Banner ${bannerIndex + 1}`)}
               className="absolute inset-0 size-full object-cover"
             />
           ) : null}
@@ -1116,7 +1121,7 @@ export function StorePage() {
                       className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full border border-white/70 px-5 text-sm font-bold text-white no-underline shadow-none transition hover:-translate-y-0.5 hover:brightness-110 hover:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                       style={{ backgroundColor: store.button_color, color: "#fff" }}
                     >
-                      {fashionHeroCtaLabel}
+                      {stripEmoji(fashionHeroCtaLabel)}
                     </a>
                   </div>
                 </div>
@@ -1124,7 +1129,7 @@ export function StorePage() {
             ) : (
               <a
                 href={fashionHeroHref}
-                aria-label={`Abrir coleção: ${fashionHeroTitle}`}
+                aria-label={`Abrir coleção: ${stripEmoji(fashionHeroTitle)}`}
                 className="fashion-hero__overlay absolute inset-0 flex items-center text-white no-underline"
               >
                 <div
@@ -1148,21 +1153,23 @@ export function StorePage() {
               style={{ color: store.theme_palette?.["header"] ?? store.primary_color }}
             >
               <div>
-                <p className="text-2xl font-black uppercase sm:text-4xl">{heroContent.title}</p>
+                <p className="text-2xl font-black uppercase sm:text-4xl">
+                  {stripEmoji(heroContent.title)}
+                </p>
                 <p
                   className="mt-1 text-sm sm:text-base"
                   style={{
                     color: store.theme_palette?.["text_secondary"] ?? store.secondary_color,
                   }}
                 >
-                  {heroContent.subtitle}
+                  {stripEmoji(heroContent.subtitle)}
                 </p>
                 <a
                   href={heroContent.cta_href || "#produtos"}
                   className="mt-3 inline-flex rounded-full px-4 py-2 text-xs font-bold"
                   style={{ backgroundColor: store.button_color }}
                 >
-                  {heroContent.cta_label}
+                  {stripEmoji(heroContent.cta_label)}
                 </a>
               </div>
             </div>
@@ -1230,7 +1237,7 @@ export function StorePage() {
             >
               <StoreLogoPreview
                 logo={store.logo}
-                storeName={store.name}
+                storeName={stripEmoji(store.name)}
                 primaryColor={store.primary_color}
                 accentColor={store.accent_color}
                 className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-card text-2xl font-bold text-white sm:size-20"
@@ -1244,7 +1251,7 @@ export function StorePage() {
                 </p>
                 <h1 className="truncate text-xl font-bold sm:text-2xl">
                   <a href={`/s/${store.slug}`} className="hover:underline">
-                    {store.name}
+                    {stripEmoji(store.name)}
                   </a>
                 </h1>
                 <p
@@ -1253,7 +1260,9 @@ export function StorePage() {
                     !expandedStoreDescription && "line-clamp-3",
                   )}
                 >
-                  {isTechnology ? TECHNOLOGY_STOREFRONT_DESCRIPTION : store.description}
+                  {isTechnology
+                    ? TECHNOLOGY_STOREFRONT_DESCRIPTION
+                    : stripEmoji(String(store.description ?? ""))}
                 </p>
                 {(isTechnology ? TECHNOLOGY_STOREFRONT_DESCRIPTION : store.description).length >
                 260 ? (
@@ -1268,7 +1277,10 @@ export function StorePage() {
                 ) : null}
                 <div className="mt-2 flex flex-wrap gap-2">
                   <a
-                    href={whatsappLink(store.whatsapp, `Olá, ${store.seller_name || store.name}!`)}
+                    href={whatsappLink(
+                      store.whatsapp,
+                      `Olá, ${stripEmoji(store.seller_name || store.name)}!`,
+                    )}
                     target="_blank"
                     rel="noopener"
                     className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white"
@@ -1367,7 +1379,7 @@ export function StorePage() {
                     <img src={collection.image_url} alt="" className="h-20 w-full object-cover" />
                   ) : null}
                   <span className="block px-3 py-2 text-sm font-semibold">
-                    🏷️ {collection.name}
+                    {stripEmoji(collection.name)}
                   </span>
                 </button>
               ))}
@@ -1389,13 +1401,13 @@ export function StorePage() {
             onAdd={(item) => {
               cart.add(item, 1);
               void track({ data: { storeId: store.id, type: "add_to_cart" } });
-              toast.success(`${item.name} adicionado!`);
+              toast.success(`${stripEmoji(item.name)} adicionado!`);
             }}
           />
         ) : null}
         {!isPremium && data.products.some((product) => product.is_featured) ? (
           <StorefrontShelf
-            title="⭐ Destaques"
+            title="Destaques"
             products={data.products.filter((product) => product.is_featured).slice(0, 6)}
             onSelect={setSelected}
           />
@@ -1405,7 +1417,7 @@ export function StorePage() {
           product.module === "joias" ? product.jewelryIsNewRelease : product.sportsIsNewRelease,
         ) ? (
           <StorefrontShelf
-            title="🆕 Novidades"
+            title="Novidades"
             products={data.products
               .filter((product) =>
                 product.module === "joias"
@@ -1423,7 +1435,7 @@ export function StorePage() {
             : product.sportsOfferActive,
         ) ? (
           <StorefrontShelf
-            title="🔥 Ofertas"
+            title="Ofertas"
             products={data.products
               .filter((product) =>
                 product.module === "joias"
@@ -1448,7 +1460,7 @@ export function StorePage() {
                   {isFashionPremium ? "Explore por estilo" : "Navegue"}
                 </p>
                 <h2 className="mt-1 text-sm font-bold">
-                  {isFashionPremium ? "Coleções" : isPremium ? "Categorias" : "📂 Categorias"}
+                  {isFashionPremium ? "Coleções" : "Categorias"}
                 </h2>
               </div>
               <span className="text-xs text-muted-foreground">
@@ -1502,7 +1514,7 @@ export function StorePage() {
                       />
                     ) : null;
                   })()}
-                  {category.name}
+                  {stripEmoji(category.name)}
                 </button>
               ))}
             </div>
@@ -1557,19 +1569,19 @@ export function StorePage() {
           {moduleFilter === "marmitaria" ? (
             <>
               <CategoryChip
-                label="🍱 Todas"
+                label="Todas"
                 active={mealFilter === "all"}
                 onClick={() => setMealFilter("all")}
                 color={store.primary_color}
               />
               <CategoryChip
-                label="☀️ Almoço"
+                label="Almoço"
                 active={mealFilter === "lunch"}
                 onClick={() => setMealFilter("lunch")}
                 color={store.primary_color}
               />
               <CategoryChip
-                label="🌙 Janta"
+                label="Janta"
                 active={mealFilter === "dinner"}
                 onClick={() => setMealFilter("dinner")}
                 color={store.primary_color}
@@ -1588,7 +1600,7 @@ export function StorePage() {
           (moduleFilter === "all" || moduleFilter === "roupas_esportivas") ? (
             <>
               <CategoryChip
-                label={data.sports.settings?.name ?? "Esportes"}
+                label={stripEmoji(data.sports.settings?.name ?? "Esportes")}
                 active={activeSportsNode === "all"}
                 onClick={() => setActiveSportsNode("all")}
                 color={data.sports.settings?.secondary_color ?? store.primary_color}
@@ -1598,7 +1610,7 @@ export function StorePage() {
                 .map((node) => (
                   <CategoryChip
                     key={node.id}
-                    label={node.name}
+                    label={stripEmoji(node.name)}
                     active={activeSportsNode === node.id}
                     onClick={() => setActiveSportsNode(node.id)}
                     color={
@@ -1613,7 +1625,7 @@ export function StorePage() {
                 .map((node) => (
                   <CategoryChip
                     key={node.id}
-                    label={node.name}
+                    label={stripEmoji(node.name)}
                     active={activeSportsNode === node.id}
                     onClick={() => setActiveSportsNode(node.id)}
                     color={
@@ -1643,7 +1655,7 @@ export function StorePage() {
             p.module === "joias" ? p.jewelryIsNewRelease : p.sportsIsNewRelease,
           ) ? (
             <CategoryChip
-              label="🆕 Lançamentos"
+              label="Lançamentos"
               active={activeCategory === "new-releases"}
               onClick={() => setActiveCategory("new-releases")}
               color={store.primary_color}
@@ -1655,7 +1667,7 @@ export function StorePage() {
               : p.sportsOfferActive,
           ) ? (
             <CategoryChip
-              label="🔥 Ofertas"
+              label="Ofertas"
               active={activeCategory === "offers"}
               onClick={() => setActiveCategory("offers")}
               color={store.primary_color}
@@ -1663,7 +1675,7 @@ export function StorePage() {
           ) : null}
           {data.products.some((p) => p.sportsIsRetro) ? (
             <CategoryChip
-              label="🕰️ Retrô"
+              label="Retrô"
               active={activeCategory === "retro"}
               onClick={() => setActiveCategory("retro")}
               color={store.primary_color}
@@ -1672,7 +1684,7 @@ export function StorePage() {
           {availableSportsTypes.map((type) => (
             <CategoryChip
               key={`type-${type}`}
-              label={type}
+              label={stripEmoji(type)}
               active={sportsTypeFilter === type}
               onClick={() => setSportsTypeFilter(type)}
               color={data.sports.settings?.primary_color ?? store.primary_color}
@@ -1689,7 +1701,7 @@ export function StorePage() {
           {availableSportsAudiences.map((audience) => (
             <CategoryChip
               key={`audience-${audience}`}
-              label={audience}
+              label={stripEmoji(audience)}
               active={sportsAudienceFilter === audience}
               onClick={() => setSportsAudienceFilter(audience)}
               color={data.sports.settings?.secondary_color ?? store.primary_color}
@@ -1706,7 +1718,7 @@ export function StorePage() {
           {availableCollections.map((collection) => (
             <CategoryChip
               key={`collection-${collection.id}`}
-              label={collection.name}
+              label={stripEmoji(collection.name)}
               active={collectionFilter === collection.name}
               onClick={() => setCollectionFilter(collection.name)}
               color={data.sports.settings?.secondary_color ?? store.primary_color}
@@ -1732,7 +1744,7 @@ export function StorePage() {
                 .map((c) => (
                   <CategoryChip
                     key={c.id}
-                    label={c.name}
+                    label={stripEmoji(c.name)}
                     active={activeCategory === c.id}
                     onClick={() => {
                       setModuleFilter("all");
@@ -1943,9 +1955,9 @@ export function StorePage() {
         {selected ? (
           <ProductDetail
             product={selected}
-            categoryName={
-              data.categories.find((category) => category.id === selected.category_id)?.name ?? ""
-            }
+            categoryName={stripEmoji(
+              data.categories.find((category) => category.id === selected.category_id)?.name ?? "",
+            )}
             color={data.sports.settings?.primary_color ?? store.primary_color}
             isPremium={isPremium}
             onBack={() => setSelected(null)}
@@ -2035,7 +2047,7 @@ export function StorePage() {
                   <div
                     role="button"
                     tabIndex={0}
-                    aria-label={`Ver fotos de ${product.name}`}
+                    aria-label={`Ver fotos de ${stripEmoji(product.name)}`}
                     className={cn(
                       "group/photo relative shrink-0 overflow-hidden bg-muted",
                       isFashionStorefront
@@ -2062,7 +2074,7 @@ export function StorePage() {
                       <img
                         key={cardImage}
                         src={cardImage}
-                        alt={product.name}
+                        alt={stripEmoji(product.name)}
                         loading="lazy"
                         className="size-full object-cover transition duration-500 group-hover:scale-105"
                       />
@@ -2075,7 +2087,7 @@ export function StorePage() {
                       <>
                         <button
                           type="button"
-                          aria-label={`Foto anterior de ${product.name}`}
+                          aria-label={`Foto anterior de ${stripEmoji(product.name)}`}
                           className="absolute left-2 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/20 text-white opacity-0 shadow-sm backdrop-blur-sm transition hover:bg-black/40 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white group-hover/photo:opacity-100"
                           onClick={(event) => {
                             event.stopPropagation();
@@ -2090,7 +2102,7 @@ export function StorePage() {
                         </button>
                         <button
                           type="button"
-                          aria-label={`Próxima foto de ${product.name}`}
+                          aria-label={`Próxima foto de ${stripEmoji(product.name)}`}
                           className="absolute right-2 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/20 text-white opacity-0 shadow-sm backdrop-blur-sm transition hover:bg-black/40 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white group-hover/photo:opacity-100"
                           onClick={(event) => {
                             event.stopPropagation();
@@ -2117,16 +2129,20 @@ export function StorePage() {
                       isFashionPremium && "fashion-product-card__body",
                     )}
                   >
-                    <h2 className="font-semibold leading-tight sm:text-lg">{product.name}</h2>
+                    <h2 className="font-semibold leading-tight sm:text-lg">
+                      {stripEmoji(product.name)}
+                    </h2>
                     {product.brand || product.model || product.collection ? (
                       <p className="text-[11px] text-muted-foreground">
-                        {[product.brand, product.model, product.collection]
-                          .filter(Boolean)
-                          .join(" · ")}
+                        {stripEmoji(
+                          [product.brand, product.model, product.collection]
+                            .filter(Boolean)
+                            .join(" · "),
+                        )}
                       </p>
                     ) : null}
                     <ExpandableProductDescription
-                      description={product.description}
+                      description={stripEmoji(String(product.description ?? ""))}
                       expanded={Boolean(expandedDescriptions[product.id])}
                       premium={isFashionPremium}
                       onToggle={() =>
@@ -2194,14 +2210,14 @@ export function StorePage() {
                           ? product.jewelryIsNewRelease
                           : product.sportsIsNewRelease
                       ) ? (
-                        <Badge variant="secondary">🆕 Lançamento</Badge>
+                        <Badge variant="secondary">Lançamento</Badge>
                       ) : null}
                       {status === "last" ? <Badge variant="secondary">Última unidade</Badge> : null}
                       {status === "ok" && product.track_stock ? (
                         <Badge variant="secondary">{stockOf(product)} unidades disponíveis</Badge>
                       ) : null}
                       {status === "sold_out_with_order" ? (
-                        <Badge variant="secondary">📦 Disponível para encomenda</Badge>
+                        <Badge variant="secondary">Disponível para encomenda</Badge>
                       ) : null}
                       {status === "sold_out" || status === "unavailable" ? (
                         <Badge variant="outline">Esgotado</Badge>
@@ -2253,11 +2269,11 @@ export function StorePage() {
                           {!isPremium || product.quantityEnabled ? (
                             <>
                               <label className="sr-only" htmlFor={`quantity-${product.id}`}>
-                                Quantidade de {product.name}
+                                Quantidade de {stripEmoji(product.name)}
                               </label>
                               <select
                                 id={`quantity-${product.id}`}
-                                aria-label={`Quantidade de ${product.name}`}
+                                aria-label={`Quantidade de ${stripEmoji(product.name)}`}
                                 value={productQuantities[product.id] ?? 1}
                                 onChange={(event) =>
                                   setProductQuantities((current) => ({
@@ -2398,7 +2414,7 @@ export function StorePage() {
             )}
           >
             <div>
-              <p className="text-lg font-semibold">{store.name}</p>
+              <p className="text-lg font-semibold">{stripEmoji(store.name)}</p>
               <p className="mt-2 max-w-sm text-sm leading-6 opacity-75">
                 Uma seleção especial para vestir seus dias com personalidade e cuidado.
               </p>
@@ -2409,7 +2425,10 @@ export function StorePage() {
               </p>
               <a
                 className="mt-3 inline-flex items-center gap-2 text-sm font-semibold hover:underline"
-                href={whatsappLink(store.whatsapp, `Olá, ${store.seller_name || store.name}!`)}
+                href={whatsappLink(
+                  store.whatsapp,
+                  `Olá, ${stripEmoji(store.seller_name || store.name)}!`,
+                )}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -2468,7 +2487,10 @@ export function StorePage() {
 
       {isFashionPremium && store.whatsapp ? (
         <a
-          href={whatsappLink(store.whatsapp, `Olá, ${store.seller_name || store.name}!`)}
+          href={whatsappLink(
+            store.whatsapp,
+            `Olá, ${stripEmoji(store.seller_name || store.name)}!`,
+          )}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Falar com a loja pelo WhatsApp"
@@ -2618,9 +2640,11 @@ export function StorePage() {
               cart.items.map((item) => (
                 <div key={item.key} className="flex items-center gap-3 rounded-lg border p-3">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{item.name}</p>
+                    <p className="truncate text-sm font-medium">{stripEmoji(item.name)}</p>
                     {item.variantLabel ? (
-                      <p className="text-xs text-muted-foreground">{item.variantLabel}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {stripEmoji(item.variantLabel)}
+                      </p>
                     ) : null}
                     <p className="text-xs text-muted-foreground">
                       {brl(item.unitPrice)} · subtotal {brl(item.unitPrice * item.quantity)}
@@ -2632,7 +2656,7 @@ export function StorePage() {
                         size="icon"
                         variant="outline"
                         className="size-8"
-                        aria-label={`Diminuir quantidade de ${item.name}`}
+                        aria-label={`Diminuir quantidade de ${stripEmoji(item.name)}`}
                         onClick={() => cart.setQuantity(item.key, item.quantity - 1)}
                       >
                         <Minus className="size-3.5" />
@@ -2642,7 +2666,7 @@ export function StorePage() {
                         size="icon"
                         variant="outline"
                         className="size-8"
-                        aria-label={`Aumentar quantidade de ${item.name}`}
+                        aria-label={`Aumentar quantidade de ${stripEmoji(item.name)}`}
                         disabled={item.maxQuantity != null && item.quantity >= item.maxQuantity}
                         onClick={() => cart.setQuantity(item.key, item.quantity + 1)}
                       >
@@ -2652,7 +2676,7 @@ export function StorePage() {
                         size="icon"
                         variant="ghost"
                         className="size-8 text-destructive"
-                        aria-label={`Remover ${item.name} do carrinho`}
+                        aria-label={`Remover ${stripEmoji(item.name)} do carrinho`}
                         onClick={() => cart.remove(item.key)}
                       >
                         <Trash2 className="size-3.5" />
@@ -3121,7 +3145,7 @@ function StorefrontShelf({
               {product.image ? (
                 <img
                   src={product.image}
-                  alt={product.name}
+                  alt={stripEmoji(product.name)}
                   loading="lazy"
                   className="size-full object-cover transition duration-300 group-hover:scale-105"
                 />
@@ -3133,7 +3157,7 @@ function StorefrontShelf({
             </div>
             <div className="p-2.5">
               <p className="whitespace-normal break-words text-xs font-semibold leading-4">
-                {product.name}
+                {stripEmoji(product.name)}
               </p>
               {product.module === "joias" &&
               isJewelryOfferCurrent(product.jewelryOfferActive, product.jewelryOfferExpiresAt) &&
@@ -3292,12 +3316,12 @@ function ProductDetail({
               images.length > 0 &&
               onOpenGallery({ ...product, image: images[0] ?? null, images }, 0)
             }
-            aria-label={`Ampliar foto de ${product.name}`}
+            aria-label={`Ampliar foto de ${stripEmoji(product.name)}`}
           >
             {images[0] ? (
               <img
                 src={images[0]}
-                alt={product.name}
+                alt={stripEmoji(product.name)}
                 className="size-full object-cover transition duration-500 group-hover:scale-[1.02]"
               />
             ) : (
@@ -3324,7 +3348,7 @@ function ProductDetail({
                 >
                   <img
                     src={url}
-                    alt={`${product.name} — foto ${index + 1}`}
+                    alt={`${stripEmoji(product.name)} — foto ${index + 1}`}
                     className="size-full object-cover"
                     loading="lazy"
                   />
@@ -3344,31 +3368,39 @@ function ProductDetail({
             {(
               product.module === "joias" ? product.jewelryIsNewRelease : product.sportsIsNewRelease
             ) ? (
-              <Badge variant="secondary">🆕 Lançamento</Badge>
+              <Badge variant="secondary">Lançamento</Badge>
             ) : null}
             {(
               product.module === "joias"
                 ? isJewelryOfferCurrent(product.jewelryOfferActive, product.jewelryOfferExpiresAt)
                 : product.sportsOfferActive
             ) ? (
-              <Badge variant="secondary">🔥 Oferta</Badge>
+              <Badge variant="secondary">Oferta</Badge>
             ) : null}
             {product.module === "joias" ? (
               <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                {product.jewelryMaterial ? <span>Material: {product.jewelryMaterial}</span> : null}
-                {product.jewelryPlating ? <span>Banho: {product.jewelryPlating}</span> : null}
-                {product.jewelryColor ? <span>Cor: {product.jewelryColor}</span> : null}
-                {product.jewelryStone ? <span>Pedra: {product.jewelryStone}</span> : null}
+                {product.jewelryMaterial ? (
+                  <span>Material: {stripEmoji(product.jewelryMaterial)}</span>
+                ) : null}
+                {product.jewelryPlating ? (
+                  <span>Banho: {stripEmoji(product.jewelryPlating)}</span>
+                ) : null}
+                {product.jewelryColor ? <span>Cor: {stripEmoji(product.jewelryColor)}</span> : null}
+                {product.jewelryStone ? (
+                  <span>Pedra: {stripEmoji(product.jewelryStone)}</span>
+                ) : null}
               </div>
             ) : null}
           </div>
           <div>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{product.name}</h1>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              {stripEmoji(product.name)}
+            </h1>
             {product.brand || product.model || product.collection || product.isCustomized ? (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                {product.brand ? <span>Marca: {product.brand}</span> : null}
-                {product.model ? <span>Modelo: {product.model}</span> : null}
-                {product.collection ? <span>Coleção: {product.collection}</span> : null}
+                {product.brand ? <span>Marca: {stripEmoji(product.brand)}</span> : null}
+                {product.model ? <span>Modelo: {stripEmoji(product.model)}</span> : null}
+                {product.collection ? <span>Coleção: {stripEmoji(product.collection)}</span> : null}
                 {product.isCustomized ? <Badge variant="secondary">Personalizado</Badge> : null}
               </div>
             ) : null}
@@ -3435,25 +3467,25 @@ function ProductDetail({
             <div className="grid grid-cols-2 gap-3 rounded-xl border bg-muted/30 p-3 text-sm">
               {product.shoeBrand ? (
                 <p>
-                  <strong>Marca:</strong> {product.shoeBrand}
+                  <strong>Marca:</strong> {stripEmoji(product.shoeBrand)}
                 </p>
               ) : null}
               {product.shoeModel ? (
                 <p>
-                  <strong>Modelo:</strong> {product.shoeModel}
+                  <strong>Modelo:</strong> {stripEmoji(product.shoeModel)}
                 </p>
               ) : null}
             </div>
           ) : null}
           {product.description ? (
             <p className="whitespace-pre-line text-sm leading-6 text-muted-foreground">
-              {product.description}
+              {stripEmoji(String(product.description ?? ""))}
             </p>
           ) : null}
 
           {product.options.map((option) => (
             <div key={option.id} className="space-y-2">
-              <p className="text-sm font-semibold">{option.name}</p>
+              <p className="text-sm font-semibold">{stripEmoji(option.name)}</p>
               <div className="flex flex-wrap gap-2">
                 {option.values.map((value) => (
                   <button
@@ -3472,7 +3504,7 @@ function ProductDetail({
                     )}
                     style={choices[option.name] === value ? { backgroundColor: color } : undefined}
                   >
-                    {value}
+                    {stripEmoji(value)}
                   </button>
                 ))}
               </div>
@@ -3582,7 +3614,7 @@ function VariantDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{product?.name}</DialogTitle>
+          <DialogTitle>{product ? stripEmoji(product.name) : ""}</DialogTitle>
         </DialogHeader>
         {product ? (
           <div className="space-y-4">
@@ -3593,12 +3625,12 @@ function VariantDialog({
                     key={url}
                     type="button"
                     onClick={() => onOpenGallery(product, index)}
-                    aria-label={`Abrir foto ${index + 1} de ${product.name}`}
+                    aria-label={`Abrir foto ${index + 1} de ${stripEmoji(product.name)}`}
                     className="size-24 shrink-0 overflow-hidden rounded-lg border-2 border-transparent transition hover:border-[var(--store-accent)]"
                   >
                     <img
                       src={url}
-                      alt={`${product.name} — foto ${index + 1}`}
+                      alt={`${stripEmoji(product.name)} — foto ${index + 1}`}
                       loading="lazy"
                       className="size-full object-cover"
                     />
@@ -3608,7 +3640,7 @@ function VariantDialog({
             ) : null}
             {product.options.map((option) => (
               <div key={option.id}>
-                <p className="mb-2 text-sm font-medium">{option.name}</p>
+                <p className="mb-2 text-sm font-medium">{stripEmoji(option.name)}</p>
                 <div className="flex flex-wrap gap-2">
                   {option.values.map((value) => {
                     const active = choices[option.name] === value;
@@ -3627,7 +3659,7 @@ function VariantDialog({
                         )}
                         style={active ? { backgroundColor: color } : undefined}
                       >
-                        {value}
+                        {stripEmoji(value)}
                       </button>
                     );
                   })}
@@ -3637,7 +3669,7 @@ function VariantDialog({
             {complete && variant?.image ? (
               <img
                 src={variant.image}
-                alt={`${product.name} — ${variant.label}`}
+                alt={`${stripEmoji(product.name)} — ${stripEmoji(variant.label)}`}
                 className="mx-auto max-h-72 w-full rounded-xl object-contain"
               />
             ) : null}

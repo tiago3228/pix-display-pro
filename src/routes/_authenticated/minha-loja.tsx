@@ -8,7 +8,7 @@ import { setActiveStoreId, useMyStore } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { uploadAsset } from "@/lib/images";
-import { PIX_KEY_TYPES, STORE_CATEGORIES, slugify } from "@/lib/format";
+import { PIX_KEY_TYPES, STORE_CATEGORIES, slugify, stripEmoji } from "@/lib/format";
 import { getDefaultClothingCategories } from "@/lib/clothing-categories";
 import {
   getFashionStoreDefaultBanner,
@@ -59,17 +59,17 @@ export const Route = createFileRoute("/_authenticated/minha-loja")({
 
 const COLORS = ["#111827", "#0f766e", "#e11d48", "#7c3aed", "#ea580c", "#2563eb", "#16a34a"];
 const AVAILABLE_NICHES = [
-  ["roupas", "👕 Roupas"],
-  ["esportes", "⚽ Roupas Esportivas"],
-  ["treino", "🏋️ Roupas de Treino / Academia"],
-  ["calcados", "👟 Calçados"],
-  ["cafeteria", "☕ Cafeteria"],
-  ["marmitaria", "🍱 Marmitaria"],
-  ["joias", "💎 Joias e Semijoias"],
-  ["acessorios", "👜 Acessórios"],
-  ["beleza", "💄 Beleza"],
-  ["casa", "🏠 Casa e Decoração"],
-  ["presentes", "🎁 Presentes"],
+  ["roupas", "Roupas"],
+  ["esportes", "Roupas Esportivas"],
+  ["treino", "Roupas de Treino / Academia"],
+  ["calcados", "Calçados"],
+  ["cafeteria", "Cafeteria"],
+  ["marmitaria", "Marmitaria"],
+  ["joias", "Joias e Semijoias"],
+  ["acessorios", "Acessórios"],
+  ["beleza", "Beleza"],
+  ["casa", "Casa e Decoração"],
+  ["presentes", "Presentes"],
 ] as const;
 const CAFETERIA_CATEGORIES = [
   "☕ Cafés",
@@ -255,7 +255,7 @@ type EditableBanner = {
 const BANNER_SUGGESTIONS = [
   {
     key: "clothing-new",
-    niche: "👕 Roupas",
+    niche: "Roupas",
     title: "Nova coleção",
     subtitle: "Descubra as novidades da loja",
     cta: "Ver coleção",
@@ -263,7 +263,7 @@ const BANNER_SUGGESTIONS = [
   },
   {
     key: "clothing-offers",
-    niche: "👕 Roupas",
+    niche: "Roupas",
     title: "Ofertas especiais",
     subtitle: "Escolhas especiais para você",
     cta: "Ver ofertas",
@@ -271,7 +271,7 @@ const BANNER_SUGGESTIONS = [
   },
   {
     key: "sports-season",
-    niche: "⚽ Roupas Esportivas",
+    niche: "Roupas Esportivas",
     title: "Nova temporada",
     subtitle: "Vista sua paixão pelo esporte",
     cta: "Explorar agora",
@@ -279,7 +279,7 @@ const BANNER_SUGGESTIONS = [
   },
   {
     key: "training-performance",
-    niche: "🏋️ Treino / Academia",
+    niche: "Treino / Academia",
     title: "Performance em movimento",
     subtitle: "Prepare-se para o seu próximo desafio",
     cta: "Ver coleção",
@@ -287,7 +287,7 @@ const BANNER_SUGGESTIONS = [
   },
   {
     key: "shoes-launch",
-    niche: "👟 Calçados",
+    niche: "Calçados",
     title: "Novidades",
     subtitle: "Encontre seu próximo par",
     cta: "Ver novidades",
@@ -295,7 +295,7 @@ const BANNER_SUGGESTIONS = [
   },
   {
     key: "cafe-fresh",
-    niche: "☕ Cafeteria",
+    niche: "Cafeteria",
     title: "Café fresquinho todos os dias",
     subtitle: "Seu momento especial começa aqui",
     cta: "Ver cardápio",
@@ -303,7 +303,7 @@ const BANNER_SUGGESTIONS = [
   },
   {
     key: "cafe-combos",
-    niche: "☕ Cafeteria",
+    niche: "Cafeteria",
     title: "Combos especiais",
     subtitle: "Café, salgados e doces preparados com carinho",
     cta: "Conhecer cardápio",
@@ -311,7 +311,7 @@ const BANNER_SUGGESTIONS = [
   },
   {
     key: "jewelry-details",
-    niche: "💎 Joias e Semijoias",
+    niche: "Joias e Semijoias",
     title: "Sua beleza em cada detalhe",
     subtitle: "Joias que combinam com você",
     cta: "Descobrir joias",
@@ -319,7 +319,7 @@ const BANNER_SUGGESTIONS = [
   },
   {
     key: "jewelry-gifts",
-    niche: "💎 Joias e Semijoias",
+    niche: "Joias e Semijoias",
     title: "Presenteie quem você ama",
     subtitle: "Encontre uma peça especial para cada momento",
     cta: "Ver presentes",
@@ -327,7 +327,7 @@ const BANNER_SUGGESTIONS = [
   },
   {
     key: "jewelry-offers",
-    niche: "💎 Joias e Semijoias",
+    niche: "Joias e Semijoias",
     title: "Ofertas especiais",
     subtitle: "Descubra nossas joias e lançamentos",
     cta: "Ver ofertas",
@@ -607,8 +607,8 @@ function MyStore() {
     if (!store) return;
     const { error } = await supabase.from("storefront_banners").insert({
       store_id: store.id,
-      title: suggestion.title,
-      subtitle: suggestion.subtitle,
+      title: stripEmoji(suggestion.title),
+      subtitle: stripEmoji(suggestion.subtitle),
       cta_label: suggestion.cta,
       cta_href: isFashionPremiumStore ? "#catalogo" : "#produtos",
       cta_visible: false,
@@ -797,7 +797,9 @@ function MyStore() {
   async function changeStoreNiche() {
     if (!store) return;
     const selected = customNiche.trim() || selectedNiche;
-    const label = AVAILABLE_NICHES.find(([value]) => value === selected)?.[1] ?? selected;
+    const label = stripEmoji(
+      AVAILABLE_NICHES.find(([value]) => value === selected)?.[1] ?? selected,
+    );
     if (getStoreNicheModule(label) === "joias" && store.plan !== "pro") {
       toast.error("Joias e Semijoias é exclusivo do Vitrini PRO.");
       return;
@@ -860,7 +862,7 @@ function MyStore() {
         "💎 Pingentes",
         "👑 Conjuntos",
         "⌚ Relógios e Acessórios",
-        "🎁 Presentes",
+        "Presentes",
         "⭐ Lançamentos",
         "🔥 Ofertas",
       ];
@@ -958,7 +960,7 @@ function MyStore() {
         "💎 Pingentes",
         "👑 Conjuntos",
         "⌚ Relógios e Acessórios",
-        "🎁 Presentes",
+        "Presentes",
         "⭐ Lançamentos",
         "🔥 Ofertas",
       ],
@@ -1151,10 +1153,10 @@ function MyStore() {
           : suggestionNiche === "calcados"
             ? banner.key === "shoes-launch"
             : suggestionNiche === "cafeteria"
-              ? banner.niche === "☕ Cafeteria"
+              ? banner.niche === "Cafeteria"
               : suggestionNiche === "joias"
-                ? banner.niche === "💎 Joias e Semijoias"
-                : banner.niche === "👕 Roupas",
+                ? banner.niche === "Joias e Semijoias"
+                : banner.niche === "Roupas",
     ).slice(0, 3);
     if (suggestions.length)
       await supabase.from("storefront_banners").insert(
@@ -1179,7 +1181,7 @@ function MyStore() {
     <AppShell title="Minha loja" description="Personalize sua vitrine">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-50 to-orange-50 p-5 dark:from-amber-950/30 dark:to-orange-950/20">
         <div>
-          <p className="text-base font-bold">✨ Sugestão de Loja</p>
+          <p className="text-base font-bold">Sugestão de Loja</p>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
             Informe o nome, escolha suas cores e diga o que vende. O Vitrini prepara uma primeira
             versão profissional para você.
@@ -1193,13 +1195,13 @@ function MyStore() {
           }}
           className="bg-amber-500 text-white hover:bg-amber-600"
         >
-          ✨ Criar minha loja
+          Criar minha loja
         </Button>
       </div>
       <Dialog open={suggestionOpen} onOpenChange={(open) => !generating && setSuggestionOpen(open)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>✨ Sugestão de Loja</DialogTitle>
+            <DialogTitle>Sugestão de Loja</DialogTitle>
           </DialogHeader>
           {generating ? (
             <div className="space-y-3 py-5">
@@ -1243,7 +1245,7 @@ function MyStore() {
               ) : null}
               {suggestionStep === 2 ? (
                 <div className="space-y-3">
-                  <p className="font-semibold">🎨 Quais são as cores da sua marca?</p>
+                  <p className="font-semibold">Quais são as cores da sua marca?</p>
                   <p className="text-xs text-muted-foreground">
                     Escolha de 1 a 5 cores. O Vitrini organiza as funções sem substituir suas
                     escolhas.
@@ -1305,16 +1307,16 @@ function MyStore() {
               ) : null}
               {suggestionStep === 3 ? (
                 <div className="space-y-3">
-                  <p className="font-semibold">🏪 Qual é o nicho da sua loja?</p>
+                  <p className="font-semibold">Qual é o nicho da sua loja?</p>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      ["roupas", "👕 Roupas"],
-                      ["esportes", "⚽ Roupas Esportivas"],
-                      ["treino", "🏋️ Treino / Academia"],
-                      ["calcados", "👟 Calçados"],
-                      ["cafeteria", "☕ Cafeteria"],
-                      ["marmitaria", "🍱 Marmitaria"],
-                      ["joias", "💎 Joias e Semijoias"],
+                      ["roupas", "Roupas"],
+                      ["esportes", "Roupas Esportivas"],
+                      ["treino", "Treino / Academia"],
+                      ["calcados", "Calçados"],
+                      ["cafeteria", "Cafeteria"],
+                      ["marmitaria", "Marmitaria"],
+                      ["joias", "Joias e Semijoias"],
                     ].map(([value, label]) => (
                       <button
                         key={value}
@@ -1346,7 +1348,8 @@ function MyStore() {
                   <div className="rounded-lg bg-muted/40 p-3 text-sm">
                     <p className="font-semibold">Tudo pronto para criar sua loja!</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {suggestionName} · {suggestionColors.join(" ")} · {suggestionNiche}
+                      {suggestionName} · {suggestionColors.join(" ")} ·{" "}
+                      {stripEmoji(suggestionNiche)}
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -1354,7 +1357,7 @@ function MyStore() {
                       Voltar
                     </Button>
                     <Button className="flex-1" onClick={() => void generateStoreSuggestion()}>
-                      🚀 Criar minha loja
+                      Criar minha loja
                     </Button>
                   </div>
                 </div>
@@ -1365,19 +1368,21 @@ function MyStore() {
       </Dialog>
       <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
         <div>
-          <p className="font-semibold">Nicho atual: {store?.category || "Não definido"}</p>
+          <p className="font-semibold">
+            Nicho atual: {stripEmoji(store?.category || "Não definido")}
+          </p>
           <p className="text-xs text-muted-foreground">
             O nicho orienta sugestões, mas não limita seus produtos.
           </p>
         </div>
         <Button type="button" variant="outline" onClick={() => setNicheOpen(true)}>
-          🔄 Alterar nicho
+          Alterar nicho
         </Button>
       </div>
       <Dialog open={nicheOpen} onOpenChange={setNicheOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>🔄 Alterar nicho</DialogTitle>
+            <DialogTitle>Alterar nicho</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             Escolha o segmento principal. Produtos, categorias, imagens, banners e pedidos
@@ -1399,7 +1404,7 @@ function MyStore() {
             ))}
           </div>
           <div>
-            <Label>✍️ Outro nicho</Label>
+            <Label>Outro nicho</Label>
             <Input
               placeholder="Ex.: Padaria"
               value={customNiche}
@@ -1511,7 +1516,7 @@ function MyStore() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label>📱 DDD padrão da loja</Label>
+            <Label>DDD padrão da loja</Label>
             <Input
               inputMode="numeric"
               maxLength={2}
@@ -1560,10 +1565,7 @@ function MyStore() {
           </div>
         </div>
 
-        <CollapsibleSection
-          title="🎨 Aparência"
-          description="Cores da marca e padrão visual Vitrini"
-        >
+        <CollapsibleSection title="Aparência" description="Cores da marca e padrão visual Vitrini">
           <div
             className="rounded-xl border p-4"
             style={{ backgroundColor: form.background_color, color: form.text_color }}
@@ -1591,7 +1593,7 @@ function MyStore() {
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300/50 bg-amber-50 p-3 dark:bg-amber-950/20">
             <div>
-              <p className="text-sm font-semibold">🎨 Usar padrão Vitrini</p>
+              <p className="text-sm font-semibold">Usar padrão Vitrini</p>
               <p className="text-xs text-muted-foreground">
                 Aplique automaticamente uma combinação moderna e vistosa para sua loja.
               </p>
@@ -1601,7 +1603,7 @@ function MyStore() {
               variant="outline"
               onClick={() => setPalettePreview((value) => !value)}
             >
-              🔄 Aplicar padrão
+              Aplicar padrão
             </Button>
           </div>
           {palettePreview ? (
@@ -1639,7 +1641,7 @@ function MyStore() {
           ) : null}
           <div className="mt-4 space-y-3 rounded-lg border p-3">
             <div>
-              <p className="text-sm font-semibold">🎨 Paleta da minha marca</p>
+              <p className="text-sm font-semibold">Paleta da minha marca</p>
               <p className="text-xs text-muted-foreground">
                 Escolha qualquer cor e defina onde ela será usada. As alterações são salvas junto
                 com a loja.
@@ -1689,7 +1691,7 @@ function MyStore() {
               })}
             </div>
             <div className="rounded-lg bg-muted/40 p-3">
-              <p className="mb-2 text-xs font-semibold">➕ Adicionar código de cor</p>
+              <p className="mb-2 text-xs font-semibold">Adicionar código de cor</p>
               <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                 <Input
                   placeholder="#90EE90"
@@ -1749,7 +1751,7 @@ function MyStore() {
             </div>
           </div>
           <div className="mt-4 rounded-lg border p-3">
-            <p className="text-sm font-semibold">🎨 Temas da loja</p>
+            <p className="text-sm font-semibold">Temas da loja</p>
             <p className="mb-3 text-xs text-muted-foreground">
               Escolha um tema para trocar a identidade visual completa. Depois, você pode ajustar
               qualquer cor individualmente.
@@ -1762,7 +1764,7 @@ function MyStore() {
                   onClick={() => applyStoreTheme(theme)}
                   className="rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:border-primary"
                 >
-                  <span className="block text-sm font-semibold">{theme.name}</span>
+                  <span className="block text-sm font-semibold">{stripEmoji(theme.name)}</span>
                   <span className="mt-2 flex gap-1">
                     {[
                       theme.colors.primary_color,
@@ -1781,7 +1783,7 @@ function MyStore() {
             </div>
             <div className="mt-4 flex justify-end border-t pt-3">
               <Button type="button" onClick={() => void save()} disabled={saving}>
-                {saving ? "Salvando tema..." : "💾 Salvar modificações"}
+                {saving ? "Salvando tema..." : "Salvar modificações"}
               </Button>
             </div>
           </div>
@@ -1789,7 +1791,7 @@ function MyStore() {
 
         {store && isTechnologyStorefront(store.slug) ? (
           <CollapsibleSection
-            title="👁️ Visibilidade da vitrine"
+            title="Visibilidade da vitrine"
             description="Controle a exibição do catálogo, da busca e dos filtros na página pública"
             defaultOpen
           >
@@ -1831,13 +1833,13 @@ function MyStore() {
                 onClick={() => void saveCatalogVisibility()}
                 disabled={savingCatalogVisibility}
               >
-                {savingCatalogVisibility ? "Salvando..." : "💾 Salvar visibilidade"}
+                {savingCatalogVisibility ? "Salvando..." : "Salvar visibilidade"}
               </Button>
             </div>
           </CollapsibleSection>
         ) : null}
 
-        <CollapsibleSection title="🖼️ Banners" description="Sugestões por nicho e cópias editáveis">
+        <CollapsibleSection title="Banners" description="Sugestões por nicho e cópias editáveis">
           <p className="mb-3 text-sm text-muted-foreground">
             Sem problema. Encontramos algumas sugestões para o seu tipo de loja. Usar uma sugestão
             cria uma cópia editável e não altera o modelo original.
@@ -1849,12 +1851,12 @@ function MyStore() {
                   className="flex min-h-28 flex-col justify-end p-4 text-white"
                   style={{ background: suggestion.gradient }}
                 >
-                  <p className="text-lg font-bold uppercase">{suggestion.title}</p>
-                  <p className="text-xs opacity-90">{suggestion.subtitle}</p>
+                  <p className="text-lg font-bold uppercase">{stripEmoji(suggestion.title)}</p>
+                  <p className="text-xs opacity-90">{stripEmoji(suggestion.subtitle)}</p>
                 </div>
                 <div className="space-y-2 p-3">
                   <p className="text-xs text-muted-foreground">
-                    {suggestion.niche} · Banner promocional
+                    {stripEmoji(suggestion.niche)} · Banner promocional
                   </p>
                   <Button
                     type="button"
@@ -1956,7 +1958,7 @@ function MyStore() {
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>🖼️ Editar banner</DialogTitle>
+              <DialogTitle>Editar banner</DialogTitle>
             </DialogHeader>
             {bannerDraft ? (
               <div className="space-y-3">
@@ -2072,7 +2074,7 @@ function MyStore() {
                     Cancelar
                   </Button>
                   <Button type="button" onClick={() => void saveBannerDraft()}>
-                    💾 Salvar banner
+                    Salvar banner
                   </Button>
                 </div>
               </div>

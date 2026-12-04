@@ -228,7 +228,7 @@ function Collections() {
                 {row.state === "paid"
                   ? "Pago"
                   : row.state === "overdue"
-                    ? `🔴 ${daysLate(row.due_date)} dia(s) em atraso`
+                    ? `${daysLate(row.due_date)} dia(s) em atraso`
                     : "Pendente"}
               </Badge>
             </div>

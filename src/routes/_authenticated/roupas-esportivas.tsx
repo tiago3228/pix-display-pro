@@ -227,7 +227,7 @@ function SportsModule() {
 
   return (
     <AppShell
-      title="⚽ Roupas Esportivas"
+      title="Roupas Esportivas"
       description="Ecossistema configurável da sua loja PRO"
       action={
         <div className="flex gap-1.5">
@@ -418,7 +418,7 @@ function ProLock() {
         <div className="surface p-8 text-center">
           <LockKeyhole className="mx-auto size-10 text-primary" />
           <Badge className="mt-4">Exclusivo PRO</Badge>
-          <h1 className="mt-4 text-2xl font-bold">⚽ Roupas Esportivas</h1>
+          <h1 className="mt-4 text-2xl font-bold">Roupas Esportivas</h1>
           <p className="mx-auto mt-3 max-w-md text-sm text-muted-foreground">
             Crie uma loja especializada em clubes, seleções, esportes e categorias personalizadas.
           </p>

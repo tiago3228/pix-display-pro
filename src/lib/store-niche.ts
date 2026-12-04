@@ -1,3 +1,5 @@
+import { stripEmoji } from "./format.ts";
+
 export type StoreModule =
   | "roupas"
   | "roupas_esportivas"
@@ -10,15 +12,15 @@ export type StoreModule =
   | "informatica";
 
 const MODULE_LABELS: Record<StoreModule, string> = {
-  roupas: "👕 Roupas",
-  roupas_esportivas: "⚽ Roupas Esportivas",
-  roupas_treino: "🏋️ Roupas de Treino / Academia",
-  calcados: "👟 Calçados",
-  cafeteria: "☕ Cafeteria",
-  marmitaria: "🍱 Marmitaria",
-  joias: "💎 Joias e Semijoias",
-  pizzaria: "🍕 Pizzaria",
-  informatica: "💻 Informática & Tecnologia",
+  roupas: "Roupas",
+  roupas_esportivas: "Roupas Esportivas",
+  roupas_treino: "Roupas de Treino / Academia",
+  calcados: "Calçados",
+  cafeteria: "Cafeteria",
+  marmitaria: "Marmitaria",
+  joias: "Joias e Semijoias",
+  pizzaria: "Pizzaria",
+  informatica: "Informática & Tecnologia",
 };
 
 function normalized(value: string | null | undefined) {
@@ -136,32 +138,9 @@ export function isGuidedPremiumProductFlowEligible(
 
 export function getStoreNicheLabel(category: string | null | undefined): string {
   const raw = category?.trim();
-  if (!raw) return "🛍️ Loja";
-  const value = normalized(raw);
-  if (isConfectioneryStoreCategory(raw)) return "🍰 Bolos no Pote & Doces";
-  if (value.includes("joia") || value.includes("acessório") || value.includes("acessorio"))
-    return `💎 ${raw}`;
-  if (
-    value.includes("informát") ||
-    value.includes("informat") ||
-    value.includes("comput") ||
-    value.includes("tecnolog")
-  )
-    return `💻 ${raw}`;
-  if (value.includes("beleza") || value.includes("cosmético") || value.includes("cosmetico"))
-    return `💄 ${raw}`;
-  if (value.includes("pizzar")) return `🍕 ${raw}`;
-  if (
-    value.includes("aliment") ||
-    value.includes("doces") ||
-    value.includes("padaria") ||
-    value.includes("confeitaria")
-  )
-    return `🍽️ ${raw}`;
-  const module = getStoreNicheModule(raw);
-  return module === "roupas" && !value.includes("roup")
-    ? `🛍️ ${raw}`
-    : `${MODULE_LABELS[module].split(" ")[0]} ${raw}`;
+  if (!raw) return "Loja";
+  if (isConfectioneryStoreCategory(raw)) return "Bolos no Pote & Doces";
+  return stripEmoji(raw);
 }
 
 export function getStoreModuleLabel(
