@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { installmentLabel } from "@/lib/installments";
 import { createFileRoute, Link, useLoaderData, useParams } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -14,10 +14,8 @@ import {
   Instagram,
   Minus,
   MessageCircle,
-  Pause,
   Plus,
   PackageOpen,
-  Play,
   ShieldCheck,
   Share2,
   ShoppingBag,
@@ -265,7 +263,7 @@ export function StorePage() {
   const [gallery, setGallery] = useState<StorefrontProduct | null>(null);
   const [galleryIndex, setGalleryIndex] = useState(0);
   const [bannerIndex, setBannerIndex] = useState(0);
-  const [bannerPaused, setBannerPaused] = useState(false);
+  const trackedStoreView = useRef<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [step, setStep] = useState<Step>("cart");
   const [paid, setPaid] = useState(false);
@@ -339,7 +337,14 @@ export function StorePage() {
   );
 
   useEffect(() => {
-    if (promoSlides.length < 2 || bannerPaused) return;
+    const storeId = data?.store.id;
+    if (!storeId || !data?.store.is_premium || trackedStoreView.current === storeId) return;
+    trackedStoreView.current = storeId;
+    void track({ data: { storeId, type: "store_view" } }).catch(() => undefined);
+  }, [data?.store.id, data?.store.is_premium, track]);
+
+  useEffect(() => {
+    if (promoSlides.length < 2) return;
     const currentSlide = promoSlides[bannerIndex % promoSlides.length];
     const durationMs =
       Math.min(60, Math.max(2, Number(currentSlide?.duration_seconds) || 5)) * 1000;
@@ -347,7 +352,7 @@ export function StorePage() {
       setBannerIndex((current) => (current + 1) % promoSlides.length);
     }, durationMs);
     return () => window.clearTimeout(timer);
-  }, [bannerPaused, bannerIndex, promoSlides]);
+  }, [bannerIndex, promoSlides]);
 
   useEffect(() => {
     if (!isTechnology || showTechnologyCatalog || !selected) return;
@@ -1136,19 +1141,6 @@ export function StorePage() {
                     )}
                   />
                 ))}
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="secondary"
-                  aria-label={
-                    bannerPaused ? "Retomar rotação dos banners" : "Pausar rotação dos banners"
-                  }
-                  aria-pressed={bannerPaused}
-                  className="ml-1 size-8 rounded-full shadow"
-                  onClick={() => setBannerPaused((paused) => !paused)}
-                >
-                  {bannerPaused ? <Play className="size-4" /> : <Pause className="size-4" />}
-                </Button>
               </div>
             </div>
           ) : null}

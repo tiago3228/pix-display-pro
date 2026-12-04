@@ -19,6 +19,7 @@ import { brl, formatDate, statusLabel } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { buildStoreShareMessage, getStorePublicUrl } from "@/components/StoreWhatsAppShare";
+import { getStoreVisitPeriodStarts } from "@/lib/store-visit-periods";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
@@ -28,15 +29,36 @@ function Dashboard() {
   const { data: store } = useMyStore();
 
   const { data } = useQuery({
-    queryKey: ["dashboard", store?.id],
+    queryKey: ["dashboard", store?.id, store?.plan],
     enabled: Boolean(store?.id),
     queryFn: async () => {
       const storeId = store!.id;
       const monthStart = new Date();
       monthStart.setDate(1);
       monthStart.setHours(0, 0, 0, 0);
+      const visitStarts = store!.plan === "pro" ? getStoreVisitPeriodStarts() : null;
+      const visitsSince = (start: string) =>
+        supabase
+          .from("store_events")
+          .select("id", { count: "exact", head: true })
+          .eq("store_id", storeId)
+          .in("type", ["view", "store_view"])
+          .gte("created_at", start);
+      const visitsPromise = visitStarts
+        ? Promise.all([
+            visitsSince(visitStarts.today),
+            visitsSince(visitStarts.week),
+            visitsSince(visitStarts.month),
+            visitsSince(visitStarts.year),
+          ]).then(([today, week, month, year]) => ({
+            today: today.count ?? 0,
+            week: week.count ?? 0,
+            month: month.count ?? 0,
+            year: year.count ?? 0,
+          }))
+        : Promise.resolve(null);
 
-      const [orders, products, views] = await Promise.all([
+      const [orders, products, visits] = await Promise.all([
         supabase
           .from("orders")
           .select("id, number, customer_name, total, status, created_at")
@@ -46,11 +68,7 @@ function Dashboard() {
           .from("products")
           .select("id", { count: "exact", head: true })
           .eq("store_id", storeId),
-        supabase
-          .from("store_events")
-          .select("id", { count: "exact", head: true })
-          .eq("store_id", storeId)
-          .eq("type", "view"),
+        visitsPromise,
       ]);
 
       const allOrders = orders.data ?? [];
@@ -65,7 +83,7 @@ function Dashboard() {
         monthOrders: monthOrders.length,
         revenue,
         products: products.count ?? 0,
-        views: views.count ?? 0,
+        visits,
       };
     },
   });
@@ -84,7 +102,7 @@ function Dashboard() {
         </Button>
       }
     >
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatCard
           label="Pedidos do mês"
           value={String(data?.monthOrders ?? 0)}
@@ -92,8 +110,27 @@ function Dashboard() {
         />
         <StatCard label="Faturamento do mês" value={brl(data?.revenue ?? 0)} icon={Wallet} />
         <StatCard label="Produtos" value={String(data?.products ?? 0)} icon={Package} />
-        <StatCard label="Visitas na vitrine" value={String(data?.views ?? 0)} icon={Eye} />
       </div>
+
+      {store?.plan === "pro" ? (
+        <section className="mt-4" aria-labelledby="store-visits-title">
+          <div className="mb-3">
+            <h2 id="store-visits-title" className="text-sm font-semibold">
+              Visitas à vitrine pública
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Períodos no horário de Brasília. Cada abertura da loja conta como uma visita; visitas
+              repetidas da mesma pessoa também podem ser contabilizadas.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Hoje" value={String(data?.visits.today ?? 0)} icon={Eye} />
+            <StatCard label="Esta semana" value={String(data?.visits.week ?? 0)} icon={Eye} />
+            <StatCard label="Este mês" value={String(data?.visits.month ?? 0)} icon={Eye} />
+            <StatCard label="Este ano" value={String(data?.visits.year ?? 0)} icon={Eye} />
+          </div>
+        </section>
+      ) : null}
 
       <div className="surface mt-4 flex flex-wrap items-center justify-between gap-3 border-amber-200 bg-amber-50/50 p-4 dark:border-amber-900 dark:bg-amber-950/20">
         <div>
