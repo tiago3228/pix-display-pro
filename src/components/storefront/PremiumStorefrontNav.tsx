@@ -1,4 +1,4 @@
-import { MessageCircle, ShoppingBag } from "lucide-react";
+import { Instagram, ShoppingBag } from "lucide-react";
 import type { Storefront } from "@/lib/storefront.functions";
 import { whatsappLink } from "@/lib/format";
 import { StoreLogoPreview } from "@/components/storefront/StoreLogoPreview";
@@ -12,6 +12,38 @@ type PremiumStorefrontNavProps = {
   cartCount?: number;
   onOpenCart?: () => void;
 };
+
+function instagramHref(value: string | null | undefined) {
+  const raw = value?.trim();
+  if (!raw) return null;
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const url = new URL(raw);
+      if (!/(^|\.)instagram\.com$/i.test(url.hostname)) return null;
+      url.protocol = "https:";
+      return url.toString();
+    } catch {
+      return null;
+    }
+  }
+  const username = raw
+    .replace(/^@+/, "")
+    .replace(/^(?:www\.)?instagram\.com\/?/i, "")
+    .split(/[?#/]/, 1)[0];
+  return username ? `https://www.instagram.com/${encodeURIComponent(username)}/` : null;
+}
+
+function WhatsAppIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none" role="img">
+      <path fill="currentColor" d="M12 2a10 10 0 0 0-8.66 15L2.2 21.1l4.18-1.1A10 10 0 1 0 12 2Z" />
+      <path
+        fill="white"
+        d="M16.7 13.88c-.25-.13-1.48-.73-1.71-.81-.23-.08-.4-.13-.57.13-.17.25-.65.81-.8.98-.15.17-.3.19-.55.06-.25-.13-1.05-.39-2-1.24-.74-.66-1.24-1.47-1.39-1.72-.15-.25-.02-.39.11-.52.12-.12.25-.3.38-.45.13-.15.17-.25.25-.42.08-.17.04-.32-.02-.45-.06-.13-.57-1.37-.78-1.88-.2-.49-.41-.43-.57-.44h-.49c-.17 0-.45.06-.68.32-.23.25-.89.87-.89 2.12 0 1.25.91 2.46 1.04 2.63.13.17 1.79 2.74 4.34 3.84.61.26 1.09.42 1.46.53.61.19 1.17.16 1.61.1.49-.07 1.48-.61 1.69-1.2.21-.59.21-1.1.15-1.2-.06-.1-.23-.16-.48-.29Z"
+      />
+    </svg>
+  );
+}
 
 export function PremiumStorefrontNav({
   store,
@@ -50,6 +82,14 @@ export function PremiumStorefrontNav({
                 <span className="hidden text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground sm:block">
                   Moda Premium
                 </span>
+                {store.description ? (
+                  <span
+                    className="hidden max-w-[18rem] truncate text-[10px] leading-4 text-muted-foreground xl:block"
+                    title={store.description}
+                  >
+                    {store.description}
+                  </span>
+                ) : null}
               </span>
             </a>
 
@@ -71,21 +111,35 @@ export function PremiumStorefrontNav({
               </a>
             </nav>
 
-            <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-5">
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 lg:ml-5">
               <a
                 href={whatsappLink(store.whatsapp, `Olá, ${store.seller_name || store.name}!`)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden min-h-10 items-center justify-center gap-2 rounded-full border px-4 text-sm font-semibold transition hover:-translate-y-0.5 hover:shadow-sm sm:inline-flex"
-                style={{ borderColor: store.accent_color, color: store.secondary_color }}
+                aria-label="Abrir conversa no WhatsApp"
+                title="WhatsApp"
+                className="inline-flex size-9 items-center justify-center rounded-full border transition hover:-translate-y-0.5 hover:shadow-sm"
+                style={{ borderColor: store.accent_color, color: store.button_color }}
               >
-                <MessageCircle className="size-4" aria-hidden="true" />
-                WhatsApp
+                <WhatsAppIcon className="size-[1.05rem]" />
               </a>
+              {instagramHref(store.instagram) ? (
+                <a
+                  href={instagramHref(store.instagram) ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Abrir Instagram da loja"
+                  title="Instagram"
+                  className="inline-flex size-9 items-center justify-center rounded-full border transition hover:-translate-y-0.5 hover:shadow-sm"
+                  style={{ borderColor: store.accent_color, color: store.secondary_color }}
+                >
+                  <Instagram className="size-[1.05rem]" aria-hidden="true" />
+                </a>
+              ) : null}
               <Button
                 type="button"
                 size="sm"
-                className="min-h-10 gap-2 rounded-full px-3 shadow-sm sm:px-4"
+                className="size-9 gap-2 rounded-full p-0 shadow-sm sm:w-auto sm:px-3"
                 style={{ backgroundColor: store.button_color }}
                 aria-label={`Abrir carrinho, ${cartCount} ${cartCount === 1 ? "item" : "itens"}`}
                 onClick={onOpenCart}
