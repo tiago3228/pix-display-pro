@@ -13,6 +13,7 @@ export type CartItem = {
   maxQuantity?: number | null;
   imageUrl?: string | null;
   deliveryEnabled?: boolean;
+  couponEligible?: boolean;
   /** Pizza montada no cardápio da Pizzaria (o servidor recalcula o preço). */
   pizza?: { sizeId: string; flavorIds: string[]; addonIds: string[] } | null;
   /** Bebida ou item avulso da Pizzaria. */
@@ -105,6 +106,8 @@ export function buildOrderMessage(opts: {
   installments?: number;
   receiptUrl?: string | null;
   deliveryFee?: number;
+  couponCode?: string | null;
+  couponDiscount?: number;
   deliveryFeeToBeAgreed?: boolean;
   fulfillmentType?: "delivery" | "pickup";
   deliveryAddress?: {
@@ -134,6 +137,14 @@ export function buildOrderMessage(opts: {
     }
   }
   lines.push("");
+  if (opts.couponCode && opts.couponDiscount && opts.couponDiscount > 0) {
+    lines.push(
+      `Cupom ${stripEmoji(opts.couponCode)}: -${new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      }).format(opts.couponDiscount)}`,
+    );
+  }
   if (opts.deliveryAddress) {
     lines.push(
       opts.deliveryFeeToBeAgreed

@@ -7,7 +7,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { setActiveStoreId, useMyStore } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
+import { StoreCouponsManager } from "@/components/StoreCouponsManager";
 import { uploadAsset } from "@/lib/images";
+import { hasCouponPremiumAccess } from "@/lib/coupons";
 import { PIX_KEY_TYPES, STORE_CATEGORIES, slugify, stripEmoji } from "@/lib/format";
 import { getDefaultClothingCategories } from "@/lib/clothing-categories";
 import {
@@ -1564,6 +1566,15 @@ function MyStore() {
             ))}
           </div>
         </div>
+
+        {store && hasCouponPremiumAccess(store.plan, store.pro_trial_ends_at) ? (
+          <CollapsibleSection
+            title="Cupons e descontos"
+            description="Crie códigos promocionais e controle quando ficam ativos"
+          >
+            <StoreCouponsManager storeId={store.id} />
+          </CollapsibleSection>
+        ) : null}
 
         <CollapsibleSection title="Aparência" description="Cores da marca e padrão visual Vitrini">
           <div

@@ -32,6 +32,7 @@ import {
   uploadOrderReceipt,
   type StorefrontProduct,
 } from "@/lib/storefront.functions";
+import { validateStoreCoupon } from "@/lib/storefront-coupons.functions";
 import { listPublicDigitalProducts } from "@/lib/digital-products.functions";
 import {
   createPublicStorefrontLoader,
@@ -39,6 +40,11 @@ import {
 } from "@/lib/storefront-page-loader";
 import { useCart, buildOrderMessage, type CartItem } from "@/lib/cart";
 import { canDeliverEveryItem } from "@/lib/fashion-delivery";
+import {
+  applyCouponToUnitPrice,
+  applyGenericOfferToVariantPrice,
+  calculateCouponLineDiscount,
+} from "@/lib/coupons";
 import { getFashionBannerAction } from "@/lib/fashion-banner-action";
 import {
   brl,
@@ -300,12 +306,19 @@ export function StorePage() {
   const track = useServerFn(trackStoreEvent);
   const sendOrder = useServerFn(submitOrder);
   const getDeliveryQuote = useServerFn(quoteDelivery);
+  const validateCoupon = useServerFn(validateStoreCoupon);
   const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">("delivery");
   const [deliveryQuote, setDeliveryQuote] = useState<
     { allowed: true; fee: number; cep: string } | { allowed: false; cep: string } | null
   >(null);
   const [checkingDelivery, setCheckingDelivery] = useState(false);
   const [deliveryError, setDeliveryError] = useState("");
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountPercent: number;
+  } | null>(null);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
 
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [moduleFilter, setModuleFilter] = useState<string>("all");
@@ -382,6 +395,10 @@ export function StorePage() {
     .toLowerCase()
     .includes("marmit");
   const isPremiumStorefront = Boolean(data?.store.is_premium);
+  const cartItemIsCouponEligible = (item: CartItem) => {
+    const product = data?.products.find((candidate) => candidate.id === item.productId);
+    return Boolean(product?.couponEligible ?? item.couponEligible);
+  };
   const showTechnologyCatalog = shouldShowTechnologyCatalog(
     data?.store.slug,
     data?.store.theme_palette,
@@ -625,7 +642,30 @@ export function StorePage() {
   const currentQuote =
     deliveryQuote?.cep === delivery.cep.replace(/\D/g, "") ? deliveryQuote : null;
   const shippingFee = deliveryQuoteRequired ? (currentQuote?.allowed ? currentQuote.fee : 0) : 0;
-  const checkoutTotal = deliveryTotal(cart.total, shippingFee);
+  const couponEligibleSubtotal = cart.items.reduce(
+    (sum, item) => (cartItemIsCouponEligible(item) ? sum + item.unitPrice * item.quantity : sum),
+    0,
+  );
+  const couponDiscount = appliedCoupon
+    ? Number(
+        cart.items
+          .reduce(
+            (sum, item) =>
+              cartItemIsCouponEligible(item)
+                ? sum +
+                  calculateCouponLineDiscount(
+                    item.unitPrice,
+                    item.quantity,
+                    appliedCoupon.discountPercent,
+                  )
+                : sum,
+            0,
+          )
+          .toFixed(2),
+      )
+    : 0;
+  const discountedProductSubtotal = Math.max(0, Number((cart.total - couponDiscount).toFixed(2)));
+  const checkoutTotal = deliveryTotal(discountedProductSubtotal, shippingFee);
   const plans = useMemo(() => {
     if (!data?.store.allow_installments) return [];
     return installmentOptions(
@@ -711,7 +751,7 @@ export function StorePage() {
     const selectedOptions = product.options
       .map((option) =>
         choices[option.name]
-          ? `${stripEmoji(option.name)}: ${stripEmoji(choices[option.name])}`
+          ? `${stripEmoji(option.name)}: ${stripEmoji(choices[option.name] ?? "")}`
           : null,
       )
       .filter((value): value is string => Boolean(value));
@@ -747,6 +787,46 @@ export function StorePage() {
     } finally {
       setCheckingDelivery(false);
     }
+  }
+
+  async function applyCoupon() {
+    if (!data?.store) return;
+    if (!isPremiumStorefront) {
+      toast.error("Cupons de desconto estão disponíveis apenas para lojas PRO.");
+      return;
+    }
+    if (couponEligibleSubtotal <= 0) {
+      toast.error("Nenhum produto do carrinho está habilitado para receber cupons.");
+      return;
+    }
+    if (!couponInput.trim()) {
+      toast.error("Digite o código do cupom.");
+      return;
+    }
+    setApplyingCoupon(true);
+    try {
+      const result = await validateCoupon({
+        data: { storeId: data.store.id, code: couponInput },
+      });
+      setAppliedCoupon(result);
+      setCouponInput(result.code);
+      setDeliveryQuote(null);
+      setDeliveryError("");
+      toast.success(
+        `Cupom aplicado: ${result.discountPercent}% de desconto nos produtos elegíveis.`,
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível validar este cupom.");
+    } finally {
+      setApplyingCoupon(false);
+    }
+  }
+
+  function removeCoupon() {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setDeliveryQuote(null);
+    setDeliveryError("");
   }
 
   async function lookupCep() {
@@ -792,9 +872,10 @@ export function StorePage() {
         productId: product.id,
         name: product.name,
         description: product.description,
-        unitPrice: product.price,
+        unitPrice: effectivePrice(product),
         imageUrl: product.image,
         deliveryEnabled: product.deliveryEnabled,
+        couponEligible: product.couponEligible,
         maxQuantity: product.track_stock ? product.stock : null,
       },
       quantity,
@@ -841,6 +922,12 @@ export function StorePage() {
 
   async function handleSend() {
     if (!cart.items.length) return;
+    if (appliedCoupon && couponDiscount <= 0) {
+      toast.error(
+        "O cupom não tem produtos elegíveis no carrinho. Remova-o ou altere os produtos.",
+      );
+      return;
+    }
     if (!isPizzeriaStorefront && cart.items.some((item) => item.pizza || item.addonId)) {
       toast.error(
         "O carrinho tem itens de pizzaria que não pertencem a esta loja. Limpe o carrinho e tente novamente.",
@@ -884,6 +971,7 @@ export function StorePage() {
       const order = await sendOrder({
         data: {
           storeId: store.id,
+          couponCode: appliedCoupon?.code ?? "",
           fulfillmentType: deliveryRequired ? "delivery" : "pickup",
           customerName: customer.name,
           customerWhatsapp: customer.whatsapp,
@@ -915,6 +1003,8 @@ export function StorePage() {
         items: cart.items,
         total: order.total,
         deliveryFee: order.deliveryFee,
+        couponCode: order.couponCode,
+        couponDiscount: order.couponDiscount,
         deliveryFeeToBeAgreed: manualPremiumDelivery,
         fulfillmentType: deliveryRequired ? "delivery" : "pickup",
         paid: count > 1 ? false : paid,
@@ -929,6 +1019,8 @@ export function StorePage() {
       });
       window.open(whatsappLink(store.whatsapp, message), "_blank", "noopener");
       cart.clear();
+      setAppliedCoupon(null);
+      setCouponInput("");
       setCartOpen(false);
       setStep("cart");
       setPaid(false);
@@ -2190,6 +2282,21 @@ export function StorePage() {
                             )}
                           </span>
                         </>
+                      ) : product.originalPrice !== null &&
+                        product.originalPrice > product.price ? (
+                        <>
+                          <span className="text-xs text-muted-foreground line-through">
+                            {brl(product.originalPrice)}
+                          </span>
+                          <span
+                            className="text-base font-bold"
+                            style={{
+                              color: store.theme_palette?.["prices"] ?? store.primary_color,
+                            }}
+                          >
+                            {storefrontPrice(product.price, product.showPriceFrom)}
+                          </span>
+                        </>
                       ) : (
                         <span
                           className="text-base font-bold"
@@ -2691,12 +2798,95 @@ export function StorePage() {
               ))
             )}
 
+            {step === "checkout" && cart.items.length > 0 && isPremiumStorefront ? (
+              <div className="space-y-3 rounded-xl border bg-card p-4">
+                <div>
+                  <Label htmlFor="checkout-coupon-code">Cupom de desconto</Label>
+                  <p className="text-xs text-muted-foreground">
+                    O desconto vale apenas para produtos habilitados pela loja; não reduz o frete.
+                  </p>
+                </div>
+                {appliedCoupon ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary/5 p-3">
+                    <div>
+                      <p className="font-semibold">{appliedCoupon.code} aplicado</p>
+                      <p className="text-sm text-muted-foreground">
+                        {appliedCoupon.discountPercent}% nos produtos elegíveis · economia de{" "}
+                        {brl(couponDiscount)}
+                      </p>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={removeCoupon}>
+                      Remover cupom
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      id="checkout-coupon-code"
+                      value={couponInput}
+                      maxLength={40}
+                      autoComplete="off"
+                      placeholder="Digite seu cupom"
+                      disabled={applyingCoupon}
+                      onChange={(event) => setCouponInput(event.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={applyingCoupon || !couponInput.trim()}
+                      onClick={() => void applyCoupon()}
+                    >
+                      {applyingCoupon ? "Validando..." : "Aplicar"}
+                    </Button>
+                  </div>
+                )}
+                {couponEligibleSubtotal <= 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Nenhum produto do carrinho está habilitado para receber cupom.
+                  </p>
+                ) : null}
+                <p className="text-xs text-muted-foreground">
+                  Se já calculou o frete, aplique ou remova o cupom antes de cotá-lo novamente.
+                </p>
+              </div>
+            ) : null}
+
             {cart.items.length > 0 ? (
-              <div className="flex items-center justify-between border-t pt-3">
-                <span className="text-sm text-muted-foreground">TOTAL</span>
-                <span className="text-xl font-bold">
-                  {brl(step === "checkout" ? checkoutTotal : cart.total)}
-                </span>
+              <div className="space-y-2 border-t pt-3">
+                {step === "checkout" ? (
+                  <div className="space-y-1.5 text-sm">
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span>Subtotal dos produtos</span>
+                      <span>{brl(cart.total)}</span>
+                    </div>
+                    {couponDiscount > 0 ? (
+                      <div className="flex items-center justify-between font-medium text-emerald-700 dark:text-emerald-400">
+                        <span>
+                          Desconto {appliedCoupon ? `(${appliedCoupon.code})` : "do cupom"}
+                        </span>
+                        <span>-{brl(couponDiscount)}</span>
+                      </div>
+                    ) : null}
+                    {deliveryQuoteRequired ? (
+                      <div className="flex items-center justify-between text-muted-foreground">
+                        <span>Frete</span>
+                        <span>
+                          {currentQuote?.allowed
+                            ? brl(shippingFee)
+                            : currentQuote
+                              ? "Indisponível"
+                              : "A calcular"}
+                        </span>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">TOTAL</span>
+                  <span className="text-xl font-bold">
+                    {brl(step === "checkout" ? checkoutTotal : cart.total)}
+                  </span>
+                </div>
               </div>
             ) : null}
 
@@ -2826,7 +3016,7 @@ export function StorePage() {
                         >
                           <span className="font-medium">{plan.label}</span>
                           <span className="block text-xs text-muted-foreground">
-                            Total {brl(cart.total)} · sem juros
+                            Total {brl(checkoutTotal)} · sem juros
                           </span>
                         </button>
                       ))}
@@ -3167,6 +3357,10 @@ function StorefrontShelf({
                     ? brl(product.jewelryOriginalPrice ?? product.price)
                     : "Consulte o preço"}
                 </p>
+              ) : product.originalPrice !== null && product.originalPrice > product.price ? (
+                <p className="mt-1 text-xs text-muted-foreground line-through">
+                  {product.priceVisible ? brl(product.originalPrice) : "Consulte o preço"}
+                </p>
               ) : null}
               <p className="mt-1 text-sm font-bold">
                 {product.priceVisible
@@ -3262,14 +3456,13 @@ function ProductDetail({
   const outOfStock =
     !product.is_available ||
     (simpleProduct ? product.track_stock && product.stock <= 0 : variantUnavailable);
+  const hasGenericOffer = product.originalPrice !== null && product.originalPrice > product.price;
   const unitPrice =
-    variant?.price ??
-    (isJewelryOfferCurrent(product.jewelryOfferActive, product.jewelryOfferExpiresAt) &&
-    product.jewelryOfferPrice !== null
-      ? product.jewelryOfferPrice
-      : product.sportsOfferActive && product.sportsOfferPrice !== null
-        ? product.sportsOfferPrice
-        : product.price);
+    variant?.price != null
+      ? hasGenericOffer
+        ? applyGenericOfferToVariantPrice(variant.price, product.originalPrice, product.price)
+        : variant.price
+      : effectivePrice(product);
   const maxQuantity = simpleProduct
     ? product.track_stock
       ? product.stock
@@ -3296,6 +3489,7 @@ function ProductDetail({
         unitPrice,
         imageUrl: variant?.image ?? product.image,
         deliveryEnabled: product.deliveryEnabled,
+        couponEligible: product.couponEligible,
         maxQuantity: product.track_stock || !simpleProduct ? maxQuantity : null,
       },
       quantity,
@@ -3438,6 +3632,17 @@ function ProductDetail({
                   </span>
                   <span className="text-sm text-muted-foreground line-through">
                     {brl(product.sportsOriginalPrice ?? product.price)}
+                  </span>
+                </>
+              ) : product.originalPrice !== null && product.originalPrice > product.price ? (
+                <>
+                  <span className="text-2xl font-bold">
+                    {isPremium && !product.priceVisible
+                      ? "Consulte o preço"
+                      : storefrontPrice(unitPrice, product.showPriceFrom)}
+                  </span>
+                  <span className="text-sm text-muted-foreground line-through">
+                    {brl(variant?.price ?? product.originalPrice)}
                   </span>
                 </>
               ) : (
@@ -3600,6 +3805,13 @@ function VariantDialog({
   const complete = product ? product.options.every((o) => choices[o.name]) : false;
   const outOfStock =
     complete && (!variant || (product?.track_stock && variant.stock <= 0) || !variant.is_available);
+  const unitPrice = product
+    ? variant?.price != null &&
+      product.originalPrice !== null &&
+      product.originalPrice > product.price
+      ? applyGenericOfferToVariantPrice(variant.price, product.originalPrice, product.price)
+      : (variant?.price ?? effectivePrice(product))
+    : 0;
 
   return (
     <Dialog
@@ -3679,7 +3891,7 @@ function VariantDialog({
             <div className="flex items-center justify-between border-t pt-3">
               <span className="text-lg font-bold">
                 {product.priceVisible
-                  ? storefrontPrice(variant?.price ?? product.price, product.showPriceFrom)
+                  ? storefrontPrice(unitPrice, product.showPriceFrom)
                   : "Consulte o preço"}
               </span>
               {complete ? (
@@ -3747,8 +3959,18 @@ function VariantDialog({
                     variantLabel: variant.label,
                     name: product.name,
                     description: product.description,
-                    unitPrice: variant.price ?? product.price,
+                    unitPrice:
+                      variant.price !== null &&
+                      product.originalPrice !== null &&
+                      product.originalPrice > product.price
+                        ? applyGenericOfferToVariantPrice(
+                            variant.price,
+                            product.originalPrice,
+                            product.price,
+                          )
+                        : (variant.price ?? product.price),
                     imageUrl: product.image,
+                    couponEligible: product.couponEligible,
                     maxQuantity: variant.stock,
                   },
                   quantity,

@@ -8,7 +8,13 @@ import {
 } from "@/lib/store-niche";
 import { createPublicClient } from "./supabase-public.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { normalizePhone } from "@/lib/format";
+import { brl, normalizePhone } from "@/lib/format";
+import {
+  applyCouponToUnitPrice,
+  applyGenericOfferToVariantPrice,
+  isValidCouponCode,
+  normalizeCouponCode,
+} from "@/lib/coupons";
 import { isJewelryOfferCurrent } from "@/lib/jewelry";
 import { deliveryTotal } from "./delivery";
 import { canUseManualPremiumDelivery } from "./fashion-delivery";
@@ -56,6 +62,8 @@ export type StorefrontProduct = {
   collection?: string | null;
   isCustomized?: boolean;
   price: number;
+  originalPrice: number | null;
+  couponEligible: boolean;
   image: string | null;
   images: string[];
   stock: number;
@@ -239,6 +247,8 @@ type StorefrontProductDbRow = {
   clothing_collection: string | null;
   is_customized: boolean;
   price: number | string;
+  original_price: number | string | null;
+  coupon_enabled?: boolean | null;
   purchase_enabled?: boolean | null;
   quantity_enabled?: boolean | null;
   price_visible?: boolean | null;
@@ -346,9 +356,9 @@ export const getStorefront = createServerFn({ method: "GET" })
       .maybeSingle();
     const isPremiumStore = Boolean(
       (store as typeof store & { is_premium?: boolean }).is_premium ??
-        (premiumStore?.plan === "pro" ||
-          (premiumStore?.pro_trial_ends_at != null &&
-            new Date(premiumStore.pro_trial_ends_at).getTime() > Date.now())),
+      (premiumStore?.plan === "pro" ||
+        (premiumStore?.pro_trial_ends_at != null &&
+          new Date(premiumStore.pro_trial_ends_at).getTime() > Date.now())),
     );
 
     const [{ data: categories }, { data: productsRaw }] = await Promise.all([
@@ -361,7 +371,7 @@ export const getStorefront = createServerFn({ method: "GET" })
       supabase
         .from("products")
         .select(
-          "id, module, name, description, max_installments, brand, clothing_model, clothing_collection, is_customized, price, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, image_url, stock, track_stock, is_available, is_featured, has_variants, category_id, position, meal_period, delivery_enabled, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_is_customized, sports_offer_active, sports_original_price, sports_offer_price, sports_offer_percent, shoe_brand_id, shoe_model_id, shoe_brands(name), shoe_models(name), shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_original_price, jewelry_offer_active, jewelry_offer_percent, jewelry_offer_expires_at",
+          "id, module, name, description, max_installments, brand, clothing_model, clothing_collection, is_customized, price, original_price, coupon_enabled, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, image_url, stock, track_stock, is_available, is_featured, has_variants, category_id, position, meal_period, delivery_enabled, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_is_customized, sports_offer_active, sports_original_price, sports_offer_price, sports_offer_percent, shoe_brand_id, shoe_model_id, shoe_brands(name), shoe_models(name), shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_original_price, jewelry_offer_active, jewelry_offer_percent, jewelry_offer_expires_at",
         )
         .eq("store_id", store.id)
         .or(
@@ -732,6 +742,8 @@ export const getStorefront = createServerFn({ method: "GET" })
           collection: p.clothing_collection ?? null,
           isCustomized: Boolean(p.is_customized),
           price: Number(p.price),
+          originalPrice: p.original_price == null ? null : Number(p.original_price),
+          couponEligible: Boolean(p.coupon_enabled),
           purchaseEnabled: p.purchase_enabled !== false,
           quantityEnabled: p.quantity_enabled !== false,
           priceVisible: p.price_visible !== false,
@@ -984,6 +996,7 @@ function mapPizzeria(
 
 const orderSchema = z.object({
   storeId: z.string().uuid(),
+  couponCode: z.string().max(40).optional().default(""),
   fulfillmentType: z.enum(["delivery", "pickup"]).default("pickup"),
   customerName: z.string().max(120).optional().default(""),
   customerWhatsapp: z.string().max(30).optional().default(""),
@@ -1052,6 +1065,27 @@ export const submitOrder = createServerFn({ method: "POST" })
     if (!store || !store.is_active) throw new Error("Loja indisponível");
     const admin = supabaseAdmin as unknown as AdminDb & LooseDb;
     const hasProAccess = await hasStoreProAccess(admin, store.id);
+    const requestedCouponCode = normalizeCouponCode(data.couponCode);
+    let appliedCoupon: { code: string; discountPercent: number } | null = null;
+    if (requestedCouponCode) {
+      if (!isValidCouponCode(requestedCouponCode)) throw new Error("Código de cupom inválido.");
+      if (!hasProAccess)
+        throw new Error("Cupons de desconto estão disponíveis apenas para lojas PRO.");
+      const { data: coupon, error: couponError } = await admin
+        .from("store_coupons")
+        .select("code, discount_percent")
+        .eq("store_id", store.id)
+        .eq("code", requestedCouponCode)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (couponError) throw new Error("Não foi possível validar o cupom. Tente novamente.");
+      if (!coupon) throw new Error("Cupom inválido ou desativado.");
+      const couponRow = coupon as { code: string; discount_percent: number };
+      appliedCoupon = {
+        code: couponRow.code,
+        discountPercent: Number(couponRow.discount_percent),
+      };
+    }
     if (data.receiptPath && !data.receiptPath.startsWith(`receipts/${store.id}/`)) {
       throw new Error("O comprovante não pertence a esta loja.");
     }
@@ -1136,7 +1170,7 @@ export const submitOrder = createServerFn({ method: "POST" })
     const { data: productsRaw } = await supabaseAdmin
       .from("products")
       .select(
-        "id, module, name, price, store_id, is_hidden, is_available, order_enabled, stock, track_stock, has_variants, delivery_enabled, sports_offer_active, sports_offer_price, jewelry_offer_active, jewelry_offer_price, jewelry_offer_expires_at",
+        "id, module, name, price, original_price, coupon_enabled, store_id, is_hidden, is_available, order_enabled, stock, track_stock, has_variants, delivery_enabled, sports_offer_active, sports_offer_price, jewelry_offer_active, jewelry_offer_price, jewelry_offer_expires_at",
       )
       .in("id", productItems.length ? productItems.map((i) => i.productId) : noIds);
     const products = (productsRaw ?? []) as unknown as (StorefrontProductDbRow & {
@@ -1175,7 +1209,17 @@ export const submitOrder = createServerFn({ method: "POST" })
         : product.sports_offer_active && product.sports_offer_price !== null
           ? product.sports_offer_price
           : product.price;
-      const unitPrice = Number(variant?.price ?? productPrice);
+      const variantBasePrice = Number(variant?.price ?? productPrice);
+      const hasGenericOffer =
+        product.original_price !== null && Number(product.original_price) > Number(product.price);
+      const unitPrice =
+        variant?.price != null && hasGenericOffer
+          ? applyGenericOfferToVariantPrice(
+              Number(variant.price),
+              Number(product.original_price),
+              Number(product.price),
+            )
+          : variantBasePrice;
       return {
         product_id: product.id,
         product_name: product.name,
@@ -1183,6 +1227,7 @@ export const submitOrder = createServerFn({ method: "POST" })
         quantity: item.quantity,
         unit_price: unitPrice,
         subtotal: Number((unitPrice * item.quantity).toFixed(2)),
+        couponEligible: Boolean(product.coupon_enabled),
       };
     });
     if (
@@ -1227,6 +1272,20 @@ export const submitOrder = createServerFn({ method: "POST" })
       deliverySettingsUpdatedAt = result.settingsUpdatedAt;
       deliveryConfigSource = "generic";
     }
+    let couponDiscount = 0;
+    const discountedProductRows = productRows.map(({ couponEligible, ...row }) => {
+      const unit_price =
+        appliedCoupon && couponEligible
+          ? applyCouponToUnitPrice(row.unit_price, appliedCoupon.discountPercent)
+          : row.unit_price;
+      const subtotal = Number((unit_price * row.quantity).toFixed(2));
+      const discount = Number((row.subtotal - subtotal).toFixed(2));
+      couponDiscount = Number((couponDiscount + discount).toFixed(2));
+      return { ...row, unit_price, subtotal };
+    });
+    if (appliedCoupon && couponDiscount <= 0) {
+      throw new Error("Não há produtos elegíveis para aplicar este cupom.");
+    }
     const items: {
       product_id: string | null;
       product_name: string;
@@ -1234,7 +1293,7 @@ export const submitOrder = createServerFn({ method: "POST" })
       quantity: number;
       unit_price: number;
       subtotal: number;
-    }[] = [...productRows, ...pizzeriaRows];
+    }[] = [...discountedProductRows, ...pizzeriaRows];
 
     const stockByRow = new Map<
       string,
@@ -1277,6 +1336,11 @@ export const submitOrder = createServerFn({ method: "POST" })
       items.reduce((sum, i) => sum + i.subtotal, 0),
       deliveryFee,
     );
+    const couponNote =
+      appliedCoupon && couponDiscount > 0
+        ? `Cupom ${appliedCoupon.code} (${appliedCoupon.discountPercent}%): desconto de ${brl(couponDiscount)} em produtos.`
+        : null;
+    const orderNote = [data.note.trim(), couponNote].filter(Boolean).join("\n");
 
     // O parcelamento é validado no servidor contra as regras reais do vendedor.
     const installmentsAllowed =
@@ -1332,7 +1396,7 @@ export const submitOrder = createServerFn({ method: "POST" })
           store_id: store.id,
           customer_name: data.customerName,
           customer_whatsapp: normalizedCustomerWhatsapp,
-          note: data.note,
+          note: orderNote,
           delivery_cep: data.deliveryAddress?.cep ?? null,
           delivery_address: data.deliveryAddress?.address ?? null,
           delivery_number: data.deliveryAddress?.number ?? null,
@@ -1396,7 +1460,14 @@ export const submitOrder = createServerFn({ method: "POST" })
       console.error("[push] falha ao notificar novo pedido", error);
     }
 
-    return { orderId: order.id, number: order.number, total, deliveryFee };
+    return {
+      orderId: order.id,
+      number: order.number,
+      total,
+      deliveryFee,
+      couponCode: appliedCoupon?.code ?? null,
+      couponDiscount,
+    };
   });
 
 export const trackStoreEvent = createServerFn({ method: "POST" })

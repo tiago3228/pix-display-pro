@@ -47,6 +47,7 @@ import {
 } from "@/lib/store-niche";
 import { canOwnerEnableProductDelivery } from "@/lib/fashion-delivery";
 import { getMissingClothingCategories } from "@/lib/clothing-categories";
+import { hasCouponPremiumAccess } from "@/lib/coupons";
 import {
   FASHION_BRAND_SUGGESTIONS,
   FASHION_COLOR_PRESETS,
@@ -254,6 +255,8 @@ type ProductRow = {
   description: string;
   service_estimated_time: string | null;
   price: number;
+  original_price?: number | null;
+  coupon_enabled?: boolean;
   purchase_enabled: boolean;
   quantity_enabled: boolean;
   price_visible: boolean;
@@ -337,6 +340,8 @@ const emptyForm = {
   max_installments: "1",
   service_estimated_time: "",
   price: "",
+  offer_price: "",
+  coupon_enabled: false,
   purchase_enabled: true,
   quantity_enabled: true,
   price_visible: true,
@@ -510,6 +515,7 @@ function CategoryImagePreview({ path }: { path: string | null | undefined }) {
 function Products() {
   const { productId } = Route.useSearch();
   const { data: store } = useMyStore();
+  const canManageCoupons = hasCouponPremiumAccess(store?.plan, store?.pro_trial_ends_at);
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ProductRow | null>(null);
@@ -781,7 +787,7 @@ function Products() {
       let query = supabase
         .from("products")
         .select(
-          "id, module, name, description, max_installments, service_estimated_time, price, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, stock, track_stock, has_variants, is_available, is_hidden, is_featured, image_url, brand, clothing_model, clothing_collection, is_customized, category_id, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_original_price, sports_offer_price, sports_offer_percent, sports_is_customized, sports_offer_active, meal_period, delivery_enabled, shoe_brand_id, shoe_model_id, shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_offer_active, jewelry_original_price, jewelry_offer_price, jewelry_offer_percent, jewelry_offer_expires_at, product_variants(id, label, price, stock, sku, image_url), product_options(id, name, position, product_option_values(value, position)), product_order_tiers(min_quantity, unit_price)",
+          "id, module, name, description, max_installments, service_estimated_time, price, original_price, coupon_enabled, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, stock, track_stock, has_variants, is_available, is_hidden, is_featured, image_url, brand, clothing_model, clothing_collection, is_customized, category_id, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_original_price, sports_offer_price, sports_offer_percent, sports_is_customized, sports_offer_active, meal_period, delivery_enabled, shoe_brand_id, shoe_model_id, shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_offer_active, jewelry_original_price, jewelry_offer_price, jewelry_offer_percent, jewelry_offer_expires_at, product_variants(id, label, price, stock, sku, image_url), product_options(id, name, position, product_option_values(value, position)), product_order_tiers(min_quantity, unit_price)",
         )
         .eq("store_id", store!.id);
       if (!guidedProductOpen) {
@@ -1269,7 +1275,15 @@ function Products() {
         description: product.description,
         max_installments: String(product.max_installments ?? 1),
         service_estimated_time: product.service_estimated_time ?? "",
-        price: String(product.price),
+        price:
+          product.original_price != null && product.original_price > product.price
+            ? String(product.original_price)
+            : String(product.price),
+        offer_price:
+          product.original_price != null && product.original_price > product.price
+            ? String(product.price)
+            : "",
+        coupon_enabled: Boolean(product.coupon_enabled),
         purchase_enabled: product.purchase_enabled ?? true,
         quantity_enabled: product.quantity_enabled ?? true,
         price_visible: product.price_visible ?? true,
@@ -1501,6 +1515,22 @@ function Products() {
         return;
       }
     }
+    const regularProductPrice = Number(String(form.price).replace(",", ".")) || 0;
+    const typedGenericOfferPrice = Number(String(form.offer_price).replace(",", "."));
+    const usesGenericOffer =
+      form.module !== "joias" && !form.sports_offer_active && Boolean(form.offer_price.trim());
+    if (
+      usesGenericOffer &&
+      (!Number.isFinite(typedGenericOfferPrice) ||
+        regularProductPrice <= 0 ||
+        typedGenericOfferPrice <= 0 ||
+        typedGenericOfferPrice >= regularProductPrice)
+    ) {
+      toast.error("O preço promocional precisa ser maior que zero e menor que o preço normal.");
+      return;
+    }
+    const savedProductPrice = usesGenericOffer ? typedGenericOfferPrice : regularProductPrice;
+    const savedOriginalPrice = usesGenericOffer ? regularProductPrice : null;
     const normalizedTiers = orderTiers.map((tier) => ({
       minQuantity: Number(tier.minQuantity),
       unitPrice: Number(String(tier.unitPrice).replace(",", ".")),
@@ -1792,7 +1822,9 @@ function Products() {
           : null,
       description: form.description ?? "",
       max_installments: Math.min(24, Math.max(1, Math.floor(Number(form.max_installments) || 1))),
-      price: Number(String(form.price).replace(",", ".")) || 0,
+      price: savedProductPrice,
+      original_price: savedOriginalPrice,
+      coupon_enabled: canManageCoupons && Boolean(form.coupon_enabled),
       stock: Number(form.stock) || 0,
       track_stock: form.track_stock,
       is_available: Boolean(form.is_available),
@@ -3194,9 +3226,7 @@ function Products() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label>
-                    {form.module === "informatica" ? "Preço sugerido (R$)" : "Preço (R$)"}
-                  </Label>
+                  <Label>Preço normal ou original (R$)</Label>
                   <Input
                     inputMode="decimal"
                     value={form.price}
@@ -3212,6 +3242,34 @@ function Products() {
                   />
                 </div>
               </div>
+              {form.module !== "joias" && !form.sports_offer_active ? (
+                <div className="space-y-1.5 rounded-lg border border-emerald-300/50 bg-emerald-50/40 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/10">
+                  <Label htmlFor="product-offer-price">Preço promocional (R$) — opcional</Label>
+                  <Input
+                    id="product-offer-price"
+                    inputMode="decimal"
+                    value={form.offer_price}
+                    onChange={(event) => setForm({ ...form, offer_price: event.target.value })}
+                    placeholder="Informe um valor menor para criar uma oferta"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Quando preenchido, o preço normal aparecerá riscado na vitrine e este será o
+                    valor cobrado.
+                  </p>
+                </div>
+              ) : null}
+              {canManageCoupons ? (
+                <div className="space-y-2 rounded-lg border border-primary/20 bg-primary/5 p-3">
+                  <ToggleRow
+                    label="Este produto aceita cupons de desconto"
+                    checked={form.coupon_enabled}
+                    onChange={(value) => setForm({ ...form, coupon_enabled: value })}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    O desconto de um cupom será calculado somente sobre os produtos habilitados.
+                  </p>
+                </div>
+              ) : null}
               <div className="space-y-1.5">
                 <Label>Parcelar em até</Label>
                 <Select

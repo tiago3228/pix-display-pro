@@ -24,6 +24,8 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
     name: "Upgrades e montagem",
     description: "Upgrade de hardware e montagem de computador.",
     price: 150,
+    originalPrice: null,
+    couponEligible: false,
     image: null,
     images: [],
     stock: 0,
