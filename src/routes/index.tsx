@@ -194,7 +194,7 @@ function Landing() {
                 Comece grátis
               </div>
 
-              <h1 className="mt-7 max-w-2xl font-[family-name:var(--font-display)] text-4xl leading-[1.08] font-extrabold tracking-[-0.045em] sm:text-5xl lg:text-[4.15rem]">
+              <h1 className="mt-7 max-w-2xl font-[family-name:var(--font-display)] text-3xl leading-[1.08] font-extrabold tracking-[-0.045em] sm:text-5xl lg:text-[4.15rem]">
                 Seus produtos merecem uma vitrine
                 <span className="relative mx-2 inline-block text-primary">
                   incrível.
@@ -372,7 +372,7 @@ function Landing() {
         <section id="como-funciona" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:py-24">
           <div className="mx-auto max-w-2xl text-center">
             <Badge variant="outline" className="rounded-full border-primary/25 bg-primary/5 px-4 py-1.5 text-primary">É mais fácil do que parece</Badge>
-            <h2 className="mt-5 font-[family-name:var(--font-display)] text-3xl font-extrabold tracking-tight sm:text-4xl">Da sua ideia à primeira venda em <span className="text-primary">4 passos.</span></h2>
+            <h2 className="mt-5 font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight sm:text-4xl">Da sua ideia à primeira venda em <span className="text-primary">4 passos.</span></h2>
             <p className="mt-4 text-base leading-7 text-muted-foreground">Chega de mandar lista de produtos e preços um por um. Deixe sua vitrine fazer essa parte por você.</p>
           </div>
           <div className="relative mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -394,7 +394,7 @@ function Landing() {
           <div className="mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2">
             <div>
               <Badge variant="outline" className="rounded-full border-primary/25 bg-primary/5 px-4 py-1.5 text-primary">Tudo organizado em um só lugar</Badge>
-              <h2 className="mt-5 max-w-xl font-[family-name:var(--font-display)] text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">Mais tempo cuidando do seu negócio. Menos tempo organizando pedidos.</h2>
+              <h2 className="mt-5 max-w-xl font-[family-name:var(--font-display)] text-2xl leading-tight font-extrabold tracking-tight sm:text-4xl">Mais tempo cuidando do seu negócio. Menos tempo organizando pedidos.</h2>
               <p className="mt-5 max-w-xl leading-7 text-muted-foreground">Sua vitrine apresenta os produtos, ajuda o cliente a escolher e monta o pedido. Você recebe tudo organizado para continuar o atendimento.</p>
               <div className="mt-8 space-y-5">
                 {[
@@ -452,7 +452,7 @@ function Landing() {
         <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:py-24">
           <div className="mx-auto max-w-2xl text-center">
             <Badge variant="outline" className="rounded-full border-primary/25 bg-primary/5 px-4 py-1.5 text-primary">Um espaço para cada tipo de negócio</Badge>
-            <h2 className="mt-5 font-[family-name:var(--font-display)] text-3xl font-extrabold tracking-tight sm:text-4xl">Seu produto. Sua marca. <span className="text-primary">Sua vitrine.</span></h2>
+            <h2 className="mt-5 font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight sm:text-4xl">Seu produto. Sua marca. <span className="text-primary">Sua vitrine.</span></h2>
             <p className="mt-4 leading-7 text-muted-foreground">Não importa o que você vende: tenha um catálogo digital bonito e fácil de compartilhar.</p>
           </div>
           <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -470,7 +470,7 @@ function Landing() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <div className="mx-auto max-w-2xl text-center">
               <Badge variant="outline" className="rounded-full border-primary/25 bg-primary/5 px-4 py-1.5 text-primary">Comece no seu tempo</Badge>
-              <h2 className="mt-5 font-[family-name:var(--font-display)] text-3xl font-extrabold tracking-tight sm:text-4xl">Simples para começar. Completa para crescer.</h2>
+              <h2 className="mt-5 font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight sm:text-4xl">Simples para começar. Completa para crescer.</h2>
               <p className="mt-4 leading-7 text-muted-foreground">Escolha o plano que acompanha o momento do seu negócio. Sem comissão sobre suas vendas.</p>
             </div>
 
@@ -519,7 +519,7 @@ function Landing() {
         <section id="duvidas" className="mx-auto max-w-3xl px-4 py-20 sm:px-6 lg:py-24">
           <div className="text-center">
             <Badge variant="outline" className="rounded-full border-primary/25 bg-primary/5 px-4 py-1.5 text-primary">Ainda tem dúvidas?</Badge>
-            <h2 className="mt-5 font-[family-name:var(--font-display)] text-3xl font-extrabold tracking-tight sm:text-4xl">A gente explica.</h2>
+            <h2 className="mt-5 font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight sm:text-4xl">A gente explica.</h2>
             <p className="mt-3 text-muted-foreground">As respostas para você começar com tranquilidade.</p>
           </div>
           <Accordion type="single" collapsible className="mt-9 w-full">
@@ -538,7 +538,7 @@ function Landing() {
             <div className="pointer-events-none absolute -bottom-48 -right-16 size-96 rounded-full border-[55px] border-white/10" />
             <div className="relative mx-auto max-w-2xl">
               <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-white/15"><Store className="size-7" /></span>
-              <h2 className="mt-6 font-[family-name:var(--font-display)] text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">Sua próxima venda pode começar com um link.</h2>
+              <h2 className="mt-6 font-[family-name:var(--font-display)] text-2xl leading-tight font-extrabold tracking-tight sm:text-4xl">Sua próxima venda pode começar com um link.</h2>
               <p className="mt-4 leading-7 text-primary-foreground/80">Crie sua vitrine, coloque seus produtos no ar e facilite o jeito de receber pedidos.</p>
               <Button asChild size="lg" className="mt-8 h-14 rounded-full bg-background px-8 text-base font-bold text-foreground shadow-lg hover:bg-background/90">
                 <Link to={signupHref}>Criar minha loja grátis <ArrowRight className="ml-2 size-5" /></Link>

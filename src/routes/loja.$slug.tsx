@@ -1175,13 +1175,14 @@ export function StorePage() {
               <p
                 className={cn(
                   "mt-1 text-sm text-muted-foreground",
-                  !expandedStoreDescription && "line-clamp-3",
+                  !expandedStoreDescription && !isFashionPremium && "line-clamp-3",
                 )}
               >
                 {isTechnology ? TECHNOLOGY_STOREFRONT_DESCRIPTION : store.description}
               </p>
-              {(isTechnology ? TECHNOLOGY_STOREFRONT_DESCRIPTION : store.description).length >
-              260 ? (
+              {!isFashionPremium &&
+              (isTechnology ? TECHNOLOGY_STOREFRONT_DESCRIPTION : store.description).length >
+                260 ? (
                 <button
                   type="button"
                   className="mt-0.5 w-fit text-xs font-semibold text-[var(--store-links)] hover:underline"
@@ -1212,6 +1213,32 @@ export function StorePage() {
                     <Instagram className="size-3.5" /> Instagram
                   </a>
                 ) : null}
+                <button
+                  type="button"
+                  title="Compartilhar essa loja"
+                  aria-label={`Compartilhar essa loja: ${store.name}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  style={{ borderColor: store.accent_color, color: store.secondary_color }}
+                  onClick={async () => {
+                    const url = new URL(`/s/${store.slug}`, window.location.origin).toString();
+                    const text = `Conheça a loja ${store.name} na Vitrini.`;
+                    try {
+                      if (navigator.share) {
+                        await navigator.share({ title: store.name, text, url });
+                      } else if (navigator.clipboard?.writeText) {
+                        await navigator.clipboard.writeText(url);
+                        toast.success("Link público da loja copiado.");
+                      } else {
+                        window.prompt("Copie o link público da loja:", url);
+                      }
+                    } catch (error) {
+                      if (error instanceof Error && error.name === "AbortError") return;
+                      toast.error("Não foi possível compartilhar o link da loja.");
+                    }
+                  }}
+                >
+                  <Share2 className="size-3.5" aria-hidden="true" /> Compartilhar
+                </button>
               </div>
             </div>
           </div>
