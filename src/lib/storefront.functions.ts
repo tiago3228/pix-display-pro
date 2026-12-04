@@ -341,11 +341,14 @@ export const getStorefront = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: premiumStore } = await supabaseAdmin
       .from("stores")
-      .select("is_premium")
+      .select("plan, pro_trial_ends_at")
       .eq("id", store.id)
       .maybeSingle();
     const isPremiumStore = Boolean(
-      (store as typeof store & { is_premium?: boolean }).is_premium ?? premiumStore?.is_premium,
+      (store as typeof store & { is_premium?: boolean }).is_premium ??
+        (premiumStore?.plan === "pro" ||
+          (premiumStore?.pro_trial_ends_at != null &&
+            new Date(premiumStore.pro_trial_ends_at).getTime() > Date.now())),
     );
 
     const [{ data: categories }, { data: productsRaw }] = await Promise.all([

@@ -3120,6 +3120,7 @@ export type Database = {
           cta_href: string
           cta_label: string
           cta_visible: boolean
+          duration_seconds: number
           ends_at: string | null
           id: string
           image_url: string | null
@@ -3139,6 +3140,7 @@ export type Database = {
           cta_href?: string
           cta_label?: string
           cta_visible?: boolean
+          duration_seconds?: number
           ends_at?: string | null
           id?: string
           image_url?: string | null
@@ -3157,6 +3159,7 @@ export type Database = {
           cta_href?: string
           cta_label?: string
           cta_visible?: boolean
+          duration_seconds?: number
           ends_at?: string | null
           id?: string
           image_url?: string | null

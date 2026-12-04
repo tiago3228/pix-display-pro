@@ -87,7 +87,7 @@ import {
 export const Route = createFileRoute("/_authenticated/produtos")({
   validateSearch: (search: Record<string, unknown>) => ({
     productId: typeof search["productId"] === "string" ? search["productId"] : undefined,
-  }),
+  }) as { productId?: string },
   head: () => ({
     meta: [
       { title: "Produtos | Vitrini" },
@@ -248,7 +248,7 @@ function interpretProductText(
 
 type ProductRow = {
   id: string;
-  module: StoreModule | null;
+  module: StoreModule;
   name: string;
   description: string;
   service_estimated_time: string | null;

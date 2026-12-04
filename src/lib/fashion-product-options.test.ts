@@ -52,7 +52,7 @@ test("oferece as novas cores e padrões de moda como sugestões pré-cadastradas
     "Bordado",
     "Tricô",
   ]) {
-    assert.equal(FASHION_COLOR_SUGGESTIONS.includes(value), true, value);
+    assert.equal((FASHION_COLOR_SUGGESTIONS as readonly string[]).includes(value), true, value);
   }
 });
 

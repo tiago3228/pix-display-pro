@@ -156,7 +156,7 @@ export const saveMyFashionDeliverySettings = createServerFn({ method: "POST" })
       await postalCoordinates(originCep);
     }
 
-    const { error } = await admin.from("store_delivery_settings").upsert(
+    const { error } = await supabaseAdmin.from("store_delivery_settings").upsert(
       {
         store_id: store.id,
         enabled: data.enabled,
