@@ -1940,7 +1940,7 @@ export function StorePage() {
             className={cn(
               "grid gap-3 sm:grid-cols-2",
               isTechnology && "lg:grid-cols-3",
-              isFashionStorefront && "grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4",
+              isFashionStorefront && "grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4",
             )}
           >
             {visibleProducts.map((product) => {
