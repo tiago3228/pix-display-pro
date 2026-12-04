@@ -90,7 +90,11 @@ import {
   TechnologyStorefrontBottom,
   TechnologyStorefrontTop,
 } from "@/components/storefront/TechnologyStorefront";
-import { PremiumStorefrontNav } from "@/components/storefront/PremiumStorefrontNav";
+import {
+  InstagramBrandIcon,
+  PremiumStorefrontNav,
+  WhatsAppIcon,
+} from "@/components/storefront/PremiumStorefrontNav";
 import { PublicPremiumSections } from "@/components/storefront/PublicPremiumSections";
 import { StoreLogoPreview } from "@/components/storefront/StoreLogoPreview";
 
@@ -1017,9 +1021,15 @@ export function StorePage() {
             isFashionPremium && "fashion-hero__media",
           )}
           style={{
-            background: mainStorefrontBanner
-              ? `center/cover url("${mainStorefrontBanner}")`
-              : "linear-gradient(120deg, #ffffff 0%, #f8fafc 52%, #e2e8f0 150%)",
+            background:
+              isFashionPremium || mainStorefrontBanner
+                ? undefined
+                : "linear-gradient(120deg, #ffffff 0%, #f8fafc 52%, #e2e8f0 150%)",
+            backgroundImage: mainStorefrontBanner ? `url("${mainStorefrontBanner}")` : undefined,
+            backgroundColor: isFashionPremium ? store.background_color : undefined,
+            backgroundPosition: "center",
+            backgroundRepeat: "no-repeat",
+            backgroundSize: isFashionPremium ? undefined : "cover",
           }}
         >
           {!isFashionPremium && currentPromoSlide?.image_url ? (
@@ -1690,13 +1700,21 @@ export function StorePage() {
             aria-labelledby="fashion-filters-title"
             className={cn(
               "mb-5 rounded-2xl border bg-card p-3 shadow-sm sm:p-4",
-              isFashionPremium && "fashion-filters",
+              isFashionPremium &&
+                "fashion-filters mb-2 border-0 bg-transparent p-0 shadow-none sm:p-0",
             )}
           >
             <div
-              className={cn("flex items-center justify-between gap-3", !isFashionPremium && "mb-3")}
+              className={cn(
+                "flex items-center justify-between gap-3",
+                !isFashionPremium && "mb-3",
+                isFashionPremium && "justify-end",
+              )}
             >
-              <h2 id="fashion-filters-title" className="text-sm font-semibold">
+              <h2
+                id="fashion-filters-title"
+                className={cn("text-sm font-semibold", isFashionPremium && "sr-only")}
+              >
                 Filtrar produtos
               </h2>
               <div className="flex items-center gap-1">
@@ -1722,7 +1740,7 @@ export function StorePage() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-8 gap-1.5 rounded-full px-2.5 text-xs"
+                    className="h-7 gap-1.5 rounded-full px-2 text-[11px]"
                     aria-expanded={fashionFiltersOpen}
                     aria-controls="fashion-filter-fields"
                     onClick={() => setFashionFiltersOpen((current) => !current)}
@@ -2326,6 +2344,22 @@ export function StorePage() {
           hasCart={cart.count > 0}
           digitalProducts={data.digitalProducts}
         />
+      ) : null}
+
+      {isFashionPremium && store.whatsapp ? (
+        <a
+          href={whatsappLink(store.whatsapp, `Olá, ${store.seller_name || store.name}!`)}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Falar com a loja pelo WhatsApp"
+          title="Falar pelo WhatsApp"
+          className={cn(
+            "fixed right-4 z-40 flex size-14 items-center justify-center rounded-full bg-white p-1 shadow-[0_8px_24px_rgb(37_211_102_/_35%)] ring-2 ring-white transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#25D366]/40",
+            cart.count > 0 ? "bottom-24" : "bottom-5",
+          )}
+        >
+          <WhatsAppIcon className="size-full" />
+        </a>
       ) : null}
 
       {cart.count > 0 ? (
