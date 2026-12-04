@@ -686,7 +686,7 @@
   transform: translateY(-2px);
 }
 .fashion-premium-storefront .fashion-product-card__media {
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 4 / 5;
 }
 .fashion-premium-storefront .fashion-product-card__body {
   padding: 1rem 0.85rem 1.15rem;
