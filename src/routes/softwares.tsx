@@ -116,7 +116,7 @@ function DigitalProductsCatalog() {
 
         {featured.length > 0 ? (
           <div className="mt-8">
-            <h3 className="mb-4 text-lg font-semibold">⭐ Em destaque</h3>
+            <h3 className="mb-4 text-lg font-semibold">Em destaque</h3>
             <div className="grid gap-5 lg:grid-cols-2">
               {featured.map((product) => (
                 <SoftwareCard key={product.id} product={product} featured />
@@ -193,7 +193,7 @@ function SoftwareCard({
         className={`pointer-events-none relative z-10 flex flex-col p-5 ${featured ? "justify-center sm:p-7" : "h-full"}`}
       >
         {product.is_featured ? (
-          <Badge className="pointer-events-auto mb-3 w-fit">⭐ Destaque</Badge>
+          <Badge className="pointer-events-auto mb-3 w-fit">Destaque</Badge>
         ) : null}
         <div className="flex items-center gap-3">
           {product.logo_image_url ? (

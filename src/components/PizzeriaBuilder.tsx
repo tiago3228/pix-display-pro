@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, Pizza, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { brl } from "@/lib/format";
+import { brl, stripEmoji } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { pizzaItemName, pizzaUnitPrice } from "@/lib/pizzeria";
 import type { PublicPizzeria } from "@/lib/storefront.functions";
@@ -82,7 +82,9 @@ export function PizzeriaBuilder({
           ? Math.min(2, next.maxFlavors)
           : next.maxFlavors;
     setFlavorIds((current) =>
-      current.filter((fid) => menu.flavors.find((f) => f.id === fid)?.prices[id] != null).slice(0, limit),
+      current
+        .filter((fid) => menu.flavors.find((f) => f.id === fid)?.prices[id] != null)
+        .slice(0, limit),
     );
   }
 
@@ -119,7 +121,10 @@ export function PizzeriaBuilder({
     onAdd({
       key,
       productId: key,
-      name: pizzaItemName(size.name, chosenFlavors.map((f) => f.name)),
+      name: pizzaItemName(
+        size.name,
+        chosenFlavors.map((f) => f.name),
+      ),
       variantLabel: chosenAddons.length ? chosenAddons.map((a) => a.name).join(", ") : null,
       unitPrice: price,
       imageUrl: chosenFlavors[0]?.image ?? null,
@@ -156,7 +161,7 @@ export function PizzeriaBuilder({
         <div>
           <h2 className="text-base font-bold">Monte sua pizza</h2>
           {menu.instructions ? (
-            <p className="text-xs text-muted-foreground">{menu.instructions}</p>
+            <p className="text-xs text-muted-foreground">{stripEmoji(menu.instructions)}</p>
           ) : null}
         </div>
       </div>
@@ -173,7 +178,7 @@ export function PizzeriaBuilder({
               className={chip(sizeId === s.id)}
               style={chipStyle(sizeId === s.id)}
             >
-              {s.name}
+              {stripEmoji(s.name)}
               {s.diameterCm ? ` · ${s.diameterCm}cm` : ""}
             </button>
           ))}
@@ -198,7 +203,7 @@ export function PizzeriaBuilder({
                 className={chip(category === c)}
                 style={chipStyle(category === c)}
               >
-                {c === "all" ? "Todos" : c}
+                {c === "all" ? "Todos" : stripEmoji(c)}
               </button>
             ))}
           </div>
@@ -216,12 +221,14 @@ export function PizzeriaBuilder({
                   "relative overflow-hidden rounded-xl border bg-card text-left transition",
                   active && "ring-2",
                 )}
-                style={active ? { borderColor: color, ["--tw-ring-color" as string]: color } : undefined}
+                style={
+                  active ? { borderColor: color, ["--tw-ring-color" as string]: color } : undefined
+                }
               >
                 {flavor.image ? (
                   <img
                     src={flavor.image}
-                    alt={flavor.name}
+                    alt={stripEmoji(flavor.name)}
                     loading="lazy"
                     className="aspect-[4/3] w-full object-cover"
                   />
@@ -239,10 +246,10 @@ export function PizzeriaBuilder({
                   </span>
                 ) : null}
                 <div className="p-2">
-                  <p className="text-sm font-semibold leading-tight">{flavor.name}</p>
+                  <p className="text-sm font-semibold leading-tight">{stripEmoji(flavor.name)}</p>
                   {flavor.description ? (
                     <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">
-                      {flavor.description}
+                      {stripEmoji(flavor.description)}
                     </p>
                   ) : null}
                   {size ? (
@@ -280,7 +287,7 @@ export function PizzeriaBuilder({
                     className={chip(active)}
                     style={chipStyle(active)}
                   >
-                    {addon.name}
+                    {stripEmoji(addon.name)}
                     {addon.price > 0 ? ` +${brl(addon.price)}` : ""}
                   </button>
                 );
@@ -314,7 +321,7 @@ export function PizzeriaBuilder({
                   className={chip(active)}
                   style={chipStyle(active)}
                 >
-                  {addon.name}
+                  {stripEmoji(addon.name)}
                   {addon.price > 0 ? ` +${brl(addon.price)}` : ""}
                 </button>
               );
@@ -341,30 +348,33 @@ export function PizzeriaBuilder({
       {drinks.length ? (
         <div className="border-t pt-4">
           <p className="mb-2 text-sm font-semibold">
-            🥤 Bebidas{" "}
+            Bebidas{" "}
             <span className="font-normal text-muted-foreground">
               {menu.requireDrink ? "(escolha pelo menos uma)" : "(opcional)"}
             </span>
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {drinks.map((drink) => (
-              <div key={drink.id} className="flex flex-col overflow-hidden rounded-xl border bg-card">
+              <div
+                key={drink.id}
+                className="flex flex-col overflow-hidden rounded-xl border bg-card"
+              >
                 {drink.image ? (
                   <img
                     src={drink.image}
-                    alt={drink.name}
+                    alt={stripEmoji(drink.name)}
                     loading="lazy"
                     className="aspect-square w-full object-cover"
                   />
                 ) : null}
                 <div className="flex flex-1 flex-col p-2">
-                  <p className="text-sm font-semibold leading-tight">{drink.name}</p>
+                  <p className="text-sm font-semibold leading-tight">{stripEmoji(drink.name)}</p>
                   <p className="mt-1 text-xs font-bold">{brl(drink.price)}</p>
                   <Button
                     size="sm"
                     variant="outline"
                     className="mt-2 h-8"
-                    aria-label={`Adicionar ${drink.name}`}
+                    aria-label={`Adicionar ${stripEmoji(drink.name)}`}
                     onClick={() => addDrink(drink)}
                   >
                     <Plus className="size-3.5" /> Adicionar

@@ -210,7 +210,7 @@ function ProductPresentation({ product }: { product: DigitalProductView }) {
               </Badge>
               {product.is_featured ? (
                 <Badge className="border-amber-300/40 bg-amber-300/15 text-amber-100 hover:bg-amber-300/15">
-                  ⭐ Em destaque
+                  Em destaque
                 </Badge>
               ) : null}
             </div>

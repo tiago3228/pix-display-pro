@@ -539,7 +539,7 @@ function PizzeriaSettings() {
   if (!store) return null;
   if (catalog.isError) {
     return (
-      <AppShell title="🍕 Pizzaria" description="Não foi possível carregar a configuração.">
+      <AppShell title="Pizzaria" description="Não foi possível carregar a configuração.">
         <div className="surface p-5 text-sm text-destructive">
           Verifique se a migration da Pizzaria foi executada no Supabase e tente novamente.
           <p className="mt-2 text-xs">
@@ -554,7 +554,7 @@ function PizzeriaSettings() {
   }
   if (catalog.isLoading || !form || !catalogData) {
     return (
-      <AppShell title="🍕 Pizzaria" description="Carregando a configuração da sua pizzaria...">
+      <AppShell title="Pizzaria" description="Carregando a configuração da sua pizzaria...">
         <div role="status" aria-live="polite">
           Carregando...
         </div>
@@ -564,7 +564,7 @@ function PizzeriaSettings() {
 
   return (
     <AppShell
-      title="🍕 Pizzaria"
+      title="Pizzaria"
       description="Configure tamanhos, sabores, bordas, bebidas, molhos e adicionais da sua loja."
       action={
         <div className="flex gap-2">
@@ -594,7 +594,7 @@ function PizzeriaSettings() {
       </div>
 
       <CollapsibleSection
-        title="⚙️ Informações da pizzaria"
+        title="Informações da pizzaria"
         description="Dados exibidos no cardápio e nas orientações do pedido"
       >
         <div className="grid gap-4 md:grid-cols-2">
@@ -743,7 +743,7 @@ function PizzeriaSettings() {
       </CollapsibleSection>
 
       <CollapsibleSection
-        title="📏 Tamanhos"
+        title="Tamanhos"
         description={`${catalogData.sizes.length} tamanhos cadastrados`}
         className="mt-4"
       >
@@ -852,7 +852,7 @@ function PizzeriaSettings() {
       </CollapsibleSection>
 
       <CollapsibleSection
-        title="🍕 Sabores"
+        title="Sabores"
         description={`${catalogData.flavors.length} sabores cadastrados`}
         className="mt-4"
       >
@@ -1001,7 +1001,7 @@ function PizzeriaSettings() {
       </CollapsibleSection>
 
       <CollapsibleSection
-        title="🥤 Bebidas"
+        title="Bebidas"
         description={`${catalogData.addons.filter((addon) => addon.group_key === "bebida").length} bebidas cadastradas`}
         className="mt-4"
       >
@@ -1151,7 +1151,7 @@ function PizzeriaSettings() {
       </CollapsibleSection>
 
       <CollapsibleSection
-        title="🧀 Bordas, molhos e adicionais"
+        title="Bordas, molhos e adicionais"
         description={`${catalogData.addons.filter((addon) => addon.group_key !== "bebida").length} itens cadastrados`}
         className="mt-4"
       >

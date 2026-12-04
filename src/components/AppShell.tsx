@@ -85,7 +85,7 @@ const NAV = [
   { to: "/entrega", label: "Entrega e frete", short: "Frete", icon: Truck, featured: false },
   {
     to: "/lojas-premium",
-    label: "⭐ Lojas Premium",
+    label: "Lojas Premium",
     short: "Premium",
     icon: Sparkles,
     featured: true,

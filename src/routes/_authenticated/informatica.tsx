@@ -108,7 +108,7 @@ function InformaticaStore() {
 
   return (
     <AppShell
-      title="💻 Informática & Tecnologia"
+      title="Informática & Tecnologia"
       description="Organize serviços técnicos, suporte e soluções digitais em uma vitrine profissional."
       action={
         <Button size="sm" asChild>

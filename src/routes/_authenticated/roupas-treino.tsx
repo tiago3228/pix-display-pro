@@ -68,7 +68,7 @@ function TrainingModule() {
 
   return (
     <AppShell
-      title="🏋️ Roupas de Treino / Academia"
+      title="Roupas de Treino / Academia"
       description="Módulo independente para academia, fitness, corrida e performance"
       action={
         <Button size="sm" asChild>
@@ -105,7 +105,7 @@ function TrainingModule() {
       </div>
 
       <CollapsibleSection
-        title="📂 Categorias de treino"
+        title="Categorias de treino"
         description={`${data?.categories.length || defaultCategories.length} categorias do módulo`}
         className="mt-4"
       >
@@ -133,7 +133,7 @@ function TrainingModule() {
       </CollapsibleSection>
 
       <CollapsibleSection
-        title="📦 Produtos de Treino / Academia"
+        title="Produtos de Treino / Academia"
         description={`${products.length} produtos · ${active.length} ativos`}
         className="mt-4"
       >

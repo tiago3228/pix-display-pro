@@ -82,7 +82,7 @@ function Admin() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
         <p className="text-sm">
           {pendingPix > 0
-            ? `🔔 ${pendingPix} nova(s) solicitação(ões) PRO via Pix aguardando confirmação.`
+            ? `${pendingPix} nova(s) solicitação(ões) PRO via Pix aguardando confirmação.`
             : "Solicitações PRO via Pix"}
         </p>
         <Button asChild size="sm" variant={pendingPix > 0 ? "default" : "outline"}>

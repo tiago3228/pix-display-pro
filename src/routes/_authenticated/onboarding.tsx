@@ -493,7 +493,7 @@ function Onboarding() {
                   <a
                     href={whatsappLink(
                       form.whatsapp,
-                      `Oi! 😊\n\nConfira minha loja online:\n\n${storeUrl}\n\nVocê pode escolher os produtos e fazer seu pedido pelo WhatsApp.`,
+                      `Oi!\n\nConfira minha loja online:\n\n${storeUrl}\n\nVocê pode escolher os produtos e fazer seu pedido pelo WhatsApp.`,
                     )}
                     target="_blank"
                     rel="noopener"

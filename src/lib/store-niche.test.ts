@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { stripEmoji } from "./format.ts";
 import {
   getFashionStoreDefaultBanner,
   getStoreModuleLabel,
@@ -23,12 +24,9 @@ test("Bolos no Pote & Doces usa o módulo cafeteria interno da loja", () => {
 });
 
 test("o módulo cafeteria aparece com o rótulo Bolos no Pote & Doces na loja de confeitaria", () => {
-  assert.equal(
-    getStoreModuleLabel("Bolos no Pote & Doces", "cafeteria"),
-    "🍰 Bolos no Pote & Doces",
-  );
-  assert.equal(getStoreModuleLabel("Doces", "cafeteria"), "🍰 Bolos no Pote & Doces");
-  assert.equal(getStoreNicheLabel("Confeitaria"), "🍰 Bolos no Pote & Doces");
+  assert.equal(getStoreModuleLabel("Bolos no Pote & Doces", "cafeteria"), "Bolos no Pote & Doces");
+  assert.equal(getStoreModuleLabel("Doces", "cafeteria"), "Bolos no Pote & Doces");
+  assert.equal(getStoreNicheLabel("Confeitaria"), "Bolos no Pote & Doces");
 });
 
 test("produtos legados sem módulo usam o módulo da loja ao editar", () => {
@@ -38,7 +36,13 @@ test("produtos legados sem módulo usam o módulo da loja ao editar", () => {
 });
 
 test("Cafeteria mantém seu rótulo para lojas de cafeteria", () => {
-  assert.equal(getStoreModuleLabel("Cafeteria", "cafeteria"), "☕ Cafeteria");
+  assert.equal(getStoreModuleLabel("Cafeteria", "cafeteria"), "Cafeteria");
+});
+
+test("rótulos públicos removem emojis sem apagar símbolos comuns", () => {
+  assert.equal(getStoreNicheLabel("👕 Roupas"), "Roupas");
+  assert.equal(stripEmoji("🏷️ 💎 Joias ©"), "Joias ©");
+  assert.equal(stripEmoji("🧑‍🤝‍🧑 Loja"), "Loja");
 });
 
 test("o cadastro guiado está disponível em lojas PRO elegíveis", () => {
