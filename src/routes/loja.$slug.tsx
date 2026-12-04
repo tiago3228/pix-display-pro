@@ -16,7 +16,9 @@ import {
   MessageCircle,
   Plus,
   PackageOpen,
+  Search,
   ShieldCheck,
+  SlidersHorizontal,
   Share2,
   ShoppingBag,
   Store as StoreIcon,
@@ -255,6 +257,8 @@ export function StorePage() {
   const [fashionAvailabilityFilter, setFashionAvailabilityFilter] = useState<
     "all" | "available" | "unavailable"
   >("all");
+  const [fashionFiltersOpen, setFashionFiltersOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [selected, setSelected] = useState<StorefrontProduct | null>(null);
   const [orderProduct, setOrderProduct] = useState<StorefrontProduct | null>(null);
   const [productQuantities, setProductQuantities] = useState<Record<string, number>>({});
@@ -1146,98 +1150,81 @@ export function StorePage() {
           ) : null}
         </div>
         <div className={cn("mx-auto px-4", storefrontWidth)}>
-          <div
-            id={isTechnology ? undefined : "contato"}
-            className={cn(
-              "surface vitrini-glow mt-4 flex items-start gap-4 p-4 sm:p-5",
-              isFashionPremium && "fashion-brand-card",
-            )}
-          >
-            <StoreLogoPreview
-              logo={store.logo}
-              storeName={store.name}
-              primaryColor={store.primary_color}
-              accentColor={store.accent_color}
-              className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-card text-2xl font-bold text-white sm:size-20"
-            />
-            <div className="min-w-0 flex-1">
-              <p
-                className="mb-1 text-[10px] font-bold uppercase tracking-[0.22em]"
-                style={{ color: store.accent_color }}
-              >
-                VITRINI • LOJA ONLINE
-              </p>
-              <h1 className="truncate text-xl font-bold sm:text-2xl">
-                <a href={`/s/${store.slug}`} className="hover:underline">
-                  {store.name}
-                </a>
-              </h1>
-              <p
-                className={cn(
-                  "mt-1 text-sm text-muted-foreground",
-                  !expandedStoreDescription && "line-clamp-3",
-                )}
-              >
-                {isTechnology ? TECHNOLOGY_STOREFRONT_DESCRIPTION : store.description}
-              </p>
-              {(isTechnology ? TECHNOLOGY_STOREFRONT_DESCRIPTION : store.description).length >
-              260 ? (
-                <button
-                  type="button"
-                  className="mt-0.5 w-fit text-xs font-semibold text-[var(--store-links)] hover:underline"
-                  aria-expanded={expandedStoreDescription}
-                  onClick={() => setExpandedStoreDescription((current) => !current)}
+          {!isFashionPremium ? (
+            <div
+              id={isTechnology ? undefined : "contato"}
+              className="surface vitrini-glow mt-4 flex items-start gap-4 p-4 sm:p-5"
+            >
+              <StoreLogoPreview
+                logo={store.logo}
+                storeName={store.name}
+                primaryColor={store.primary_color}
+                accentColor={store.accent_color}
+                className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-card text-2xl font-bold text-white sm:size-20"
+              />
+              <div className="min-w-0 flex-1">
+                <p
+                  className="mb-1 text-[10px] font-bold uppercase tracking-[0.22em]"
+                  style={{ color: store.accent_color }}
                 >
-                  {expandedStoreDescription ? "Ver menos" : "Ver descrição completa"}
-                </button>
-              ) : null}
-              <div className="mt-2 flex flex-wrap gap-2">
-                <a
-                  href={whatsappLink(store.whatsapp, `Olá, ${store.seller_name || store.name}!`)}
-                  target="_blank"
-                  rel="noopener"
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white"
-                  style={{ backgroundColor: store.button_color }}
-                >
-                  <MessageCircle className="size-3.5" /> WhatsApp
-                </a>
-                {instagramHref(store.instagram) ? (
-                  <a
-                    href={instagramHref(store.instagram) ?? undefined}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium"
-                    style={{ borderColor: store.accent_color, color: store.secondary_color }}
-                  >
-                    <Instagram className="size-3.5" /> Instagram
+                  VITRINI • LOJA ONLINE
+                </p>
+                <h1 className="truncate text-xl font-bold sm:text-2xl">
+                  <a href={`/s/${store.slug}`} className="hover:underline">
+                    {store.name}
                   </a>
+                </h1>
+                <p
+                  className={cn(
+                    "mt-1 text-sm text-muted-foreground",
+                    !expandedStoreDescription && "line-clamp-3",
+                  )}
+                >
+                  {isTechnology ? TECHNOLOGY_STOREFRONT_DESCRIPTION : store.description}
+                </p>
+                {(isTechnology ? TECHNOLOGY_STOREFRONT_DESCRIPTION : store.description).length >
+                260 ? (
+                  <button
+                    type="button"
+                    className="mt-0.5 w-fit text-xs font-semibold text-[var(--store-links)] hover:underline"
+                    aria-expanded={expandedStoreDescription}
+                    onClick={() => setExpandedStoreDescription((current) => !current)}
+                  >
+                    {expandedStoreDescription ? "Ver menos" : "Ver descrição completa"}
+                  </button>
                 ) : null}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <a
+                    href={whatsappLink(store.whatsapp, `Olá, ${store.seller_name || store.name}!`)}
+                    target="_blank"
+                    rel="noopener"
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white"
+                    style={{ backgroundColor: store.button_color }}
+                  >
+                    <MessageCircle className="size-3.5" /> WhatsApp
+                  </a>
+                  {instagramHref(store.instagram) ? (
+                    <a
+                      href={instagramHref(store.instagram) ?? undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium"
+                      style={{ borderColor: store.accent_color, color: store.secondary_color }}
+                    >
+                      <Instagram className="size-3.5" /> Instagram
+                    </a>
+                  ) : null}
+                </div>
               </div>
             </div>
-          </div>
-          {store.welcome_message ? (
+          ) : null}
+          {!isFashionPremium && store.welcome_message ? (
             <p
               className="mt-3 text-center text-sm"
               style={{ color: store.theme_palette?.["text_secondary"] ?? store.secondary_color }}
             >
               {store.welcome_message}
             </p>
-          ) : null}
-          {isFashionPremium ? (
-            <div className="fashion-trust-strip mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div>
-                <ShieldCheck className="size-4" aria-hidden="true" />
-                <span>Compra segura pelo WhatsApp</span>
-              </div>
-              <div>
-                <Truck className="size-4" aria-hidden="true" />
-                <span>{data.deliveryAvailable ? "Entrega e retirada" : "Retirada na loja"}</span>
-              </div>
-              <div>
-                <Heart className="size-4" aria-hidden="true" />
-                <span>Atendimento próximo e personalizado</span>
-              </div>
-            </div>
           ) : null}
         </div>
       </header>
@@ -1254,12 +1241,39 @@ export function StorePage() {
           isFashionPremium && "fashion-search-wrap",
         )}
       >
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar produto, serviço ou categoria..."
-          aria-label="Buscar na loja"
-        />
+        {isFashionPremium ? (
+          <div className="flex flex-col items-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-8 rounded-full"
+              aria-label={searchOpen ? "Fechar busca" : "Abrir busca"}
+              aria-expanded={searchOpen}
+              title={searchOpen ? "Fechar busca" : "Buscar na loja"}
+              onClick={() => setSearchOpen((current) => !current)}
+            >
+              <Search className="size-4" aria-hidden="true" />
+            </Button>
+            {searchOpen ? (
+              <Input
+                autoFocus
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar produto, serviço ou categoria..."
+                aria-label="Buscar na loja"
+                className="mt-2 w-full"
+              />
+            ) : null}
+          </div>
+        ) : (
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Buscar produto, serviço ou categoria..."
+            aria-label="Buscar na loja"
+          />
+        )}
       </div>
       {data.sports.collections.length ? (
         <section className={cn("mx-auto mt-4 px-4", storefrontWidth)}>
@@ -1271,7 +1285,10 @@ export function StorePage() {
                   key={collection.id}
                   type="button"
                   className="surface min-w-48 overflow-hidden text-left"
-                  onClick={() => setSearch(collection.name)}
+                  onClick={() => {
+                    setSearch(collection.name);
+                    if (isFashionPremium) setSearchOpen(true);
+                  }}
                 >
                   {collection.image_url ? (
                     <img src={collection.image_url} alt="" className="h-20 w-full object-cover" />
@@ -1676,125 +1693,164 @@ export function StorePage() {
               isFashionPremium && "fashion-filters",
             )}
           >
-            <div className="mb-3 flex items-center justify-between gap-3">
+            <div
+              className={cn("flex items-center justify-between gap-3", !isFashionPremium && "mb-3")}
+            >
               <h2 id="fashion-filters-title" className="text-sm font-semibold">
                 Filtrar produtos
               </h2>
-              {hasActiveFashionFilters ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setFashionSizeFilter("");
-                    setFashionColorFilter("");
-                    setFashionMinPrice("");
-                    setFashionMaxPrice("");
-                    setFashionAvailabilityFilter("all");
-                  }}
-                >
-                  Limpar filtros
-                </Button>
-              ) : null}
+              <div className="flex items-center gap-1">
+                {hasActiveFashionFilters ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2 text-xs"
+                    onClick={() => {
+                      setFashionSizeFilter("");
+                      setFashionColorFilter("");
+                      setFashionMinPrice("");
+                      setFashionMaxPrice("");
+                      setFashionAvailabilityFilter("all");
+                    }}
+                  >
+                    Limpar
+                  </Button>
+                ) : null}
+                {isFashionPremium ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 gap-1.5 rounded-full px-2.5 text-xs"
+                    aria-expanded={fashionFiltersOpen}
+                    aria-controls="fashion-filter-fields"
+                    onClick={() => setFashionFiltersOpen((current) => !current)}
+                  >
+                    <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                    {fashionFiltersOpen ? "Ocultar" : "Filtros"}
+                    {hasActiveFashionFilters ? " · ativos" : ""}
+                  </Button>
+                ) : null}
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {fashionFilterOptions.sizes.length > 1 ? (
-                <div className="space-y-1.5">
-                  <label htmlFor="fashion-size-filter" className="text-xs font-medium">
-                    Tamanho
-                  </label>
-                  <select
-                    id="fashion-size-filter"
-                    value={fashionSizeFilter}
-                    onChange={(event) => setFashionSizeFilter(event.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    <option value="">Todos os tamanhos</option>
-                    {fashionFilterOptions.sizes.map((size) => (
-                      <option key={size} value={size}>
-                        {size}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-              {fashionFilterOptions.colors.length > 1 ? (
-                <div className="space-y-1.5">
-                  <label htmlFor="fashion-color-filter" className="text-xs font-medium">
-                    Cor
-                  </label>
-                  <select
-                    id="fashion-color-filter"
-                    value={fashionColorFilter}
-                    onChange={(event) => setFashionColorFilter(event.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    <option value="">Todas as cores</option>
-                    {fashionFilterOptions.colors.map((color) => (
-                      <option key={color} value={color}>
-                        {color}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-              {fashionFilterOptions.priceRange ? (
-                <fieldset className="col-span-2 space-y-1.5">
-                  <legend className="text-xs font-medium">Faixa de preço</legend>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="space-y-1 text-xs text-muted-foreground">
-                      De
-                      <Input
-                        type="number"
-                        min={fashionFilterOptions.priceRange.min}
-                        max={fashionFilterOptions.priceRange.max}
-                        step="0.01"
-                        inputMode="decimal"
-                        aria-label="Preço mínimo"
-                        value={fashionMinPrice}
-                        placeholder={String(fashionFilterOptions.priceRange.min)}
-                        onChange={(event) => setFashionMinPrice(event.target.value)}
-                      />
+            {(!isFashionPremium || fashionFiltersOpen) && (
+              <div
+                id="fashion-filter-fields"
+                className={cn(
+                  "grid grid-cols-2 gap-3",
+                  isFashionPremium && "mt-2 gap-2 lg:grid-cols-4",
+                )}
+              >
+                {fashionFilterOptions.sizes.length > 1 ? (
+                  <div className="space-y-1.5">
+                    <label htmlFor="fashion-size-filter" className="text-xs font-medium">
+                      Tamanho
                     </label>
-                    <label className="space-y-1 text-xs text-muted-foreground">
-                      Até
-                      <Input
-                        type="number"
-                        min={fashionFilterOptions.priceRange.min}
-                        max={fashionFilterOptions.priceRange.max}
-                        step="0.01"
-                        inputMode="decimal"
-                        aria-label="Preço máximo"
-                        value={fashionMaxPrice}
-                        placeholder={String(fashionFilterOptions.priceRange.max)}
-                        onChange={(event) => setFashionMaxPrice(event.target.value)}
-                      />
-                    </label>
+                    <select
+                      id="fashion-size-filter"
+                      value={fashionSizeFilter}
+                      onChange={(event) => setFashionSizeFilter(event.target.value)}
+                      className={cn(
+                        "h-10 w-full rounded-md border border-input bg-background px-3 text-sm",
+                        isFashionPremium && "h-9 px-2 text-xs",
+                      )}
+                    >
+                      <option value="">Todos os tamanhos</option>
+                      {fashionFilterOptions.sizes.map((size) => (
+                        <option key={size} value={size}>
+                          {size}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                </fieldset>
-              ) : null}
-              {fashionFilterOptions.hasAvailabilityFilter ? (
-                <div className="space-y-1.5">
-                  <label htmlFor="fashion-availability-filter" className="text-xs font-medium">
-                    Disponibilidade
-                  </label>
-                  <select
-                    id="fashion-availability-filter"
-                    value={fashionAvailabilityFilter}
-                    onChange={(event) =>
-                      setFashionAvailabilityFilter(
-                        event.target.value as "all" | "available" | "unavailable",
-                      )
-                    }
-                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    <option value="all">Todas</option>
-                    <option value="available">Em estoque</option>
-                    <option value="unavailable">Esgotados ou indisponíveis</option>
-                  </select>
-                </div>
-              ) : null}
-            </div>
+                ) : null}
+                {fashionFilterOptions.colors.length > 1 ? (
+                  <div className="space-y-1.5">
+                    <label htmlFor="fashion-color-filter" className="text-xs font-medium">
+                      Cor
+                    </label>
+                    <select
+                      id="fashion-color-filter"
+                      value={fashionColorFilter}
+                      onChange={(event) => setFashionColorFilter(event.target.value)}
+                      className={cn(
+                        "h-10 w-full rounded-md border border-input bg-background px-3 text-sm",
+                        isFashionPremium && "h-9 px-2 text-xs",
+                      )}
+                    >
+                      <option value="">Todas as cores</option>
+                      {fashionFilterOptions.colors.map((color) => (
+                        <option key={color} value={color}>
+                          {color}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+                {fashionFilterOptions.priceRange ? (
+                  <fieldset className="col-span-2 space-y-1.5">
+                    <legend className="text-xs font-medium">Faixa de preço</legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="space-y-1 text-xs text-muted-foreground">
+                        De
+                        <Input
+                          className={isFashionPremium ? "h-9" : undefined}
+                          type="number"
+                          min={fashionFilterOptions.priceRange.min}
+                          max={fashionFilterOptions.priceRange.max}
+                          step="0.01"
+                          inputMode="decimal"
+                          aria-label="Preço mínimo"
+                          value={fashionMinPrice}
+                          placeholder={String(fashionFilterOptions.priceRange.min)}
+                          onChange={(event) => setFashionMinPrice(event.target.value)}
+                        />
+                      </label>
+                      <label className="space-y-1 text-xs text-muted-foreground">
+                        Até
+                        <Input
+                          className={isFashionPremium ? "h-9" : undefined}
+                          type="number"
+                          min={fashionFilterOptions.priceRange.min}
+                          max={fashionFilterOptions.priceRange.max}
+                          step="0.01"
+                          inputMode="decimal"
+                          aria-label="Preço máximo"
+                          value={fashionMaxPrice}
+                          placeholder={String(fashionFilterOptions.priceRange.max)}
+                          onChange={(event) => setFashionMaxPrice(event.target.value)}
+                        />
+                      </label>
+                    </div>
+                  </fieldset>
+                ) : null}
+                {fashionFilterOptions.hasAvailabilityFilter ? (
+                  <div className="space-y-1.5">
+                    <label htmlFor="fashion-availability-filter" className="text-xs font-medium">
+                      Disponibilidade
+                    </label>
+                    <select
+                      id="fashion-availability-filter"
+                      value={fashionAvailabilityFilter}
+                      onChange={(event) =>
+                        setFashionAvailabilityFilter(
+                          event.target.value as "all" | "available" | "unavailable",
+                        )
+                      }
+                      className={cn(
+                        "h-10 w-full rounded-md border border-input bg-background px-3 text-sm",
+                        isFashionPremium && "h-9 px-2 text-xs",
+                      )}
+                    >
+                      <option value="all">Todas</option>
+                      <option value="available">Em estoque</option>
+                      <option value="unavailable">Esgotados ou indisponíveis</option>
+                    </select>
+                  </div>
+                ) : null}
+              </div>
+            )}
           </section>
         ) : null}
         {selected ? (
@@ -2238,6 +2294,23 @@ export function StorePage() {
                 <a href="#catalogo" className="hover:underline">
                   Catálogo
                 </a>
+              </div>
+            </div>
+            <div
+              id="contato"
+              className="fashion-trust-strip grid grid-cols-1 gap-2 px-4 pb-8 sm:grid-cols-3 sm:px-6"
+            >
+              <div>
+                <ShieldCheck className="size-4" aria-hidden="true" />
+                <span>Compra segura pelo WhatsApp</span>
+              </div>
+              <div>
+                <Truck className="size-4" aria-hidden="true" />
+                <span>{data.deliveryAvailable ? "Entrega e retirada" : "Retirada na loja"}</span>
+              </div>
+              <div>
+                <Heart className="size-4" aria-hidden="true" />
+                <span>Atendimento próximo e personalizado</span>
               </div>
             </div>
           </div>
