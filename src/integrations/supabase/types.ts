@@ -3115,12 +3115,11 @@ export type Database = {
       }
       storefront_banners: {
         Row: {
-          cta_visible: boolean
           content_visible: boolean
-          duration_seconds: number
           created_at: string
           cta_href: string
           cta_label: string
+          cta_visible: boolean
           ends_at: string | null
           id: string
           image_url: string | null
@@ -3135,12 +3134,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          cta_visible?: boolean
           content_visible?: boolean
-          duration_seconds?: number
           created_at?: string
           cta_href?: string
           cta_label?: string
+          cta_visible?: boolean
           ends_at?: string | null
           id?: string
           image_url?: string | null
@@ -3154,12 +3152,11 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          cta_visible?: boolean
           content_visible?: boolean
-          duration_seconds?: number
           created_at?: string
           cta_href?: string
           cta_label?: string
+          cta_visible?: boolean
           ends_at?: string | null
           id?: string
           image_url?: string | null
