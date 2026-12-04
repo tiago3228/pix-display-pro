@@ -196,6 +196,65 @@ export function EmptyState({ title, text }: { title: string; text: string }) {
   );
 }
 
+function ExpandableProductDescription({
+  description,
+  expanded,
+  onToggle,
+  premium,
+}: {
+  description: string;
+  expanded: boolean;
+  onToggle: () => void;
+  premium: boolean;
+}) {
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const [needsExpansion, setNeedsExpansion] = useState(false);
+
+  useEffect(() => {
+    const text = textRef.current;
+    if (!text) return;
+
+    const measureOverflow = () => {
+      if (!expanded) setNeedsExpansion(text.scrollHeight > text.clientHeight + 1);
+    };
+
+    measureOverflow();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measureOverflow);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [description, expanded]);
+
+  return (
+    <>
+      <p
+        ref={textRef}
+        className={cn(
+          premium
+            ? "mt-1 text-[11px] leading-[1.2] text-muted-foreground"
+            : "text-xs text-muted-foreground",
+          !expanded && "line-clamp-3",
+        )}
+      >
+        {description}
+      </p>
+      {needsExpansion || expanded ? (
+        <button
+          type="button"
+          className={cn(
+            "mt-0.5 w-fit font-semibold text-[var(--store-links)] hover:underline",
+            premium ? "text-[10px] leading-tight" : "text-[11px]",
+          )}
+          aria-expanded={expanded}
+          onClick={onToggle}
+        >
+          {expanded ? "Ver menos" : "Ver descrição completa"}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 type Step = "cart" | "checkout";
 
 function stockOfProduct(product: StorefrontProduct, isFashionStorefront: boolean) {
@@ -357,8 +416,8 @@ export function StorePage() {
   useEffect(() => {
     if (promoSlides.length < 2) return;
     const currentSlide = promoSlides[bannerIndex % promoSlides.length];
-    const durationMs =
-      Math.min(60, Math.max(2, Number(currentSlide?.duration_seconds) || 5)) * 1000;
+    const configuredDurationSeconds = Number(currentSlide?.duration_seconds) || 5;
+    const durationMs = Math.min(60, Math.max(2, configuredDurationSeconds + 2)) * 1000;
     const timer = window.setTimeout(() => {
       setBannerIndex((current) => (current + 1) % promoSlides.length);
     }, durationMs);
@@ -2066,29 +2125,17 @@ export function StorePage() {
                           .join(" · ")}
                       </p>
                     ) : null}
-                    <p
-                      className={cn(
-                        "mt-1 text-xs leading-5 text-muted-foreground",
-                        !expandedDescriptions[product.id] && "line-clamp-3",
-                      )}
-                    >
-                      {product.description}
-                    </p>
-                    {product.description.trim() ? (
-                      <button
-                        type="button"
-                        className="mt-0.5 w-fit text-[11px] font-semibold text-[var(--store-links)] hover:underline"
-                        aria-expanded={Boolean(expandedDescriptions[product.id])}
-                        onClick={() =>
-                          setExpandedDescriptions((current) => ({
-                            ...current,
-                            [product.id]: !current[product.id],
-                          }))
-                        }
-                      >
-                        {expandedDescriptions[product.id] ? "Ver menos" : "Ver descrição completa"}
-                      </button>
-                    ) : null}
+                    <ExpandableProductDescription
+                      description={product.description}
+                      expanded={Boolean(expandedDescriptions[product.id])}
+                      premium={isFashionPremium}
+                      onToggle={() =>
+                        setExpandedDescriptions((current) => ({
+                          ...current,
+                          [product.id]: !current[product.id],
+                        }))
+                      }
+                    />
                     <div
                       className={cn(
                         "mt-3 flex flex-wrap items-center gap-2",

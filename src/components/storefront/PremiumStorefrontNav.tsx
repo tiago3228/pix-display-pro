@@ -111,7 +111,7 @@ export function PremiumStorefrontNav({
                 </span>
                 {store.description ? (
                   <span
-                    className="hidden max-w-[18rem] truncate text-[10px] leading-4 text-muted-foreground xl:block"
+                    className="block max-w-[12rem] break-words text-[9px] leading-tight text-muted-foreground sm:max-w-[18rem] sm:text-[10px]"
                     title={store.description}
                   >
                     {store.description}
