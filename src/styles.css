@@ -277,7 +277,9 @@
 
 .fashion-premium-nav__link {
   color: color-mix(in srgb, var(--store-text, #111827) 76%, transparent);
-  transition: color 150ms ease, opacity 150ms ease;
+  transition:
+    color 150ms ease,
+    opacity 150ms ease;
 }
 
 .fashion-premium-nav__link:hover {
@@ -289,7 +291,11 @@
   --fashion-muted: color-mix(in srgb, var(--fashion-ink) 64%, transparent);
   --fashion-line: color-mix(in srgb, var(--store-borders, #e2e8f0) 80%, transparent);
   background:
-    radial-gradient(circle at 82% 6%, color-mix(in srgb, var(--store-accent, #c18a5b) 12%, transparent), transparent 30rem),
+    radial-gradient(
+      circle at 82% 6%,
+      color-mix(in srgb, var(--store-accent, #c18a5b) 12%, transparent),
+      transparent 30rem
+    ),
     var(--store-background, #fbfaf8);
 }
 
@@ -304,7 +310,12 @@
 }
 
 .fashion-hero__overlay {
-  background: linear-gradient(90deg, rgb(19 15 13 / 72%) 0%, rgb(19 15 13 / 36%) 48%, transparent 82%);
+  background: linear-gradient(
+    90deg,
+    rgb(19 15 13 / 72%) 0%,
+    rgb(19 15 13 / 36%) 48%,
+    transparent 82%
+  );
 }
 
 .fashion-brand-card {
@@ -400,11 +411,17 @@
 }
 
 .fashion-product-card__media {
-  background: color-mix(in srgb, var(--store-background, #fbfaf8) 75%, var(--store-accent, #c18a5b) 25%);
+  background: color-mix(
+    in srgb,
+    var(--store-background, #fbfaf8) 75%,
+    var(--store-accent, #c18a5b) 25%
+  );
 }
 
 .fashion-product-card__media img {
-  transition: transform 500ms cubic-bezier(0.2, 0.75, 0.25, 1), filter 250ms ease;
+  transition:
+    transform 500ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    filter 250ms ease;
 }
 
 .fashion-product-card:hover .fashion-product-card__media img {
@@ -472,7 +489,7 @@
     display: none !important;
   }
 }
- 
+
 /* Experiência mobile: ajustes compartilhados para painel e vitrines públicas. */
 @media (max-width: 767px) {
   html,
@@ -626,8 +643,6 @@
   }
 }
 
-
-
 /* Direção visual editorial inspirada em boutiques de moda.
    Limitada às vitrines públicas Premium das três categorias de vestuário. */
 .fashion-premium-storefront .fashion-announcement-bar {
@@ -653,7 +668,12 @@
   background-position: center;
 }
 .fashion-premium-storefront .fashion-hero__overlay {
-  background: linear-gradient(90deg, rgb(20 17 15 / 62%) 0%, rgb(20 17 15 / 24%) 55%, rgb(20 17 15 / 4%) 100%);
+  background: linear-gradient(
+    90deg,
+    rgb(20 17 15 / 62%) 0%,
+    rgb(20 17 15 / 24%) 55%,
+    rgb(20 17 15 / 4%) 100%
+  );
 }
 .fashion-premium-storefront .fashion-product-card {
   border-radius: 0.35rem;
@@ -705,7 +725,10 @@
     letter-spacing: 0.08em;
   }
   .fashion-premium-storefront .fashion-hero__media {
-    min-height: 25rem;
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+    background-color: var(--store-background, #fbfaf8);
+    background-size: contain;
   }
   .fashion-premium-storefront .fashion-hero__overlay {
     background: linear-gradient(180deg, rgb(20 17 15 / 12%) 0%, rgb(20 17 15 / 72%) 100%);

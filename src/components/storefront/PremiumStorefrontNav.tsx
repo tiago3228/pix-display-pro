@@ -1,4 +1,4 @@
-import { Instagram, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import type { Storefront } from "@/lib/storefront.functions";
 import { whatsappLink } from "@/lib/format";
 import { StoreLogoPreview } from "@/components/storefront/StoreLogoPreview";
@@ -33,7 +33,7 @@ function instagramHref(value: string | null | undefined) {
   return username ? `https://www.instagram.com/${encodeURIComponent(username)}/` : null;
 }
 
-function WhatsAppIcon({ className }: { className?: string }) {
+export function WhatsAppIcon({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none" role="img">
       <path fill="currentColor" d="M12 2a10 10 0 0 0-8.66 15L2.2 21.1l4.18-1.1A10 10 0 1 0 12 2Z" />
@@ -41,6 +41,31 @@ function WhatsAppIcon({ className }: { className?: string }) {
         fill="white"
         d="M16.7 13.88c-.25-.13-1.48-.73-1.71-.81-.23-.08-.4-.13-.57.13-.17.25-.65.81-.8.98-.15.17-.3.19-.55.06-.25-.13-1.05-.39-2-1.24-.74-.66-1.24-1.47-1.39-1.72-.15-.25-.02-.39.11-.52.12-.12.25-.3.38-.45.13-.15.17-.25.25-.42.08-.17.04-.32-.02-.45-.06-.13-.57-1.37-.78-1.88-.2-.49-.41-.43-.57-.44h-.49c-.17 0-.45.06-.68.32-.23.25-.89.87-.89 2.12 0 1.25.91 2.46 1.04 2.63.13.17 1.79 2.74 4.34 3.84.61.26 1.09.42 1.46.53.61.19 1.17.16 1.61.1.49-.07 1.48-.61 1.69-1.2.21-.59.21-1.1.15-1.2-.06-.1-.23-.16-.48-.29Z"
       />
+    </svg>
+  );
+}
+
+export function InstagramBrandIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none" role="img">
+      <defs>
+        <linearGradient
+          id="instagram-brand-gradient"
+          x1="3"
+          y1="21"
+          x2="21"
+          y2="3"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop stopColor="#FFD600" />
+          <stop offset="0.45" stopColor="#FF7A00" />
+          <stop offset="0.72" stopColor="#FF0169" />
+          <stop offset="1" stopColor="#D300C5" />
+        </linearGradient>
+      </defs>
+      <rect x="3" y="3" width="18" height="18" rx="5" fill="url(#instagram-brand-gradient)" />
+      <circle cx="12" cy="12" r="4.25" stroke="white" strokeWidth="1.8" />
+      <circle cx="17.25" cy="6.75" r="1.1" fill="white" />
     </svg>
   );
 }
@@ -119,7 +144,7 @@ export function PremiumStorefrontNav({
                 aria-label="Abrir conversa no WhatsApp"
                 title="WhatsApp"
                 className="inline-flex size-9 items-center justify-center rounded-full border transition hover:-translate-y-0.5 hover:shadow-sm"
-                style={{ borderColor: store.accent_color, color: store.button_color }}
+                style={{ borderColor: store.accent_color, color: "#25D366" }}
               >
                 <WhatsAppIcon className="size-[1.05rem]" />
               </a>
@@ -131,9 +156,9 @@ export function PremiumStorefrontNav({
                   aria-label="Abrir Instagram da loja"
                   title="Instagram"
                   className="inline-flex size-9 items-center justify-center rounded-full border transition hover:-translate-y-0.5 hover:shadow-sm"
-                  style={{ borderColor: store.accent_color, color: store.secondary_color }}
+                  style={{ borderColor: store.accent_color }}
                 >
-                  <Instagram className="size-[1.05rem]" aria-hidden="true" />
+                  <InstagramBrandIcon className="size-[1.05rem]" />
                 </a>
               ) : null}
               <Button
