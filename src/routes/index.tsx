@@ -315,6 +315,44 @@ function Landing() {
           </div>
         </section>
 
+        <section
+          id="loja-exemplo"
+          className="relative z-10 mx-auto -mt-10 max-w-7xl px-4 pb-10 sm:px-6"
+          aria-labelledby="loja-exemplo-title"
+        >
+          <div className="flex flex-col gap-5 rounded-3xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+            <div className="flex items-start gap-4">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <Store className="size-6" />
+              </span>
+              <div>
+                <Badge
+                  variant="outline"
+                  className="rounded-full border-primary/25 bg-background/70 text-primary"
+                >
+                  Loja de exemplo
+                </Badge>
+                <h2 id="loja-exemplo-title" className="mt-2 text-lg font-bold">
+                  Conheça a Use Valen 2
+                </h2>
+                <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+                  Veja uma loja que já usa a Vitrini e explore como a vitrine pública apresenta seus
+                  produtos.
+                </p>
+              </div>
+            </div>
+            <Button asChild className="shrink-0 rounded-full">
+              <a
+                href="https://vitrini-br.lovable.app/s/use-valen-2"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Visitar loja exemplo <ArrowUpRight className="ml-1 size-4" />
+              </a>
+            </Button>
+          </div>
+        </section>
+
         <section className="border-y border-border/70 bg-card/60">
           <div className="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 py-7 sm:px-6 md:grid-cols-4">
             {[
