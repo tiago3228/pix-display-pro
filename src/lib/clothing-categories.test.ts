@@ -13,8 +13,38 @@ test("oferece pelo menos dez categorias principais para cada módulo de vestuár
 
 test("categorias padrão incluem as principais peças de roupa", () => {
   const categories = getDefaultClothingCategories("roupas");
-  for (const name of ["Blusas", "Camisas", "Calças", "Vestidos", "Shorts", "Saias", "Acessórios"]) {
+  for (const name of [
+    "Blusas",
+    "Camisas",
+    "Calças",
+    "Vestidos",
+    "Vestido longo",
+    "Vestido curto",
+    "Shorts",
+    "Saias",
+    "Conjuntos",
+    "Óculos",
+    "Bolsas",
+    "Sapatos",
+    "Acessórios",
+  ]) {
     assert.ok(categories.includes(name), name);
+  }
+});
+
+test("presets premium oferecem as categorias solicitadas nos três módulos de vestuário", () => {
+  const requested = [
+    "Vestido longo",
+    "Vestido curto",
+    "Conjuntos",
+    "Óculos",
+    "Bolsas",
+    "Sapatos",
+    "Acessórios",
+  ];
+  for (const module of ["roupas", "roupas_esportivas", "roupas_treino"]) {
+    const categories = getDefaultClothingCategories(module);
+    for (const name of requested) assert.ok(categories.includes(name), `${module}: ${name}`);
   }
 });
 
@@ -24,11 +54,16 @@ test("preserva categorias existentes ignorando caixa e espaços externos", () =>
     "Calças",
     "Shorts",
     "Saias",
+    "Vestido longo",
+    "Vestido curto",
     "Conjuntos",
     "Moda Praia",
     "Pijamas",
     "Jaquetas e Casacos",
     "Acessórios",
+    "Óculos",
+    "Bolsas",
+    "Sapatos",
   ]);
 });
 
