@@ -2,12 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getStorefront } from "@/lib/storefront.functions";
 import { listPublicDigitalProducts } from "@/lib/digital-products.functions";
 import { createPublicStorefrontLoader } from "@/lib/storefront-page-loader";
+import { getPublicPremiumSections } from "@/lib/premium-storefront.functions";
 import { getStorefrontSeoMetadata } from "@/lib/technology-storefront";
 import { StorePage, EmptyState } from "./loja.$slug";
 
 const loadPublicStorefront = createPublicStorefrontLoader({
   getStorefront: (slug) => getStorefront({ data: { slug } }),
   listPublicDigitalProducts: () => listPublicDigitalProducts({ data: {} }),
+  getPremiumSections: (slug) => getPublicPremiumSections({ data: { slug } }),
 });
 
 export const Route = createFileRoute("/s/$slug")({

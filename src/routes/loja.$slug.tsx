@@ -124,17 +124,11 @@ function instagramHref(value: string | null | undefined) {
 const loadPublicStorefront = createPublicStorefrontLoader({
   getStorefront: (slug) => getStorefront({ data: { slug } }),
   listPublicDigitalProducts: () => listPublicDigitalProducts({ data: {} }),
+  getPremiumSections: (slug) => getPublicPremiumSections({ data: { slug } }),
 });
 
 export const Route = createFileRoute("/loja/$slug")({
-  loader: async ({ params }) => {
-    const storefront = await loadPublicStorefront(params.slug);
-    if (!storefront) return null;
-    const premiumSections = storefront.store.is_premium
-      ? await getPublicPremiumSections({ data: { slug: params.slug } })
-      : [];
-    return { ...storefront, premiumSections };
-  },
+  loader: ({ params }) => loadPublicStorefront(params.slug),
   head: ({ loaderData }) => {
     if (!loaderData) {
       return {
