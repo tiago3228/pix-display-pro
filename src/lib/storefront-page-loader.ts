@@ -4,11 +4,13 @@ import { isTechnologyStorefront } from "./technology-storefront.ts";
 
 export type PublicStorefrontPageData = NonNullable<Storefront> & {
   digitalProducts: DigitalProductView[];
+  premiumSections: { key: string; sortOrder: number; content: unknown }[];
 };
 
 export type PublicStorefrontLoaderDependencies = {
   getStorefront: (slug: string) => Promise<Storefront>;
   listPublicDigitalProducts: () => Promise<DigitalProductView[]>;
+  getPremiumSections?: (slug: string) => Promise<PublicStorefrontPageData["premiumSections"]>;
 };
 
 export function createPublicStorefrontLoader(dependencies: PublicStorefrontLoaderDependencies) {
@@ -25,6 +27,11 @@ export function createPublicStorefrontLoader(dependencies: PublicStorefrontLoade
       }
     }
 
-    return { ...storefront, digitalProducts };
+    const premiumSections =
+      storefront.store.is_premium && dependencies.getPremiumSections
+        ? await dependencies.getPremiumSections(slug)
+        : [];
+
+    return { ...storefront, digitalProducts, premiumSections };
   };
 }

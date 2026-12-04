@@ -4,8 +4,8 @@ import type { DigitalProductView } from "./digital-products.functions";
 import type { Storefront } from "./storefront.functions";
 import { createPublicStorefrontLoader } from "./storefront-page-loader.ts";
 
-function storefront(slug: string): Storefront {
-  return { store: { slug } } as unknown as Storefront;
+function storefront(slug: string, isPremium = false): Storefront {
+  return { store: { slug, is_premium: isPremium } } as unknown as Storefront;
 }
 
 test("inclui os softwares publicados nos dados da vitrine de Informática", async () => {
@@ -58,4 +58,39 @@ test("mantém a vitrine acessível se a consulta do catálogo falhar", async () 
   } finally {
     console.error = originalConsoleError;
   }
+});
+
+test("carrega seções públicas em uma vitrine Premium", async () => {
+  const sections = [{ key: "portfolio", sortOrder: 1, content: { title: "Projetos" } }];
+  let requestedSlug = "";
+  const loadStorefront = createPublicStorefrontLoader({
+    getStorefront: async () => storefront("moda", true),
+    listPublicDigitalProducts: async () => [],
+    getPremiumSections: async (slug) => {
+      requestedSlug = slug;
+      return sections;
+    },
+  });
+
+  const result = await loadStorefront("moda");
+
+  assert.equal(requestedSlug, "moda");
+  assert.deepEqual(result?.premiumSections, sections);
+});
+
+test("não consulta seções Premium em uma vitrine Básica", async () => {
+  let sectionRequests = 0;
+  const loadStorefront = createPublicStorefrontLoader({
+    getStorefront: async () => storefront("camisas"),
+    listPublicDigitalProducts: async () => [],
+    getPremiumSections: async () => {
+      sectionRequests += 1;
+      return [];
+    },
+  });
+
+  const result = await loadStorefront("camisas");
+
+  assert.equal(sectionRequests, 0);
+  assert.deepEqual(result?.premiumSections, []);
 });
