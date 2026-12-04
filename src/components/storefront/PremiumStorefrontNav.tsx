@@ -1,4 +1,4 @@
-import { ShoppingBag } from "lucide-react";
+import { MessageCircle, ShoppingBag } from "lucide-react";
 import type { Storefront } from "@/lib/storefront.functions";
 import { whatsappLink } from "@/lib/format";
 import { StoreLogoPreview } from "@/components/storefront/StoreLogoPreview";
@@ -11,6 +11,7 @@ type PremiumStorefrontNavProps = {
   variant?: "default" | "fashion";
   cartCount?: number;
   onOpenCart?: () => void;
+  onOpenAccount?: () => void;
 };
 
 function instagramHref(value: string | null | undefined) {
@@ -75,6 +76,7 @@ export function PremiumStorefrontNav({
   variant = "default",
   cartCount = 0,
   onOpenCart,
+  onOpenAccount,
 }: PremiumStorefrontNavProps) {
   if (variant === "fashion") {
     return (
@@ -161,6 +163,9 @@ export function PremiumStorefrontNav({
                   <InstagramBrandIcon className="size-[1.05rem]" />
                 </a>
               ) : null}
+              <Button type="button" variant="outline" size="sm" onClick={onOpenAccount}>
+                Entrar
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -240,6 +245,9 @@ export function PremiumStorefrontNav({
         <span className="hidden sm:inline">Falar pelo WhatsApp</span>
         <span className="sm:hidden">WhatsApp</span>
       </a>
+      <Button type="button" variant="outline" size="sm" onClick={onOpenAccount}>
+        Entrar
+      </Button>
     </div>
   );
 }

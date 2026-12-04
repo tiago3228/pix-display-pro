@@ -97,6 +97,7 @@ import {
 } from "@/components/storefront/PremiumStorefrontNav";
 import { PublicPremiumSections } from "@/components/storefront/PublicPremiumSections";
 import { StoreLogoPreview } from "@/components/storefront/StoreLogoPreview";
+import { PremiumCustomerAccount } from "@/components/storefront/PremiumCustomerAccount";
 
 type StorePageLoaderData =
   | (PublicStorefrontPageData & {
@@ -274,6 +275,7 @@ export function StorePage() {
   const [bannerIndex, setBannerIndex] = useState(0);
   const trackedStoreView = useRef<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [step, setStep] = useState<Step>("cart");
   const [paid, setPaid] = useState(false);
   const [installments, setInstallments] = useState(1);
@@ -1010,6 +1012,7 @@ export function StorePage() {
               void track({ data: { storeId: store.id, type: "checkout_started" } });
             }
           }}
+          onOpenAccount={() => setAccountOpen(true)}
         />
       ) : null}
       <header
@@ -2404,6 +2407,10 @@ export function StorePage() {
           hasCart={cart.count > 0}
           digitalProducts={data.digitalProducts}
         />
+      ) : null}
+
+      {isPremium ? (
+        <PremiumCustomerAccount store={store} open={accountOpen} onOpenChange={setAccountOpen} />
       ) : null}
 
       {isFashionPremium && store.whatsapp ? (
