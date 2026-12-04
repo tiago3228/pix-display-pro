@@ -686,19 +686,39 @@
   transform: translateY(-2px);
 }
 .fashion-premium-storefront .fashion-product-card__media {
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 2 / 3;
 }
 .fashion-premium-storefront .fashion-product-card__body {
-  padding: 1rem 0.85rem 1.15rem;
+  min-height: 0;
+  padding: 0.65rem 0.6rem 0.75rem;
 }
 .fashion-premium-storefront .fashion-product-card__body h2 {
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.15;
   letter-spacing: 0.01em;
 }
+.fashion-premium-storefront .fashion-product-card__body > p {
+  font-size: 0.68rem;
+  line-height: 1.05rem;
+}
+.fashion-premium-storefront .fashion-product-card__body > button {
+  font-size: 0.68rem;
+  font-weight: 500;
+}
 .fashion-premium-storefront .fashion-product-card__body .text-base {
-  font-size: 1rem;
+  font-size: 0.9rem;
   font-weight: 700;
+}
+.fashion-premium-storefront .fashion-product-card__body .text-xs {
+  font-size: 0.68rem;
+  line-height: 1rem;
+}
+.fashion-premium-storefront .fashion-product-card__body .mt-auto button {
+  min-height: 2rem;
+  height: 2rem;
+  padding-inline: 0.7rem;
+  font-size: 0.7rem;
 }
 .fashion-premium-storefront .fashion-collections {
   border-radius: 0;
@@ -738,6 +758,6 @@
     line-height: 1.05;
   }
   .fashion-premium-storefront .fashion-product-card__body {
-    padding: 0.7rem 0.6rem 0.9rem;
+    padding: 0.55rem 0.5rem 0.7rem;
   }
 }
