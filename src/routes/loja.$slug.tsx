@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -336,6 +337,7 @@ export function StorePage() {
     "all" | "available" | "unavailable"
   >("all");
   const [fashionFiltersOpen, setFashionFiltersOpen] = useState(false);
+  const [fashionCollectionsOpen, setFashionCollectionsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [selected, setSelected] = useState<StorefrontProduct | null>(null);
   const [orderProduct, setOrderProduct] = useState<StorefrontProduct | null>(null);
@@ -380,6 +382,7 @@ export function StorePage() {
     setFashionMinPrice("");
     setFashionMaxPrice("");
     setFashionAvailabilityFilter("all");
+    setFashionCollectionsOpen(false);
   }, [data?.store.id]);
 
   function openGallery(product: StorefrontProduct, index = 0) {
@@ -1587,19 +1590,40 @@ export function StorePage() {
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
                   {isFashionPremium ? "Explore por estilo" : "Navegue"}
                 </p>
-                <h2 className="mt-1 text-sm font-bold">
-                  {isFashionPremium ? "Coleções" : "Categorias"}
-                </h2>
+                {isFashionPremium ? (
+                  <button
+                    type="button"
+                    aria-expanded={fashionCollectionsOpen}
+                    aria-controls="fashion-collections-grid"
+                    className="mt-1 inline-flex min-h-10 items-center gap-1 rounded-md text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => setFashionCollectionsOpen((open) => !open)}
+                  >
+                    <span>Coleções</span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn(
+                        "size-4 transition-transform",
+                        fashionCollectionsOpen && "rotate-180",
+                      )}
+                    />
+                  </button>
+                ) : (
+                  <h2 className="mt-1 text-sm font-bold">Categorias</h2>
+                )}
               </div>
               <span className="text-xs text-muted-foreground">
                 {data.categories.length} disponíveis
               </span>
             </div>
             <div
+              id={isFashionPremium ? "fashion-collections-grid" : undefined}
               className={cn(
                 "flex flex-wrap gap-2",
                 isFashionPremium && "fashion-collections__grid",
               )}
+              style={{
+                display: isFashionPremium && !fashionCollectionsOpen ? "none" : undefined,
+              }}
             >
               {data.categories.map((category) => (
                 <button
