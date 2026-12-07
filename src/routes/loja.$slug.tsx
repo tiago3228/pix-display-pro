@@ -346,6 +346,20 @@ export function StorePage() {
   const [expandedStoreDescription, setExpandedStoreDescription] = useState(false);
   const [gallery, setGallery] = useState<StorefrontProduct | null>(null);
   const [galleryIndex, setGalleryIndex] = useState(0);
+  const [galleryZoom, setGalleryZoom] = useState(1);
+  const [galleryPan, setGalleryPan] = useState({ x: 0, y: 0 });
+  const [galleryDragging, setGalleryDragging] = useState(false);
+  const galleryZoomRef = useRef(1);
+  const galleryPanRef = useRef({ x: 0, y: 0 });
+  const galleryViewportRef = useRef<HTMLDivElement>(null);
+  const galleryImageRef = useRef<HTMLImageElement>(null);
+  const galleryDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    startPanX: number;
+    startPanY: number;
+  } | null>(null);
   const [cardImageIndexes, setCardImageIndexes] = useState<Record<string, number>>({});
   const [bannerIndex, setBannerIndex] = useState(0);
   const trackedStoreView = useRef<string | null>(null);
@@ -386,8 +400,75 @@ export function StorePage() {
   }, [data?.store.id]);
 
   function openGallery(product: StorefrontProduct, index = 0) {
+    resetGalleryView();
     setGallery(product);
     setGalleryIndex(index);
+  }
+
+  function resetGalleryView() {
+    const pan = { x: 0, y: 0 };
+    galleryZoomRef.current = 1;
+    galleryPanRef.current = pan;
+    galleryDragRef.current = null;
+    setGalleryZoom(1);
+    setGalleryPan(pan);
+    setGalleryDragging(false);
+  }
+
+  function clampGalleryPan(x: number, y: number, zoom: number) {
+    const viewport = galleryViewportRef.current;
+    const image = galleryImageRef.current;
+    if (!viewport || !image) return { x: 0, y: 0 };
+
+    const styles = window.getComputedStyle(viewport);
+    const horizontalPadding =
+      (Number.parseFloat(styles.paddingLeft) || 0) + (Number.parseFloat(styles.paddingRight) || 0);
+    const verticalPadding =
+      (Number.parseFloat(styles.paddingTop) || 0) + (Number.parseFloat(styles.paddingBottom) || 0);
+    const contentWidth = Math.max(0, viewport.clientWidth - horizontalPadding);
+    const contentHeight = Math.max(0, viewport.clientHeight - verticalPadding);
+    const maxX = Math.max(0, (image.clientWidth * zoom - contentWidth) / 2);
+    const maxY = Math.max(0, (image.clientHeight * zoom - contentHeight) / 2);
+
+    return {
+      x: Math.min(maxX, Math.max(-maxX, x)),
+      y: Math.min(maxY, Math.max(-maxY, y)),
+    };
+  }
+
+  function applyGalleryView(zoom: number, pan: { x: number; y: number }) {
+    const boundedZoom = Math.min(4, Math.max(1, zoom));
+    const boundedPan =
+      boundedZoom === 1 ? { x: 0, y: 0 } : clampGalleryPan(pan.x, pan.y, boundedZoom);
+    galleryZoomRef.current = boundedZoom;
+    galleryPanRef.current = boundedPan;
+    setGalleryZoom(boundedZoom);
+    setGalleryPan(boundedPan);
+  }
+
+  function zoomGalleryAt(zoom: number, clientX?: number, clientY?: number) {
+    const nextZoom = Math.min(4, Math.max(1, zoom));
+    if (nextZoom === 1) {
+      applyGalleryView(1, { x: 0, y: 0 });
+      return;
+    }
+
+    let anchorX = 0;
+    let anchorY = 0;
+    const viewport = galleryViewportRef.current;
+    if (viewport && clientX !== undefined && clientY !== undefined) {
+      const bounds = viewport.getBoundingClientRect();
+      anchorX = clientX - bounds.left - bounds.width / 2;
+      anchorY = clientY - bounds.top - bounds.height / 2;
+    }
+
+    const currentZoom = galleryZoomRef.current;
+    const currentPan = galleryPanRef.current;
+    const scaleRatio = nextZoom / currentZoom;
+    applyGalleryView(nextZoom, {
+      x: anchorX - (anchorX - currentPan.x) * scaleRatio,
+      y: anchorY - (anchorY - currentPan.y) * scaleRatio,
+    });
   }
 
   const isTechnology = isTechnologyStorefront(data?.store.slug);
@@ -1584,18 +1665,35 @@ export function StorePage() {
               "surface rounded-2xl border p-4 shadow-sm",
               isFashionPremium && "fashion-collections",
             )}
+            style={
+              isFashionPremium && !fashionCollectionsOpen
+                ? { padding: 0, border: "none", boxShadow: "none", background: "transparent" }
+                : undefined
+            }
           >
-            <div className="mb-3 flex items-center justify-between">
+            <div
+              className={cn(
+                "mb-3 flex items-center justify-between",
+                isFashionPremium && !fashionCollectionsOpen && "mb-0",
+              )}
+            >
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-                  {isFashionPremium ? "Explore por estilo" : "Navegue"}
-                </p>
+                {(!isFashionPremium || fashionCollectionsOpen) && (
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+                    {isFashionPremium ? "Explore por estilo" : "Navegue"}
+                  </p>
+                )}
                 {isFashionPremium ? (
                   <button
                     type="button"
                     aria-expanded={fashionCollectionsOpen}
                     aria-controls="fashion-collections-grid"
-                    className="mt-1 inline-flex min-h-10 items-center gap-1 rounded-md text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className={cn(
+                      "inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      fashionCollectionsOpen
+                        ? "mt-1 min-h-10 gap-1 rounded-md text-sm font-bold"
+                        : "h-7 gap-1.5 rounded-full border border-input bg-background px-2 text-[11px] font-medium shadow-sm hover:bg-accent hover:text-accent-foreground",
+                    )}
                     onClick={() => setFashionCollectionsOpen((open) => !open)}
                   >
                     <span>Coleções</span>
@@ -2702,6 +2800,7 @@ export function StorePage() {
           if (!open) {
             setGallery(null);
             setGalleryIndex(0);
+            resetGalleryView();
           }
         }}
       >
@@ -2712,12 +2811,111 @@ export function StorePage() {
           <div className="space-y-4">
             {gallery ? (
               <>
-                <div className="relative flex min-h-[45dvh] items-center justify-center overflow-hidden rounded-xl bg-black/90 p-2 sm:min-h-[60dvh]">
+                <div
+                  ref={galleryViewportRef}
+                  role="region"
+                  aria-label="Visualização da imagem do produto"
+                  className="relative flex min-h-[45dvh] items-center justify-center overflow-hidden rounded-xl bg-black/90 p-2 sm:min-h-[60dvh]"
+                >
                   <img
+                    ref={galleryImageRef}
                     src={gallery.images[galleryIndex]}
                     alt={`${gallery.name} — foto ${galleryIndex + 1}`}
-                    className="max-h-[58dvh] max-w-full object-contain"
+                    draggable={false}
+                    className={cn(
+                      "max-h-[58dvh] max-w-full touch-none select-none object-contain",
+                      galleryDragging
+                        ? "cursor-grabbing"
+                        : galleryZoom > 1
+                          ? "cursor-grab"
+                          : "cursor-zoom-in",
+                    )}
+                    style={{
+                      transform: `translate3d(${galleryPan.x}px, ${galleryPan.y}px, 0) scale(${galleryZoom})`,
+                      transformOrigin: "center",
+                      transition: galleryDragging ? "none" : "transform 120ms ease-out",
+                    }}
+                    onWheel={(event) => {
+                      event.preventDefault();
+                      const currentZoom = galleryZoomRef.current;
+                      zoomGalleryAt(
+                        event.deltaY < 0 ? currentZoom * 1.2 : currentZoom / 1.2,
+                        event.clientX,
+                        event.clientY,
+                      );
+                    }}
+                    onPointerDown={(event) => {
+                      if (galleryZoomRef.current <= 1 || event.button !== 0) return;
+                      event.preventDefault();
+                      galleryDragRef.current = {
+                        pointerId: event.pointerId,
+                        startX: event.clientX,
+                        startY: event.clientY,
+                        startPanX: galleryPanRef.current.x,
+                        startPanY: galleryPanRef.current.y,
+                      };
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      setGalleryDragging(true);
+                    }}
+                    onPointerMove={(event) => {
+                      const drag = galleryDragRef.current;
+                      if (!drag || drag.pointerId !== event.pointerId) return;
+                      const pan = clampGalleryPan(
+                        drag.startPanX + event.clientX - drag.startX,
+                        drag.startPanY + event.clientY - drag.startY,
+                        galleryZoomRef.current,
+                      );
+                      galleryPanRef.current = pan;
+                      setGalleryPan(pan);
+                    }}
+                    onPointerUp={() => {
+                      galleryDragRef.current = null;
+                      setGalleryDragging(false);
+                    }}
+                    onPointerCancel={() => {
+                      galleryDragRef.current = null;
+                      setGalleryDragging(false);
+                    }}
+                    onLostPointerCapture={() => {
+                      galleryDragRef.current = null;
+                      setGalleryDragging(false);
+                    }}
                   />
+                  <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full bg-black/70 p-1 shadow-lg">
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="secondary"
+                      className="size-8 rounded-full"
+                      aria-label="Diminuir zoom"
+                      title="Diminuir zoom"
+                      disabled={galleryZoom <= 1}
+                      onClick={() => zoomGalleryAt(galleryZoomRef.current / 1.2)}
+                    >
+                      <Minus className="size-4" />
+                    </Button>
+                    <button
+                      type="button"
+                      className="rounded px-1.5 text-xs font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
+                      aria-label="Redefinir zoom da imagem"
+                      title="Redefinir zoom"
+                      onClick={resetGalleryView}
+                    >
+                      {Math.round(galleryZoom * 100)}%
+                    </button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="secondary"
+                      className="size-8 rounded-full"
+                      aria-label="Ampliar imagem"
+                      title="Ampliar imagem"
+                      disabled={galleryZoom >= 4}
+                      onClick={() => zoomGalleryAt(galleryZoomRef.current * 1.2)}
+                    >
+                      <Plus className="size-4" />
+                    </Button>
+                  </div>
                   {gallery.images.length > 1 ? (
                     <>
                       <Button
@@ -2726,12 +2924,13 @@ export function StorePage() {
                         variant="secondary"
                         className="absolute left-3 top-1/2 size-10 -translate-y-1/2 rounded-full shadow-lg"
                         aria-label="Foto anterior"
-                        onClick={() =>
+                        onClick={() => {
+                          resetGalleryView();
                           setGalleryIndex(
                             (current) =>
                               (current - 1 + gallery.images.length) % gallery.images.length,
-                          )
-                        }
+                          );
+                        }}
                       >
                         <ChevronLeft className="size-5" />
                       </Button>
@@ -2741,9 +2940,10 @@ export function StorePage() {
                         variant="secondary"
                         className="absolute right-3 top-1/2 size-10 -translate-y-1/2 rounded-full shadow-lg"
                         aria-label="Próxima foto"
-                        onClick={() =>
-                          setGalleryIndex((current) => (current + 1) % gallery.images.length)
-                        }
+                        onClick={() => {
+                          resetGalleryView();
+                          setGalleryIndex((current) => (current + 1) % gallery.images.length);
+                        }}
                       >
                         <ChevronRight className="size-5" />
                       </Button>
@@ -2753,6 +2953,9 @@ export function StorePage() {
                     </>
                   ) : null}
                 </div>
+                <p className="text-center text-xs text-muted-foreground">
+                  Use a roda do mouse ou os controles para ampliar; depois, arraste para explorar.
+                </p>
                 {gallery.images.length > 1 ? (
                   <div
                     className="flex gap-2 overflow-x-auto pb-1"
@@ -2764,7 +2967,10 @@ export function StorePage() {
                         type="button"
                         aria-label={`Abrir foto ${index + 1}`}
                         aria-current={galleryIndex === index}
-                        onClick={() => setGalleryIndex(index)}
+                        onClick={() => {
+                          resetGalleryView();
+                          setGalleryIndex(index);
+                        }}
                         className={cn(
                           "size-20 shrink-0 overflow-hidden rounded-lg border-2 transition sm:size-24",
                           galleryIndex === index
