@@ -67,6 +67,18 @@ export const ORDER_STATUS = [
 export const statusLabel = (value: string) =>
   ORDER_STATUS.find((s) => s.value === value)?.label ?? value;
 
+const EMOJI_SEQUENCE =
+  /(?:\p{Emoji_Presentation}(?:\uFE0F|\uFE0E)?(?:\p{Emoji_Modifier})?(?:\u200D\p{Emoji_Presentation}(?:\uFE0F|\uFE0E)?(?:\p{Emoji_Modifier})?)*|\p{Extended_Pictographic}\uFE0F|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3)/gu;
+
+/** Remove emojis from presentation text while preserving ordinary symbols such as ©. */
+export function stripEmoji(value: string) {
+  return value
+    .replace(EMOJI_SEQUENCE, "")
+    .replace(/\u200D|\uFE0E|\uFE0F|[\u{E0020}-\u{E007F}]/gu, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
 export const BASIC_PLAN_PRODUCT_LIMIT = 5;
 /** @deprecated use BASIC_PLAN_PRODUCT_LIMIT */
 export const FREE_PLAN_PRODUCT_LIMIT = BASIC_PLAN_PRODUCT_LIMIT;
@@ -142,21 +154,21 @@ export function reminderMessage(opts: {
   late: boolean;
 }) {
   const head = opts.late
-    ? `Identificamos que a parcela referente ao produto "${opts.productName}" está em atraso.`
-    : `Passando para lembrar que a parcela referente ao produto "${opts.productName}" está próxima do vencimento.`;
+    ? `Identificamos que a parcela referente ao produto "${stripEmoji(opts.productName)}" está em atraso.`
+    : `Passando para lembrar que a parcela referente ao produto "${stripEmoji(opts.productName)}" está próxima do vencimento.`;
   return [
-    `Olá, ${opts.customerName || "tudo bem"}! 😊`,
+    `Olá, ${stripEmoji(opts.customerName || "tudo bem")}!`,
     "",
     head,
     "",
-    `📦 Parcela: ${opts.number} de ${opts.total}`,
-    `💰 Valor: ${brl(opts.amount)}`,
-    `📅 Vencimento: ${formatDay(opts.dueDate)}`,
+    `Parcela: ${opts.number} de ${opts.total}`,
+    `Valor: ${brl(opts.amount)}`,
+    `Vencimento: ${formatDay(opts.dueDate)}`,
     "",
     "Segue o link para facilitar o pagamento:",
     opts.link,
     "",
-    "Caso já tenha realizado o pagamento, desconsidere esta mensagem. ❤️",
+    "Caso já tenha realizado o pagamento, desconsidere esta mensagem.",
   ].join("\n");
 }
 

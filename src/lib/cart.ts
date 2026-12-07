@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { stripEmoji } from "./format.ts";
 
 export type CartItem = {
   key: string;
@@ -12,6 +13,7 @@ export type CartItem = {
   maxQuantity?: number | null;
   imageUrl?: string | null;
   deliveryEnabled?: boolean;
+  couponEligible?: boolean;
   /** Pizza montada no cardápio da Pizzaria (o servidor recalcula o preço). */
   pizza?: { sizeId: string; flavorIds: string[]; addonIds: string[] } | null;
   /** Bebida ou item avulso da Pizzaria. */
@@ -104,6 +106,8 @@ export function buildOrderMessage(opts: {
   installments?: number;
   receiptUrl?: string | null;
   deliveryFee?: number;
+  couponCode?: string | null;
+  couponDiscount?: number;
   deliveryFeeToBeAgreed?: boolean;
   fulfillmentType?: "delivery" | "pickup";
   deliveryAddress?: {
@@ -117,53 +121,63 @@ export function buildOrderMessage(opts: {
   } | null;
 }) {
   const lines: string[] = [];
-  lines.push(`Olá, ${opts.sellerName || "tudo bem"}! 😊`);
+  lines.push(`Olá, ${stripEmoji(opts.sellerName || "tudo bem")}!`);
   lines.push("");
   lines.push("Gostaria de fazer este pedido:");
   lines.push("");
   for (const item of opts.items) {
-    const variant = item.variantLabel ? ` (${item.variantLabel})` : "";
+    const variant = item.variantLabel ? ` (${stripEmoji(item.variantLabel)})` : "";
     const value = new Intl.NumberFormat("pt-BR", {
       style: "currency",
       currency: "BRL",
     }).format(item.unitPrice * item.quantity);
-    lines.push(`• ${item.quantity}x ${item.name}${variant} — ${value}`);
+    lines.push(`- ${item.quantity}x ${stripEmoji(item.name)}${variant} — ${value}`);
     if (item.description) {
-      lines.push(`  ${item.description}`);
+      lines.push(`  ${stripEmoji(item.description)}`);
     }
   }
   lines.push("");
+  if (opts.couponCode && opts.couponDiscount && opts.couponDiscount > 0) {
+    lines.push(
+      `Cupom ${stripEmoji(opts.couponCode)}: -${new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      }).format(opts.couponDiscount)}`,
+    );
+  }
   if (opts.deliveryAddress) {
     lines.push(
       opts.deliveryFeeToBeAgreed
-        ? "🚚 Frete: a combinar com a loja (não incluído no total)."
-        : `🚚 Frete: ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(opts.deliveryFee ?? 0)}`,
+        ? "Frete: a combinar com a loja (não incluído no total)."
+        : `Frete: ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(opts.deliveryFee ?? 0)}`,
     );
   }
   lines.push(
-    `💰 Total: ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
+    `Total: ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
       opts.total,
     )}`,
   );
   if (opts.customerName) {
     lines.push("");
-    lines.push(`Meu nome: ${opts.customerName}`);
+    lines.push(`Meu nome: ${stripEmoji(opts.customerName)}`);
   }
   if (opts.note) {
-    lines.push(`Observação: ${opts.note}`);
+    lines.push(`Observação: ${stripEmoji(opts.note)}`);
   }
   if (opts.deliveryAddress) {
     const a = opts.deliveryAddress;
     lines.push(
-      `📍 Entrega: ${a.address}, ${a.number}${a.complement ? `, ${a.complement}` : ""} - ${a.neighborhood}, ${a.city}/${a.state} - CEP ${a.cep}`,
+      stripEmoji(
+        `Entrega: ${a.address}, ${a.number}${a.complement ? `, ${a.complement}` : ""} - ${a.neighborhood}, ${a.city}/${a.state} - CEP ${a.cep}`,
+      ),
     );
   }
   if (opts.fulfillmentType === "pickup") {
-    lines.push("📦 Modalidade: retirada na loja.");
+    lines.push("Modalidade: retirada na loja.");
   }
   if (opts.receiptUrl) {
     lines.push("");
-    lines.push(`📎 Comprovante de pagamento: ${opts.receiptUrl}`);
+    lines.push(`Comprovante de pagamento: ${opts.receiptUrl}`);
   }
   lines.push("");
   const count = opts.installments ?? 1;

@@ -17,7 +17,7 @@ export function Paywall({
       <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
         <Lock className="size-5" />
       </span>
-      <h2 className="mt-4 text-lg font-bold">🔒 {title}</h2>
+      <h2 className="mt-4 text-lg font-bold">{title}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{text}</p>
       <p className="mt-3 text-2xl font-bold">{brl(price)}/mês</p>
 

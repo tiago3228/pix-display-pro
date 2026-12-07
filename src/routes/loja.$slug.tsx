@@ -16,7 +16,9 @@ import {
   MessageCircle,
   Plus,
   PackageOpen,
+  Search,
   ShieldCheck,
+  SlidersHorizontal,
   Share2,
   ShoppingBag,
   Store as StoreIcon,
@@ -30,6 +32,7 @@ import {
   uploadOrderReceipt,
   type StorefrontProduct,
 } from "@/lib/storefront.functions";
+import { validateStoreCoupon } from "@/lib/storefront-coupons.functions";
 import { listPublicDigitalProducts } from "@/lib/digital-products.functions";
 import {
   createPublicStorefrontLoader,
@@ -37,6 +40,11 @@ import {
 } from "@/lib/storefront-page-loader";
 import { useCart, buildOrderMessage, type CartItem } from "@/lib/cart";
 import { canDeliverEveryItem } from "@/lib/fashion-delivery";
+import {
+  applyCouponToUnitPrice,
+  applyGenericOfferToVariantPrice,
+  calculateCouponLineDiscount,
+} from "@/lib/coupons";
 import { getFashionBannerAction } from "@/lib/fashion-banner-action";
 import {
   brl,
@@ -44,6 +52,7 @@ import {
   whatsappLink,
   installmentOptions,
   PIX_KEY_TYPES,
+  stripEmoji,
 } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,9 +97,14 @@ import {
   TechnologyStorefrontBottom,
   TechnologyStorefrontTop,
 } from "@/components/storefront/TechnologyStorefront";
-import { PremiumStorefrontNav } from "@/components/storefront/PremiumStorefrontNav";
+import {
+  InstagramBrandIcon,
+  PremiumStorefrontNav,
+  WhatsAppIcon,
+} from "@/components/storefront/PremiumStorefrontNav";
 import { PublicPremiumSections } from "@/components/storefront/PublicPremiumSections";
 import { StoreLogoPreview } from "@/components/storefront/StoreLogoPreview";
+import { PremiumCustomerAccount } from "@/components/storefront/PremiumCustomerAccount";
 
 type StorePageLoaderData =
   | (PublicStorefrontPageData & {
@@ -156,7 +170,7 @@ export const Route = createFileRoute("/loja/$slug")({
       { property: "og:image", content: shareImage },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: `${store.name} — loja online` },
+      { property: "og:image:alt", content: `${stripEmoji(store.name)} — loja online` },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
@@ -186,6 +200,65 @@ export function EmptyState({ title, text }: { title: string; text: string }) {
         <Link to="/">Ir para o Vitrini</Link>
       </Button>
     </div>
+  );
+}
+
+function ExpandableProductDescription({
+  description,
+  expanded,
+  onToggle,
+  premium,
+}: {
+  description: string;
+  expanded: boolean;
+  onToggle: () => void;
+  premium: boolean;
+}) {
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const [needsExpansion, setNeedsExpansion] = useState(false);
+
+  useEffect(() => {
+    const text = textRef.current;
+    if (!text) return;
+
+    const measureOverflow = () => {
+      if (!expanded) setNeedsExpansion(text.scrollHeight > text.clientHeight + 1);
+    };
+
+    measureOverflow();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measureOverflow);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [description, expanded]);
+
+  return (
+    <>
+      <p
+        ref={textRef}
+        className={cn(
+          premium
+            ? "mt-1 text-[11px] leading-[1.2] text-muted-foreground"
+            : "text-xs text-muted-foreground",
+          !expanded && "line-clamp-3",
+        )}
+      >
+        {description}
+      </p>
+      {needsExpansion || expanded ? (
+        <button
+          type="button"
+          className={cn(
+            "mt-0.5 w-fit font-semibold text-[var(--store-links)] hover:underline",
+            premium ? "text-[10px] leading-tight" : "text-[11px]",
+          )}
+          aria-expanded={expanded}
+          onClick={onToggle}
+        >
+          {expanded ? "Ver menos" : "Ver descrição completa"}
+        </button>
+      ) : null}
+    </>
   );
 }
 
@@ -233,12 +306,19 @@ export function StorePage() {
   const track = useServerFn(trackStoreEvent);
   const sendOrder = useServerFn(submitOrder);
   const getDeliveryQuote = useServerFn(quoteDelivery);
+  const validateCoupon = useServerFn(validateStoreCoupon);
   const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">("delivery");
   const [deliveryQuote, setDeliveryQuote] = useState<
     { allowed: true; fee: number; cep: string } | { allowed: false; cep: string } | null
   >(null);
   const [checkingDelivery, setCheckingDelivery] = useState(false);
   const [deliveryError, setDeliveryError] = useState("");
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountPercent: number;
+  } | null>(null);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
 
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [moduleFilter, setModuleFilter] = useState<string>("all");
@@ -255,6 +335,8 @@ export function StorePage() {
   const [fashionAvailabilityFilter, setFashionAvailabilityFilter] = useState<
     "all" | "available" | "unavailable"
   >("all");
+  const [fashionFiltersOpen, setFashionFiltersOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [selected, setSelected] = useState<StorefrontProduct | null>(null);
   const [orderProduct, setOrderProduct] = useState<StorefrontProduct | null>(null);
   const [productQuantities, setProductQuantities] = useState<Record<string, number>>({});
@@ -262,9 +344,11 @@ export function StorePage() {
   const [expandedStoreDescription, setExpandedStoreDescription] = useState(false);
   const [gallery, setGallery] = useState<StorefrontProduct | null>(null);
   const [galleryIndex, setGalleryIndex] = useState(0);
+  const [cardImageIndexes, setCardImageIndexes] = useState<Record<string, number>>({});
   const [bannerIndex, setBannerIndex] = useState(0);
   const trackedStoreView = useRef<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [step, setStep] = useState<Step>("cart");
   const [paid, setPaid] = useState(false);
   const [installments, setInstallments] = useState(1);
@@ -311,6 +395,10 @@ export function StorePage() {
     .toLowerCase()
     .includes("marmit");
   const isPremiumStorefront = Boolean(data?.store.is_premium);
+  const cartItemIsCouponEligible = (item: CartItem) => {
+    const product = data?.products.find((candidate) => candidate.id === item.productId);
+    return Boolean(product?.couponEligible ?? item.couponEligible);
+  };
   const showTechnologyCatalog = shouldShowTechnologyCatalog(
     data?.store.slug,
     data?.store.theme_palette,
@@ -346,8 +434,8 @@ export function StorePage() {
   useEffect(() => {
     if (promoSlides.length < 2) return;
     const currentSlide = promoSlides[bannerIndex % promoSlides.length];
-    const durationMs =
-      Math.min(60, Math.max(2, Number(currentSlide?.duration_seconds) || 5)) * 1000;
+    const configuredDurationSeconds = Number(currentSlide?.duration_seconds) || 5;
+    const durationMs = Math.min(60, Math.max(2, configuredDurationSeconds + 2)) * 1000;
     const timer = window.setTimeout(() => {
       setBannerIndex((current) => (current + 1) % promoSlides.length);
     }, durationMs);
@@ -432,7 +520,7 @@ export function StorePage() {
               .map((node) => node.name),
             data.categories.find((category) => category.id === product.category_id)?.name ?? "",
           ].join(" ");
-          return `${product.name} ${product.description} ${nodeNames} ${product.sportsProductType ?? ""} ${product.sportsCollectionNames.join(" ")}`
+          return `${stripEmoji(product.name)} ${stripEmoji(String(product.description ?? ""))} ${nodeNames} ${product.sportsProductType ?? ""} ${product.sportsCollectionNames.join(" ")}`
             .toLocaleLowerCase("pt-BR")
             .includes(term);
         })
@@ -554,7 +642,30 @@ export function StorePage() {
   const currentQuote =
     deliveryQuote?.cep === delivery.cep.replace(/\D/g, "") ? deliveryQuote : null;
   const shippingFee = deliveryQuoteRequired ? (currentQuote?.allowed ? currentQuote.fee : 0) : 0;
-  const checkoutTotal = deliveryTotal(cart.total, shippingFee);
+  const couponEligibleSubtotal = cart.items.reduce(
+    (sum, item) => (cartItemIsCouponEligible(item) ? sum + item.unitPrice * item.quantity : sum),
+    0,
+  );
+  const couponDiscount = appliedCoupon
+    ? Number(
+        cart.items
+          .reduce(
+            (sum, item) =>
+              cartItemIsCouponEligible(item)
+                ? sum +
+                  calculateCouponLineDiscount(
+                    item.unitPrice,
+                    item.quantity,
+                    appliedCoupon.discountPercent,
+                  )
+                : sum,
+            0,
+          )
+          .toFixed(2),
+      )
+    : 0;
+  const discountedProductSubtotal = Math.max(0, Number((cart.total - couponDiscount).toFixed(2)));
+  const checkoutTotal = deliveryTotal(discountedProductSubtotal, shippingFee);
   const plans = useMemo(() => {
     if (!data?.store.allow_installments) return [];
     return installmentOptions(
@@ -589,13 +700,13 @@ export function StorePage() {
   const fashionHeroCopy = (
     <>
       <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.28em] text-white/80 sm:text-xs">
-        {store.name} · coleção premium
+        {stripEmoji(store.name)} · coleção premium
       </p>
       <h1 className="max-w-lg text-3xl font-semibold leading-[1.02] tracking-[-0.04em] sm:text-5xl lg:text-6xl">
-        {fashionHeroTitle}
+        {stripEmoji(fashionHeroTitle)}
       </h1>
       <p className="mt-4 max-w-md text-sm leading-6 text-white/85 sm:text-base">
-        {fashionHeroSubtitle}
+        {stripEmoji(fashionHeroSubtitle)}
       </p>
     </>
   );
@@ -638,14 +749,18 @@ export function StorePage() {
 
   function openQuote(product: StorefrontProduct, choices: Record<string, string>) {
     const selectedOptions = product.options
-      .map((option) => (choices[option.name] ? `${option.name}: ${choices[option.name]}` : null))
+      .map((option) =>
+        choices[option.name]
+          ? `${stripEmoji(option.name)}: ${stripEmoji(choices[option.name] ?? "")}`
+          : null,
+      )
       .filter((value): value is string => Boolean(value));
     const optionsText = selectedOptions.length
       ? ` Opções escolhidas: ${selectedOptions.join(", ")}.`
       : "";
     const message = isTechnology
-      ? `${buildTechnologyQuoteMessage(product.name)}${optionsText}`
-      : `Olá, gostaria de fazer um orçamento para ${product.name}.${optionsText} Gostaria de ver a disponibilidade para fazer este serviço!`;
+      ? `${buildTechnologyQuoteMessage(stripEmoji(product.name))}${optionsText}`
+      : `Olá, gostaria de fazer um orçamento para ${stripEmoji(product.name)}.${optionsText} Gostaria de ver a disponibilidade para fazer este serviço!`;
     window.open(whatsappLink(store.whatsapp, message), "_blank", "noopener");
   }
 
@@ -672,6 +787,46 @@ export function StorePage() {
     } finally {
       setCheckingDelivery(false);
     }
+  }
+
+  async function applyCoupon() {
+    if (!data?.store) return;
+    if (!isPremiumStorefront) {
+      toast.error("Cupons de desconto estão disponíveis apenas para lojas PRO.");
+      return;
+    }
+    if (couponEligibleSubtotal <= 0) {
+      toast.error("Nenhum produto do carrinho está habilitado para receber cupons.");
+      return;
+    }
+    if (!couponInput.trim()) {
+      toast.error("Digite o código do cupom.");
+      return;
+    }
+    setApplyingCoupon(true);
+    try {
+      const result = await validateCoupon({
+        data: { storeId: data.store.id, code: couponInput },
+      });
+      setAppliedCoupon(result);
+      setCouponInput(result.code);
+      setDeliveryQuote(null);
+      setDeliveryError("");
+      toast.success(
+        `Cupom aplicado: ${result.discountPercent}% de desconto nos produtos elegíveis.`,
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível validar este cupom.");
+    } finally {
+      setApplyingCoupon(false);
+    }
+  }
+
+  function removeCoupon() {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setDeliveryQuote(null);
+    setDeliveryError("");
   }
 
   async function lookupCep() {
@@ -717,16 +872,17 @@ export function StorePage() {
         productId: product.id,
         name: product.name,
         description: product.description,
-        unitPrice: product.price,
+        unitPrice: effectivePrice(product),
         imageUrl: product.image,
         deliveryEnabled: product.deliveryEnabled,
+        couponEligible: product.couponEligible,
         maxQuantity: product.track_stock ? product.stock : null,
       },
       quantity,
     );
     setProductQuantities((current) => ({ ...current, [product.id]: 1 }));
     void track({ data: { storeId: store.id, type: "add_to_cart", productId: product.id } });
-    toast.success(`${product.name} adicionado!`);
+    toast.success(`${stripEmoji(product.name)} adicionado!`);
   }
 
   async function handleReceiptChange(file: File | null) {
@@ -766,6 +922,12 @@ export function StorePage() {
 
   async function handleSend() {
     if (!cart.items.length) return;
+    if (appliedCoupon && couponDiscount <= 0) {
+      toast.error(
+        "O cupom não tem produtos elegíveis no carrinho. Remova-o ou altere os produtos.",
+      );
+      return;
+    }
     if (!isPizzeriaStorefront && cart.items.some((item) => item.pizza || item.addonId)) {
       toast.error(
         "O carrinho tem itens de pizzaria que não pertencem a esta loja. Limpe o carrinho e tente novamente.",
@@ -809,6 +971,7 @@ export function StorePage() {
       const order = await sendOrder({
         data: {
           storeId: store.id,
+          couponCode: appliedCoupon?.code ?? "",
           fulfillmentType: deliveryRequired ? "delivery" : "pickup",
           customerName: customer.name,
           customerWhatsapp: customer.whatsapp,
@@ -840,6 +1003,8 @@ export function StorePage() {
         items: cart.items,
         total: order.total,
         deliveryFee: order.deliveryFee,
+        couponCode: order.couponCode,
+        couponDiscount: order.couponDiscount,
         deliveryFeeToBeAgreed: manualPremiumDelivery,
         fulfillmentType: deliveryRequired ? "delivery" : "pickup",
         paid: count > 1 ? false : paid,
@@ -854,6 +1019,8 @@ export function StorePage() {
       });
       window.open(whatsappLink(store.whatsapp, message), "_blank", "noopener");
       cart.clear();
+      setAppliedCoupon(null);
+      setCouponInput("");
       setCartOpen(false);
       setStep("cart");
       setPaid(false);
@@ -924,7 +1091,7 @@ export function StorePage() {
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
               <StoreLogoPreview
                 logo={store.logo}
-                storeName={store.name}
+                storeName={stripEmoji(store.name)}
                 primaryColor={store.primary_color}
                 accentColor={store.accent_color}
                 className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-card"
@@ -932,9 +1099,9 @@ export function StorePage() {
               <a
                 href={`/s/${store.slug}`}
                 className="truncate text-sm font-bold hover:underline sm:text-base"
-                aria-label={`Ir para a loja ${store.name}`}
+                aria-label={`Ir para a loja ${stripEmoji(store.name)}`}
               >
-                {store.name}
+                {stripEmoji(store.name)}
               </a>
             </div>
             <nav
@@ -1001,6 +1168,7 @@ export function StorePage() {
               void track({ data: { storeId: store.id, type: "checkout_started" } });
             }
           }}
+          onOpenAccount={() => setAccountOpen(true)}
         />
       ) : null}
       <header
@@ -1013,16 +1181,22 @@ export function StorePage() {
             isFashionPremium && "fashion-hero__media",
           )}
           style={{
-            background: mainStorefrontBanner
-              ? `center/cover url("${mainStorefrontBanner}")`
-              : "linear-gradient(120deg, #ffffff 0%, #f8fafc 52%, #e2e8f0 150%)",
+            background:
+              isFashionPremium || mainStorefrontBanner
+                ? undefined
+                : "linear-gradient(120deg, #ffffff 0%, #f8fafc 52%, #e2e8f0 150%)",
+            backgroundImage: mainStorefrontBanner ? `url("${mainStorefrontBanner}")` : undefined,
+            backgroundColor: isFashionPremium ? store.background_color : undefined,
+            backgroundPosition: "center",
+            backgroundRepeat: "no-repeat",
+            backgroundSize: isFashionPremium ? undefined : "cover",
           }}
         >
           {!isFashionPremium && currentPromoSlide?.image_url ? (
             <img
               key={currentPromoSlide.image_url}
               src={currentPromoSlide.image_url}
-              alt={currentPromoSlide.title || `Banner ${bannerIndex + 1}`}
+              alt={stripEmoji(currentPromoSlide.title || `Banner ${bannerIndex + 1}`)}
               className="absolute inset-0 size-full object-cover"
             />
           ) : null}
@@ -1039,7 +1213,7 @@ export function StorePage() {
                       className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full border border-white/70 px-5 text-sm font-bold text-white no-underline shadow-none transition hover:-translate-y-0.5 hover:brightness-110 hover:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                       style={{ backgroundColor: store.button_color, color: "#fff" }}
                     >
-                      {fashionHeroCtaLabel}
+                      {stripEmoji(fashionHeroCtaLabel)}
                     </a>
                   </div>
                 </div>
@@ -1047,7 +1221,7 @@ export function StorePage() {
             ) : (
               <a
                 href={fashionHeroHref}
-                aria-label={`Abrir coleção: ${fashionHeroTitle}`}
+                aria-label={`Abrir coleção: ${stripEmoji(fashionHeroTitle)}`}
                 className="fashion-hero__overlay absolute inset-0 flex items-center text-white no-underline"
               >
                 <div
@@ -1071,21 +1245,23 @@ export function StorePage() {
               style={{ color: store.theme_palette?.["header"] ?? store.primary_color }}
             >
               <div>
-                <p className="text-2xl font-black uppercase sm:text-4xl">{heroContent.title}</p>
+                <p className="text-2xl font-black uppercase sm:text-4xl">
+                  {stripEmoji(heroContent.title)}
+                </p>
                 <p
                   className="mt-1 text-sm sm:text-base"
                   style={{
                     color: store.theme_palette?.["text_secondary"] ?? store.secondary_color,
                   }}
                 >
-                  {heroContent.subtitle}
+                  {stripEmoji(heroContent.subtitle)}
                 </p>
                 <a
                   href={heroContent.cta_href || "#produtos"}
                   className="mt-3 inline-flex rounded-full px-4 py-2 text-xs font-bold"
                   style={{ backgroundColor: store.button_color }}
                 >
-                  {heroContent.cta_label}
+                  {stripEmoji(heroContent.cta_label)}
                 </a>
               </div>
             </div>
@@ -1146,125 +1322,86 @@ export function StorePage() {
           ) : null}
         </div>
         <div className={cn("mx-auto px-4", storefrontWidth)}>
-          <div
-            id={isTechnology ? undefined : "contato"}
-            className={cn(
-              "surface vitrini-glow mt-4 flex items-start gap-4 p-4 sm:p-5",
-              isFashionPremium && "fashion-brand-card",
-            )}
-          >
-            <StoreLogoPreview
-              logo={store.logo}
-              storeName={store.name}
-              primaryColor={store.primary_color}
-              accentColor={store.accent_color}
-              className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-card text-2xl font-bold text-white sm:size-20"
-            />
-            <div className="min-w-0 flex-1">
-              <p
-                className="mb-1 text-[10px] font-bold uppercase tracking-[0.22em]"
-                style={{ color: store.accent_color }}
-              >
-                VITRINI • LOJA ONLINE
-              </p>
-              <h1 className="truncate text-xl font-bold sm:text-2xl">
-                <a href={`/s/${store.slug}`} className="hover:underline">
-                  {store.name}
-                </a>
-              </h1>
-              <p
-                className={cn(
-                  "mt-1 text-sm text-muted-foreground",
-                  !expandedStoreDescription && !isFashionPremium && "line-clamp-3",
-                )}
-              >
-                {isTechnology ? TECHNOLOGY_STOREFRONT_DESCRIPTION : store.description}
-              </p>
-              {!isFashionPremium &&
-              (isTechnology ? TECHNOLOGY_STOREFRONT_DESCRIPTION : store.description).length >
-                260 ? (
-                <button
-                  type="button"
-                  className="mt-0.5 w-fit text-xs font-semibold text-[var(--store-links)] hover:underline"
-                  aria-expanded={expandedStoreDescription}
-                  onClick={() => setExpandedStoreDescription((current) => !current)}
+          {!isFashionPremium ? (
+            <div
+              id={isTechnology ? undefined : "contato"}
+              className="surface vitrini-glow mt-4 flex items-start gap-4 p-4 sm:p-5"
+            >
+              <StoreLogoPreview
+                logo={store.logo}
+                storeName={stripEmoji(store.name)}
+                primaryColor={store.primary_color}
+                accentColor={store.accent_color}
+                className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-card text-2xl font-bold text-white sm:size-20"
+              />
+              <div className="min-w-0 flex-1">
+                <p
+                  className="mb-1 text-[10px] font-bold uppercase tracking-[0.22em]"
+                  style={{ color: store.accent_color }}
                 >
-                  {expandedStoreDescription ? "Ver menos" : "Ver descrição completa"}
-                </button>
-              ) : null}
-              <div className="mt-2 flex flex-wrap gap-2">
-                <a
-                  href={whatsappLink(store.whatsapp, `Olá, ${store.seller_name || store.name}!`)}
-                  target="_blank"
-                  rel="noopener"
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white"
-                  style={{ backgroundColor: store.button_color }}
-                >
-                  <MessageCircle className="size-3.5" /> WhatsApp
-                </a>
-                {instagramHref(store.instagram) ? (
-                  <a
-                    href={instagramHref(store.instagram) ?? undefined}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium"
-                    style={{ borderColor: store.accent_color, color: store.secondary_color }}
-                  >
-                    <Instagram className="size-3.5" /> Instagram
+                  VITRINI • LOJA ONLINE
+                </p>
+                <h1 className="truncate text-xl font-bold sm:text-2xl">
+                  <a href={`/s/${store.slug}`} className="hover:underline">
+                    {stripEmoji(store.name)}
                   </a>
-                ) : null}
-                <button
-                  type="button"
-                  title="Compartilhar essa loja"
-                  aria-label={`Compartilhar essa loja: ${store.name}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                  style={{ borderColor: store.accent_color, color: store.secondary_color }}
-                  onClick={async () => {
-                    const url = new URL(`/s/${store.slug}`, window.location.origin).toString();
-                    const text = `Conheça a loja ${store.name} na Vitrini.`;
-                    try {
-                      if (navigator.share) {
-                        await navigator.share({ title: store.name, text, url });
-                      } else if (navigator.clipboard?.writeText) {
-                        await navigator.clipboard.writeText(url);
-                        toast.success("Link público da loja copiado.");
-                      } else {
-                        window.prompt("Copie o link público da loja:", url);
-                      }
-                    } catch (error) {
-                      if (error instanceof Error && error.name === "AbortError") return;
-                      toast.error("Não foi possível compartilhar o link da loja.");
-                    }
-                  }}
+                </h1>
+                <p
+                  className={cn(
+                    "mt-1 text-sm text-muted-foreground",
+                    !expandedStoreDescription && "line-clamp-3",
+                  )}
                 >
-                  <Share2 className="size-3.5" aria-hidden="true" /> Compartilhar
-                </button>
+                  {isTechnology
+                    ? TECHNOLOGY_STOREFRONT_DESCRIPTION
+                    : stripEmoji(String(store.description ?? ""))}
+                </p>
+                {(isTechnology ? TECHNOLOGY_STOREFRONT_DESCRIPTION : store.description).length >
+                260 ? (
+                  <button
+                    type="button"
+                    className="mt-0.5 w-fit text-xs font-semibold text-[var(--store-links)] hover:underline"
+                    aria-expanded={expandedStoreDescription}
+                    onClick={() => setExpandedStoreDescription((current) => !current)}
+                  >
+                    {expandedStoreDescription ? "Ver menos" : "Ver descrição completa"}
+                  </button>
+                ) : null}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <a
+                    href={whatsappLink(
+                      store.whatsapp,
+                      `Olá, ${stripEmoji(store.seller_name || store.name)}!`,
+                    )}
+                    target="_blank"
+                    rel="noopener"
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white"
+                    style={{ backgroundColor: store.button_color }}
+                  >
+                    <MessageCircle className="size-3.5" /> WhatsApp
+                  </a>
+                  {instagramHref(store.instagram) ? (
+                    <a
+                      href={instagramHref(store.instagram) ?? undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium"
+                      style={{ borderColor: store.accent_color, color: store.secondary_color }}
+                    >
+                      <Instagram className="size-3.5" /> Instagram
+                    </a>
+                  ) : null}
+                </div>
               </div>
             </div>
-          </div>
-          {store.welcome_message ? (
+          ) : null}
+          {!isFashionPremium && store.welcome_message ? (
             <p
               className="mt-3 text-center text-sm"
               style={{ color: store.theme_palette?.["text_secondary"] ?? store.secondary_color }}
             >
               {store.welcome_message}
             </p>
-          ) : null}
-          {isFashionPremium ? (
-            <div className="fashion-trust-strip mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div>
-                <ShieldCheck className="size-4" aria-hidden="true" />
-                <span>Compra segura pelo WhatsApp</span>
-              </div>
-              <div>
-                <Truck className="size-4" aria-hidden="true" />
-                <span>{data.deliveryAvailable ? "Entrega e retirada" : "Retirada na loja"}</span>
-              </div>
-              <div>
-                <Heart className="size-4" aria-hidden="true" />
-                <span>Atendimento próximo e personalizado</span>
-              </div>
-            </div>
           ) : null}
         </div>
       </header>
@@ -1281,12 +1418,39 @@ export function StorePage() {
           isFashionPremium && "fashion-search-wrap",
         )}
       >
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar produto, serviço ou categoria..."
-          aria-label="Buscar na loja"
-        />
+        {isFashionPremium ? (
+          <div className="flex flex-col items-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-8 rounded-full"
+              aria-label={searchOpen ? "Fechar busca" : "Abrir busca"}
+              aria-expanded={searchOpen}
+              title={searchOpen ? "Fechar busca" : "Buscar na loja"}
+              onClick={() => setSearchOpen((current) => !current)}
+            >
+              <Search className="size-4" aria-hidden="true" />
+            </Button>
+            {searchOpen ? (
+              <Input
+                autoFocus
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar produto, serviço ou categoria..."
+                aria-label="Buscar na loja"
+                className="mt-2 w-full"
+              />
+            ) : null}
+          </div>
+        ) : (
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Buscar produto, serviço ou categoria..."
+            aria-label="Buscar na loja"
+          />
+        )}
       </div>
       {data.sports.collections.length ? (
         <section className={cn("mx-auto mt-4 px-4", storefrontWidth)}>
@@ -1298,13 +1462,16 @@ export function StorePage() {
                   key={collection.id}
                   type="button"
                   className="surface min-w-48 overflow-hidden text-left"
-                  onClick={() => setSearch(collection.name)}
+                  onClick={() => {
+                    setSearch(collection.name);
+                    if (isFashionPremium) setSearchOpen(true);
+                  }}
                 >
                   {collection.image_url ? (
                     <img src={collection.image_url} alt="" className="h-20 w-full object-cover" />
                   ) : null}
                   <span className="block px-3 py-2 text-sm font-semibold">
-                    🏷️ {collection.name}
+                    {stripEmoji(collection.name)}
                   </span>
                 </button>
               ))}
@@ -1312,7 +1479,13 @@ export function StorePage() {
         </section>
       ) : null}
 
-      <main className={cn("mx-auto mt-5 space-y-5 px-4", storefrontWidth)}>
+      <main
+        className={cn(
+          "mx-auto mt-5 space-y-5 px-4",
+          isFashionPremium && "px-2 sm:px-4",
+          storefrontWidth,
+        )}
+      >
         {isPizzeriaStorefront && data.pizzeria ? (
           <PizzeriaBuilder
             menu={data.pizzeria}
@@ -1320,13 +1493,13 @@ export function StorePage() {
             onAdd={(item) => {
               cart.add(item, 1);
               void track({ data: { storeId: store.id, type: "add_to_cart" } });
-              toast.success(`${item.name} adicionado!`);
+              toast.success(`${stripEmoji(item.name)} adicionado!`);
             }}
           />
         ) : null}
         {!isPremium && data.products.some((product) => product.is_featured) ? (
           <StorefrontShelf
-            title="⭐ Destaques"
+            title="Destaques"
             products={data.products.filter((product) => product.is_featured).slice(0, 6)}
             onSelect={setSelected}
           />
@@ -1336,7 +1509,7 @@ export function StorePage() {
           product.module === "joias" ? product.jewelryIsNewRelease : product.sportsIsNewRelease,
         ) ? (
           <StorefrontShelf
-            title="🆕 Novidades"
+            title="Novidades"
             products={data.products
               .filter((product) =>
                 product.module === "joias"
@@ -1354,7 +1527,7 @@ export function StorePage() {
             : product.sportsOfferActive,
         ) ? (
           <StorefrontShelf
-            title="🔥 Ofertas"
+            title="Ofertas"
             products={data.products
               .filter((product) =>
                 product.module === "joias"
@@ -1379,7 +1552,7 @@ export function StorePage() {
                   {isFashionPremium ? "Explore por estilo" : "Navegue"}
                 </p>
                 <h2 className="mt-1 text-sm font-bold">
-                  {isFashionPremium ? "Coleções" : isPremium ? "Categorias" : "📂 Categorias"}
+                  {isFashionPremium ? "Coleções" : "Categorias"}
                 </h2>
               </div>
               <span className="text-xs text-muted-foreground">
@@ -1433,7 +1606,7 @@ export function StorePage() {
                       />
                     ) : null;
                   })()}
-                  {category.name}
+                  {stripEmoji(category.name)}
                 </button>
               ))}
             </div>
@@ -1488,19 +1661,19 @@ export function StorePage() {
           {moduleFilter === "marmitaria" ? (
             <>
               <CategoryChip
-                label="🍱 Todas"
+                label="Todas"
                 active={mealFilter === "all"}
                 onClick={() => setMealFilter("all")}
                 color={store.primary_color}
               />
               <CategoryChip
-                label="☀️ Almoço"
+                label="Almoço"
                 active={mealFilter === "lunch"}
                 onClick={() => setMealFilter("lunch")}
                 color={store.primary_color}
               />
               <CategoryChip
-                label="🌙 Janta"
+                label="Janta"
                 active={mealFilter === "dinner"}
                 onClick={() => setMealFilter("dinner")}
                 color={store.primary_color}
@@ -1519,7 +1692,7 @@ export function StorePage() {
           (moduleFilter === "all" || moduleFilter === "roupas_esportivas") ? (
             <>
               <CategoryChip
-                label={data.sports.settings?.name ?? "Esportes"}
+                label={stripEmoji(data.sports.settings?.name ?? "Esportes")}
                 active={activeSportsNode === "all"}
                 onClick={() => setActiveSportsNode("all")}
                 color={data.sports.settings?.secondary_color ?? store.primary_color}
@@ -1529,7 +1702,7 @@ export function StorePage() {
                 .map((node) => (
                   <CategoryChip
                     key={node.id}
-                    label={node.name}
+                    label={stripEmoji(node.name)}
                     active={activeSportsNode === node.id}
                     onClick={() => setActiveSportsNode(node.id)}
                     color={
@@ -1544,7 +1717,7 @@ export function StorePage() {
                 .map((node) => (
                   <CategoryChip
                     key={node.id}
-                    label={node.name}
+                    label={stripEmoji(node.name)}
                     active={activeSportsNode === node.id}
                     onClick={() => setActiveSportsNode(node.id)}
                     color={
@@ -1574,7 +1747,7 @@ export function StorePage() {
             p.module === "joias" ? p.jewelryIsNewRelease : p.sportsIsNewRelease,
           ) ? (
             <CategoryChip
-              label="🆕 Lançamentos"
+              label="Lançamentos"
               active={activeCategory === "new-releases"}
               onClick={() => setActiveCategory("new-releases")}
               color={store.primary_color}
@@ -1586,7 +1759,7 @@ export function StorePage() {
               : p.sportsOfferActive,
           ) ? (
             <CategoryChip
-              label="🔥 Ofertas"
+              label="Ofertas"
               active={activeCategory === "offers"}
               onClick={() => setActiveCategory("offers")}
               color={store.primary_color}
@@ -1594,7 +1767,7 @@ export function StorePage() {
           ) : null}
           {data.products.some((p) => p.sportsIsRetro) ? (
             <CategoryChip
-              label="🕰️ Retrô"
+              label="Retrô"
               active={activeCategory === "retro"}
               onClick={() => setActiveCategory("retro")}
               color={store.primary_color}
@@ -1603,7 +1776,7 @@ export function StorePage() {
           {availableSportsTypes.map((type) => (
             <CategoryChip
               key={`type-${type}`}
-              label={type}
+              label={stripEmoji(type)}
               active={sportsTypeFilter === type}
               onClick={() => setSportsTypeFilter(type)}
               color={data.sports.settings?.primary_color ?? store.primary_color}
@@ -1620,7 +1793,7 @@ export function StorePage() {
           {availableSportsAudiences.map((audience) => (
             <CategoryChip
               key={`audience-${audience}`}
-              label={audience}
+              label={stripEmoji(audience)}
               active={sportsAudienceFilter === audience}
               onClick={() => setSportsAudienceFilter(audience)}
               color={data.sports.settings?.secondary_color ?? store.primary_color}
@@ -1637,7 +1810,7 @@ export function StorePage() {
           {availableCollections.map((collection) => (
             <CategoryChip
               key={`collection-${collection.id}`}
-              label={collection.name}
+              label={stripEmoji(collection.name)}
               active={collectionFilter === collection.name}
               onClick={() => setCollectionFilter(collection.name)}
               color={data.sports.settings?.secondary_color ?? store.primary_color}
@@ -1663,7 +1836,7 @@ export function StorePage() {
                 .map((c) => (
                   <CategoryChip
                     key={c.id}
-                    label={c.name}
+                    label={stripEmoji(c.name)}
                     active={activeCategory === c.id}
                     onClick={() => {
                       setModuleFilter("all");
@@ -1700,136 +1873,183 @@ export function StorePage() {
             aria-labelledby="fashion-filters-title"
             className={cn(
               "mb-5 rounded-2xl border bg-card p-3 shadow-sm sm:p-4",
-              isFashionPremium && "fashion-filters",
+              isFashionPremium &&
+                "fashion-filters mb-2 border-0 bg-transparent p-0 shadow-none sm:p-0",
             )}
           >
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 id="fashion-filters-title" className="text-sm font-semibold">
+            <div
+              className={cn(
+                "flex items-center justify-between gap-3",
+                !isFashionPremium && "mb-3",
+                isFashionPremium && "justify-end",
+              )}
+            >
+              <h2
+                id="fashion-filters-title"
+                className={cn("text-sm font-semibold", isFashionPremium && "sr-only")}
+              >
                 Filtrar produtos
               </h2>
-              {hasActiveFashionFilters ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setFashionSizeFilter("");
-                    setFashionColorFilter("");
-                    setFashionMinPrice("");
-                    setFashionMaxPrice("");
-                    setFashionAvailabilityFilter("all");
-                  }}
-                >
-                  Limpar filtros
-                </Button>
-              ) : null}
+              <div className="flex items-center gap-1">
+                {hasActiveFashionFilters ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2 text-xs"
+                    onClick={() => {
+                      setFashionSizeFilter("");
+                      setFashionColorFilter("");
+                      setFashionMinPrice("");
+                      setFashionMaxPrice("");
+                      setFashionAvailabilityFilter("all");
+                    }}
+                  >
+                    Limpar
+                  </Button>
+                ) : null}
+                {isFashionPremium ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1.5 rounded-full px-2 text-[11px]"
+                    aria-expanded={fashionFiltersOpen}
+                    aria-controls="fashion-filter-fields"
+                    onClick={() => setFashionFiltersOpen((current) => !current)}
+                  >
+                    <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                    {fashionFiltersOpen ? "Ocultar" : "Filtros"}
+                    {hasActiveFashionFilters ? " · ativos" : ""}
+                  </Button>
+                ) : null}
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {fashionFilterOptions.sizes.length > 1 ? (
-                <div className="space-y-1.5">
-                  <label htmlFor="fashion-size-filter" className="text-xs font-medium">
-                    Tamanho
-                  </label>
-                  <select
-                    id="fashion-size-filter"
-                    value={fashionSizeFilter}
-                    onChange={(event) => setFashionSizeFilter(event.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    <option value="">Todos os tamanhos</option>
-                    {fashionFilterOptions.sizes.map((size) => (
-                      <option key={size} value={size}>
-                        {size}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-              {fashionFilterOptions.colors.length > 1 ? (
-                <div className="space-y-1.5">
-                  <label htmlFor="fashion-color-filter" className="text-xs font-medium">
-                    Cor
-                  </label>
-                  <select
-                    id="fashion-color-filter"
-                    value={fashionColorFilter}
-                    onChange={(event) => setFashionColorFilter(event.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    <option value="">Todas as cores</option>
-                    {fashionFilterOptions.colors.map((color) => (
-                      <option key={color} value={color}>
-                        {color}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-              {fashionFilterOptions.priceRange ? (
-                <fieldset className="col-span-2 space-y-1.5">
-                  <legend className="text-xs font-medium">Faixa de preço</legend>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="space-y-1 text-xs text-muted-foreground">
-                      De
-                      <Input
-                        type="number"
-                        min={fashionFilterOptions.priceRange.min}
-                        max={fashionFilterOptions.priceRange.max}
-                        step="0.01"
-                        inputMode="decimal"
-                        aria-label="Preço mínimo"
-                        value={fashionMinPrice}
-                        placeholder={String(fashionFilterOptions.priceRange.min)}
-                        onChange={(event) => setFashionMinPrice(event.target.value)}
-                      />
+            {(!isFashionPremium || fashionFiltersOpen) && (
+              <div
+                id="fashion-filter-fields"
+                className={cn(
+                  "grid grid-cols-2 gap-3",
+                  isFashionPremium && "mt-2 gap-2 lg:grid-cols-4",
+                )}
+              >
+                {fashionFilterOptions.sizes.length > 1 ? (
+                  <div className="space-y-1.5">
+                    <label htmlFor="fashion-size-filter" className="text-xs font-medium">
+                      Tamanho
                     </label>
-                    <label className="space-y-1 text-xs text-muted-foreground">
-                      Até
-                      <Input
-                        type="number"
-                        min={fashionFilterOptions.priceRange.min}
-                        max={fashionFilterOptions.priceRange.max}
-                        step="0.01"
-                        inputMode="decimal"
-                        aria-label="Preço máximo"
-                        value={fashionMaxPrice}
-                        placeholder={String(fashionFilterOptions.priceRange.max)}
-                        onChange={(event) => setFashionMaxPrice(event.target.value)}
-                      />
-                    </label>
+                    <select
+                      id="fashion-size-filter"
+                      value={fashionSizeFilter}
+                      onChange={(event) => setFashionSizeFilter(event.target.value)}
+                      className={cn(
+                        "h-10 w-full rounded-md border border-input bg-background px-3 text-sm",
+                        isFashionPremium && "h-9 px-2 text-xs",
+                      )}
+                    >
+                      <option value="">Todos os tamanhos</option>
+                      {fashionFilterOptions.sizes.map((size) => (
+                        <option key={size} value={size}>
+                          {size}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                </fieldset>
-              ) : null}
-              {fashionFilterOptions.hasAvailabilityFilter ? (
-                <div className="space-y-1.5">
-                  <label htmlFor="fashion-availability-filter" className="text-xs font-medium">
-                    Disponibilidade
-                  </label>
-                  <select
-                    id="fashion-availability-filter"
-                    value={fashionAvailabilityFilter}
-                    onChange={(event) =>
-                      setFashionAvailabilityFilter(
-                        event.target.value as "all" | "available" | "unavailable",
-                      )
-                    }
-                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    <option value="all">Todas</option>
-                    <option value="available">Em estoque</option>
-                    <option value="unavailable">Esgotados ou indisponíveis</option>
-                  </select>
-                </div>
-              ) : null}
-            </div>
+                ) : null}
+                {fashionFilterOptions.colors.length > 1 ? (
+                  <div className="space-y-1.5">
+                    <label htmlFor="fashion-color-filter" className="text-xs font-medium">
+                      Cor
+                    </label>
+                    <select
+                      id="fashion-color-filter"
+                      value={fashionColorFilter}
+                      onChange={(event) => setFashionColorFilter(event.target.value)}
+                      className={cn(
+                        "h-10 w-full rounded-md border border-input bg-background px-3 text-sm",
+                        isFashionPremium && "h-9 px-2 text-xs",
+                      )}
+                    >
+                      <option value="">Todas as cores</option>
+                      {fashionFilterOptions.colors.map((color) => (
+                        <option key={color} value={color}>
+                          {color}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+                {fashionFilterOptions.priceRange ? (
+                  <fieldset className="col-span-2 space-y-1.5">
+                    <legend className="text-xs font-medium">Faixa de preço</legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="space-y-1 text-xs text-muted-foreground">
+                        De
+                        <Input
+                          className={isFashionPremium ? "h-9" : undefined}
+                          type="number"
+                          min={fashionFilterOptions.priceRange.min}
+                          max={fashionFilterOptions.priceRange.max}
+                          step="0.01"
+                          inputMode="decimal"
+                          aria-label="Preço mínimo"
+                          value={fashionMinPrice}
+                          placeholder={String(fashionFilterOptions.priceRange.min)}
+                          onChange={(event) => setFashionMinPrice(event.target.value)}
+                        />
+                      </label>
+                      <label className="space-y-1 text-xs text-muted-foreground">
+                        Até
+                        <Input
+                          className={isFashionPremium ? "h-9" : undefined}
+                          type="number"
+                          min={fashionFilterOptions.priceRange.min}
+                          max={fashionFilterOptions.priceRange.max}
+                          step="0.01"
+                          inputMode="decimal"
+                          aria-label="Preço máximo"
+                          value={fashionMaxPrice}
+                          placeholder={String(fashionFilterOptions.priceRange.max)}
+                          onChange={(event) => setFashionMaxPrice(event.target.value)}
+                        />
+                      </label>
+                    </div>
+                  </fieldset>
+                ) : null}
+                {fashionFilterOptions.hasAvailabilityFilter ? (
+                  <div className="space-y-1.5">
+                    <label htmlFor="fashion-availability-filter" className="text-xs font-medium">
+                      Disponibilidade
+                    </label>
+                    <select
+                      id="fashion-availability-filter"
+                      value={fashionAvailabilityFilter}
+                      onChange={(event) =>
+                        setFashionAvailabilityFilter(
+                          event.target.value as "all" | "available" | "unavailable",
+                        )
+                      }
+                      className={cn(
+                        "h-10 w-full rounded-md border border-input bg-background px-3 text-sm",
+                        isFashionPremium && "h-9 px-2 text-xs",
+                      )}
+                    >
+                      <option value="all">Todas</option>
+                      <option value="available">Em estoque</option>
+                      <option value="unavailable">Esgotados ou indisponíveis</option>
+                    </select>
+                  </div>
+                ) : null}
+              </div>
+            )}
           </section>
         ) : null}
         {selected ? (
           <ProductDetail
             product={selected}
-            categoryName={
-              data.categories.find((category) => category.id === selected.category_id)?.name ?? ""
-            }
+            categoryName={stripEmoji(
+              data.categories.find((category) => category.id === selected.category_id)?.name ?? "",
+            )}
             color={data.sports.settings?.primary_color ?? store.primary_color}
             isPremium={isPremium}
             onBack={() => setSelected(null)}
@@ -1892,11 +2112,21 @@ export function StorePage() {
             className={cn(
               "grid gap-3 sm:grid-cols-2",
               isTechnology && "lg:grid-cols-3",
-              isFashionStorefront && "grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4",
+              isFashionStorefront && "grid-cols-2 gap-1 sm:grid-cols-3 sm:gap-2 xl:grid-cols-4",
             )}
           >
             {visibleProducts.map((product) => {
               const status = statusOf(product);
+              const cardImages = product.images.length
+                ? product.images
+                : product.image
+                  ? [product.image]
+                  : [];
+              const cardImageIndex = Math.min(
+                cardImageIndexes[product.id] ?? 0,
+                Math.max(cardImages.length - 1, 0),
+              );
+              const cardImage = cardImages[cardImageIndex] ?? product.image;
               return (
                 <article
                   key={product.id}
@@ -1906,21 +2136,37 @@ export function StorePage() {
                     isFashionPremium && "fashion-product-card",
                   )}
                 >
-                  <button
-                    type="button"
-                    aria-label={`Ver fotos de ${product.name}`}
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Ver fotos de ${stripEmoji(product.name)}`}
                     className={cn(
-                      "relative shrink-0 overflow-hidden bg-muted",
+                      "group/photo relative shrink-0 overflow-hidden bg-muted",
                       isFashionStorefront
-                        ? "fashion-product-card__media aspect-[4/5] w-full rounded-none"
+                        ? "fashion-product-card__media aspect-[2/3] w-full rounded-none"
                         : "size-24 rounded-xl sm:size-28",
                     )}
                     onClick={() => setSelected(product)}
+                    onMouseEnter={() => {
+                      if (isFashionPremium && cardImages.length > 1) {
+                        setCardImageIndexes((current) => ({
+                          ...current,
+                          [product.id]: (cardImageIndex + 1) % cardImages.length,
+                        }));
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setSelected(product);
+                      }
+                    }}
                   >
-                    {product.image ? (
+                    {cardImage ? (
                       <img
-                        src={product.image}
-                        alt={product.name}
+                        key={cardImage}
+                        src={cardImage}
+                        alt={stripEmoji(product.name)}
                         loading="lazy"
                         className="size-full object-cover transition duration-500 group-hover:scale-105"
                       />
@@ -1929,12 +2175,45 @@ export function StorePage() {
                         <ShoppingBag className="size-6" />
                       </div>
                     )}
+                    {isFashionPremium && cardImages.length > 1 ? (
+                      <>
+                        <button
+                          type="button"
+                          aria-label={`Foto anterior de ${stripEmoji(product.name)}`}
+                          className="absolute left-2 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/20 text-white opacity-0 shadow-sm backdrop-blur-sm transition hover:bg-black/40 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white group-hover/photo:opacity-100"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setCardImageIndexes((current) => ({
+                              ...current,
+                              [product.id]:
+                                (cardImageIndex - 1 + cardImages.length) % cardImages.length,
+                            }));
+                          }}
+                        >
+                          <ChevronLeft className="size-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Próxima foto de ${stripEmoji(product.name)}`}
+                          className="absolute right-2 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/20 text-white opacity-0 shadow-sm backdrop-blur-sm transition hover:bg-black/40 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white group-hover/photo:opacity-100"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setCardImageIndexes((current) => ({
+                              ...current,
+                              [product.id]: (cardImageIndex + 1) % cardImages.length,
+                            }));
+                          }}
+                        >
+                          <ChevronRight className="size-4" aria-hidden="true" />
+                        </button>
+                      </>
+                    ) : null}
                     {product.images.length > 1 ? (
                       <span className="absolute bottom-1 right-1 rounded bg-background/90 px-1 text-[10px] font-semibold">
                         {product.images.length} fotos
                       </span>
                     ) : null}
-                  </button>
+                  </div>
                   <div
                     className={cn(
                       "flex min-w-0 flex-1 flex-col",
@@ -1942,37 +2221,29 @@ export function StorePage() {
                       isFashionPremium && "fashion-product-card__body",
                     )}
                   >
-                    <h2 className="font-semibold leading-tight sm:text-lg">{product.name}</h2>
+                    <h2 className="font-semibold leading-tight sm:text-lg">
+                      {stripEmoji(product.name)}
+                    </h2>
                     {product.brand || product.model || product.collection ? (
                       <p className="text-[11px] text-muted-foreground">
-                        {[product.brand, product.model, product.collection]
-                          .filter(Boolean)
-                          .join(" · ")}
+                        {stripEmoji(
+                          [product.brand, product.model, product.collection]
+                            .filter(Boolean)
+                            .join(" · "),
+                        )}
                       </p>
                     ) : null}
-                    <p
-                      className={cn(
-                        "mt-1 text-xs leading-5 text-muted-foreground",
-                        !expandedDescriptions[product.id] && "line-clamp-3",
-                      )}
-                    >
-                      {product.description}
-                    </p>
-                    {product.description.trim() ? (
-                      <button
-                        type="button"
-                        className="mt-0.5 w-fit text-[11px] font-semibold text-[var(--store-links)] hover:underline"
-                        aria-expanded={Boolean(expandedDescriptions[product.id])}
-                        onClick={() =>
-                          setExpandedDescriptions((current) => ({
-                            ...current,
-                            [product.id]: !current[product.id],
-                          }))
-                        }
-                      >
-                        {expandedDescriptions[product.id] ? "Ver menos" : "Ver descrição completa"}
-                      </button>
-                    ) : null}
+                    <ExpandableProductDescription
+                      description={stripEmoji(String(product.description ?? ""))}
+                      expanded={Boolean(expandedDescriptions[product.id])}
+                      premium={isFashionPremium}
+                      onToggle={() =>
+                        setExpandedDescriptions((current) => ({
+                          ...current,
+                          [product.id]: !current[product.id],
+                        }))
+                      }
+                    />
                     <div
                       className={cn(
                         "mt-3 flex flex-wrap items-center gap-2",
@@ -2011,6 +2282,21 @@ export function StorePage() {
                             )}
                           </span>
                         </>
+                      ) : product.originalPrice !== null &&
+                        product.originalPrice > product.price ? (
+                        <>
+                          <span className="text-xs text-muted-foreground line-through">
+                            {brl(product.originalPrice)}
+                          </span>
+                          <span
+                            className="text-base font-bold"
+                            style={{
+                              color: store.theme_palette?.["prices"] ?? store.primary_color,
+                            }}
+                          >
+                            {storefrontPrice(product.price, product.showPriceFrom)}
+                          </span>
+                        </>
                       ) : (
                         <span
                           className="text-base font-bold"
@@ -2031,14 +2317,14 @@ export function StorePage() {
                           ? product.jewelryIsNewRelease
                           : product.sportsIsNewRelease
                       ) ? (
-                        <Badge variant="secondary">🆕 Lançamento</Badge>
+                        <Badge variant="secondary">Lançamento</Badge>
                       ) : null}
                       {status === "last" ? <Badge variant="secondary">Última unidade</Badge> : null}
                       {status === "ok" && product.track_stock ? (
                         <Badge variant="secondary">{stockOf(product)} unidades disponíveis</Badge>
                       ) : null}
                       {status === "sold_out_with_order" ? (
-                        <Badge variant="secondary">📦 Disponível para encomenda</Badge>
+                        <Badge variant="secondary">Disponível para encomenda</Badge>
                       ) : null}
                       {status === "sold_out" || status === "unavailable" ? (
                         <Badge variant="outline">Esgotado</Badge>
@@ -2090,11 +2376,11 @@ export function StorePage() {
                           {!isPremium || product.quantityEnabled ? (
                             <>
                               <label className="sr-only" htmlFor={`quantity-${product.id}`}>
-                                Quantidade de {product.name}
+                                Quantidade de {stripEmoji(product.name)}
                               </label>
                               <select
                                 id={`quantity-${product.id}`}
-                                aria-label={`Quantidade de ${product.name}`}
+                                aria-label={`Quantidade de ${stripEmoji(product.name)}`}
                                 value={productQuantities[product.id] ?? 1}
                                 onChange={(event) =>
                                   setProductQuantities((current) => ({
@@ -2235,7 +2521,7 @@ export function StorePage() {
             )}
           >
             <div>
-              <p className="text-lg font-semibold">{store.name}</p>
+              <p className="text-lg font-semibold">{stripEmoji(store.name)}</p>
               <p className="mt-2 max-w-sm text-sm leading-6 opacity-75">
                 Uma seleção especial para vestir seus dias com personalidade e cuidado.
               </p>
@@ -2246,7 +2532,10 @@ export function StorePage() {
               </p>
               <a
                 className="mt-3 inline-flex items-center gap-2 text-sm font-semibold hover:underline"
-                href={whatsappLink(store.whatsapp, `Olá, ${store.seller_name || store.name}!`)}
+                href={whatsappLink(
+                  store.whatsapp,
+                  `Olá, ${stripEmoji(store.seller_name || store.name)}!`,
+                )}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -2267,6 +2556,23 @@ export function StorePage() {
                 </a>
               </div>
             </div>
+            <div
+              id="contato"
+              className="fashion-trust-strip grid grid-cols-1 gap-2 px-4 pb-8 sm:grid-cols-3 sm:px-6"
+            >
+              <div>
+                <ShieldCheck className="size-4" aria-hidden="true" />
+                <span>Compra segura pelo WhatsApp</span>
+              </div>
+              <div>
+                <Truck className="size-4" aria-hidden="true" />
+                <span>{data.deliveryAvailable ? "Entrega e retirada" : "Retirada na loja"}</span>
+              </div>
+              <div>
+                <Heart className="size-4" aria-hidden="true" />
+                <span>Atendimento próximo e personalizado</span>
+              </div>
+            </div>
           </div>
           <div className="border-t border-current/10 px-4 py-4 text-center text-xs opacity-60">
             Pagamento realizado diretamente para o vendedor via Pix · Vitrini
@@ -2280,6 +2586,29 @@ export function StorePage() {
           hasCart={cart.count > 0}
           digitalProducts={data.digitalProducts}
         />
+      ) : null}
+
+      {isPremium ? (
+        <PremiumCustomerAccount store={store} open={accountOpen} onOpenChange={setAccountOpen} />
+      ) : null}
+
+      {isFashionPremium && store.whatsapp ? (
+        <a
+          href={whatsappLink(
+            store.whatsapp,
+            `Olá, ${stripEmoji(store.seller_name || store.name)}!`,
+          )}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Falar com a loja pelo WhatsApp"
+          title="Falar pelo WhatsApp"
+          className={cn(
+            "fixed right-4 z-40 flex size-14 items-center justify-center rounded-full bg-white p-1 shadow-[0_8px_24px_rgb(37_211_102_/_35%)] ring-2 ring-white transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#25D366]/40",
+            cart.count > 0 ? "bottom-30" : "bottom-9",
+          )}
+        >
+          <WhatsAppIcon className="size-full" />
+        </a>
       ) : null}
 
       {cart.count > 0 ? (
@@ -2418,9 +2747,11 @@ export function StorePage() {
               cart.items.map((item) => (
                 <div key={item.key} className="flex items-center gap-3 rounded-lg border p-3">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{item.name}</p>
+                    <p className="truncate text-sm font-medium">{stripEmoji(item.name)}</p>
                     {item.variantLabel ? (
-                      <p className="text-xs text-muted-foreground">{item.variantLabel}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {stripEmoji(item.variantLabel)}
+                      </p>
                     ) : null}
                     <p className="text-xs text-muted-foreground">
                       {brl(item.unitPrice)} · subtotal {brl(item.unitPrice * item.quantity)}
@@ -2432,7 +2763,7 @@ export function StorePage() {
                         size="icon"
                         variant="outline"
                         className="size-8"
-                        aria-label={`Diminuir quantidade de ${item.name}`}
+                        aria-label={`Diminuir quantidade de ${stripEmoji(item.name)}`}
                         onClick={() => cart.setQuantity(item.key, item.quantity - 1)}
                       >
                         <Minus className="size-3.5" />
@@ -2442,7 +2773,7 @@ export function StorePage() {
                         size="icon"
                         variant="outline"
                         className="size-8"
-                        aria-label={`Aumentar quantidade de ${item.name}`}
+                        aria-label={`Aumentar quantidade de ${stripEmoji(item.name)}`}
                         disabled={item.maxQuantity != null && item.quantity >= item.maxQuantity}
                         onClick={() => cart.setQuantity(item.key, item.quantity + 1)}
                       >
@@ -2452,7 +2783,7 @@ export function StorePage() {
                         size="icon"
                         variant="ghost"
                         className="size-8 text-destructive"
-                        aria-label={`Remover ${item.name} do carrinho`}
+                        aria-label={`Remover ${stripEmoji(item.name)} do carrinho`}
                         onClick={() => cart.remove(item.key)}
                       >
                         <Trash2 className="size-3.5" />
@@ -2467,12 +2798,95 @@ export function StorePage() {
               ))
             )}
 
+            {step === "checkout" && cart.items.length > 0 && isPremiumStorefront ? (
+              <div className="space-y-3 rounded-xl border bg-card p-4">
+                <div>
+                  <Label htmlFor="checkout-coupon-code">Cupom de desconto</Label>
+                  <p className="text-xs text-muted-foreground">
+                    O desconto vale apenas para produtos habilitados pela loja; não reduz o frete.
+                  </p>
+                </div>
+                {appliedCoupon ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary/5 p-3">
+                    <div>
+                      <p className="font-semibold">{appliedCoupon.code} aplicado</p>
+                      <p className="text-sm text-muted-foreground">
+                        {appliedCoupon.discountPercent}% nos produtos elegíveis · economia de{" "}
+                        {brl(couponDiscount)}
+                      </p>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={removeCoupon}>
+                      Remover cupom
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      id="checkout-coupon-code"
+                      value={couponInput}
+                      maxLength={40}
+                      autoComplete="off"
+                      placeholder="Digite seu cupom"
+                      disabled={applyingCoupon}
+                      onChange={(event) => setCouponInput(event.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={applyingCoupon || !couponInput.trim()}
+                      onClick={() => void applyCoupon()}
+                    >
+                      {applyingCoupon ? "Validando..." : "Aplicar"}
+                    </Button>
+                  </div>
+                )}
+                {couponEligibleSubtotal <= 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Nenhum produto do carrinho está habilitado para receber cupom.
+                  </p>
+                ) : null}
+                <p className="text-xs text-muted-foreground">
+                  Se já calculou o frete, aplique ou remova o cupom antes de cotá-lo novamente.
+                </p>
+              </div>
+            ) : null}
+
             {cart.items.length > 0 ? (
-              <div className="flex items-center justify-between border-t pt-3">
-                <span className="text-sm text-muted-foreground">TOTAL</span>
-                <span className="text-xl font-bold">
-                  {brl(step === "checkout" ? checkoutTotal : cart.total)}
-                </span>
+              <div className="space-y-2 border-t pt-3">
+                {step === "checkout" ? (
+                  <div className="space-y-1.5 text-sm">
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span>Subtotal dos produtos</span>
+                      <span>{brl(cart.total)}</span>
+                    </div>
+                    {couponDiscount > 0 ? (
+                      <div className="flex items-center justify-between font-medium text-emerald-700 dark:text-emerald-400">
+                        <span>
+                          Desconto {appliedCoupon ? `(${appliedCoupon.code})` : "do cupom"}
+                        </span>
+                        <span>-{brl(couponDiscount)}</span>
+                      </div>
+                    ) : null}
+                    {deliveryQuoteRequired ? (
+                      <div className="flex items-center justify-between text-muted-foreground">
+                        <span>Frete</span>
+                        <span>
+                          {currentQuote?.allowed
+                            ? brl(shippingFee)
+                            : currentQuote
+                              ? "Indisponível"
+                              : "A calcular"}
+                        </span>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">TOTAL</span>
+                  <span className="text-xl font-bold">
+                    {brl(step === "checkout" ? checkoutTotal : cart.total)}
+                  </span>
+                </div>
               </div>
             ) : null}
 
@@ -2602,7 +3016,7 @@ export function StorePage() {
                         >
                           <span className="font-medium">{plan.label}</span>
                           <span className="block text-xs text-muted-foreground">
-                            Total {brl(cart.total)} · sem juros
+                            Total {brl(checkoutTotal)} · sem juros
                           </span>
                         </button>
                       ))}
@@ -2921,7 +3335,7 @@ function StorefrontShelf({
               {product.image ? (
                 <img
                   src={product.image}
-                  alt={product.name}
+                  alt={stripEmoji(product.name)}
                   loading="lazy"
                   className="size-full object-cover transition duration-300 group-hover:scale-105"
                 />
@@ -2933,7 +3347,7 @@ function StorefrontShelf({
             </div>
             <div className="p-2.5">
               <p className="whitespace-normal break-words text-xs font-semibold leading-4">
-                {product.name}
+                {stripEmoji(product.name)}
               </p>
               {product.module === "joias" &&
               isJewelryOfferCurrent(product.jewelryOfferActive, product.jewelryOfferExpiresAt) &&
@@ -2942,6 +3356,10 @@ function StorefrontShelf({
                   {product.priceVisible
                     ? brl(product.jewelryOriginalPrice ?? product.price)
                     : "Consulte o preço"}
+                </p>
+              ) : product.originalPrice !== null && product.originalPrice > product.price ? (
+                <p className="mt-1 text-xs text-muted-foreground line-through">
+                  {product.priceVisible ? brl(product.originalPrice) : "Consulte o preço"}
                 </p>
               ) : null}
               <p className="mt-1 text-sm font-bold">
@@ -3038,14 +3456,13 @@ function ProductDetail({
   const outOfStock =
     !product.is_available ||
     (simpleProduct ? product.track_stock && product.stock <= 0 : variantUnavailable);
+  const hasGenericOffer = product.originalPrice !== null && product.originalPrice > product.price;
   const unitPrice =
-    variant?.price ??
-    (isJewelryOfferCurrent(product.jewelryOfferActive, product.jewelryOfferExpiresAt) &&
-    product.jewelryOfferPrice !== null
-      ? product.jewelryOfferPrice
-      : product.sportsOfferActive && product.sportsOfferPrice !== null
-        ? product.sportsOfferPrice
-        : product.price);
+    variant?.price != null
+      ? hasGenericOffer
+        ? applyGenericOfferToVariantPrice(variant.price, product.originalPrice, product.price)
+        : variant.price
+      : effectivePrice(product);
   const maxQuantity = simpleProduct
     ? product.track_stock
       ? product.stock
@@ -3072,6 +3489,7 @@ function ProductDetail({
         unitPrice,
         imageUrl: variant?.image ?? product.image,
         deliveryEnabled: product.deliveryEnabled,
+        couponEligible: product.couponEligible,
         maxQuantity: product.track_stock || !simpleProduct ? maxQuantity : null,
       },
       quantity,
@@ -3092,12 +3510,12 @@ function ProductDetail({
               images.length > 0 &&
               onOpenGallery({ ...product, image: images[0] ?? null, images }, 0)
             }
-            aria-label={`Ampliar foto de ${product.name}`}
+            aria-label={`Ampliar foto de ${stripEmoji(product.name)}`}
           >
             {images[0] ? (
               <img
                 src={images[0]}
-                alt={product.name}
+                alt={stripEmoji(product.name)}
                 className="size-full object-cover transition duration-500 group-hover:scale-[1.02]"
               />
             ) : (
@@ -3124,7 +3542,7 @@ function ProductDetail({
                 >
                   <img
                     src={url}
-                    alt={`${product.name} — foto ${index + 1}`}
+                    alt={`${stripEmoji(product.name)} — foto ${index + 1}`}
                     className="size-full object-cover"
                     loading="lazy"
                   />
@@ -3144,31 +3562,39 @@ function ProductDetail({
             {(
               product.module === "joias" ? product.jewelryIsNewRelease : product.sportsIsNewRelease
             ) ? (
-              <Badge variant="secondary">🆕 Lançamento</Badge>
+              <Badge variant="secondary">Lançamento</Badge>
             ) : null}
             {(
               product.module === "joias"
                 ? isJewelryOfferCurrent(product.jewelryOfferActive, product.jewelryOfferExpiresAt)
                 : product.sportsOfferActive
             ) ? (
-              <Badge variant="secondary">🔥 Oferta</Badge>
+              <Badge variant="secondary">Oferta</Badge>
             ) : null}
             {product.module === "joias" ? (
               <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                {product.jewelryMaterial ? <span>Material: {product.jewelryMaterial}</span> : null}
-                {product.jewelryPlating ? <span>Banho: {product.jewelryPlating}</span> : null}
-                {product.jewelryColor ? <span>Cor: {product.jewelryColor}</span> : null}
-                {product.jewelryStone ? <span>Pedra: {product.jewelryStone}</span> : null}
+                {product.jewelryMaterial ? (
+                  <span>Material: {stripEmoji(product.jewelryMaterial)}</span>
+                ) : null}
+                {product.jewelryPlating ? (
+                  <span>Banho: {stripEmoji(product.jewelryPlating)}</span>
+                ) : null}
+                {product.jewelryColor ? <span>Cor: {stripEmoji(product.jewelryColor)}</span> : null}
+                {product.jewelryStone ? (
+                  <span>Pedra: {stripEmoji(product.jewelryStone)}</span>
+                ) : null}
               </div>
             ) : null}
           </div>
           <div>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{product.name}</h1>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              {stripEmoji(product.name)}
+            </h1>
             {product.brand || product.model || product.collection || product.isCustomized ? (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                {product.brand ? <span>Marca: {product.brand}</span> : null}
-                {product.model ? <span>Modelo: {product.model}</span> : null}
-                {product.collection ? <span>Coleção: {product.collection}</span> : null}
+                {product.brand ? <span>Marca: {stripEmoji(product.brand)}</span> : null}
+                {product.model ? <span>Modelo: {stripEmoji(product.model)}</span> : null}
+                {product.collection ? <span>Coleção: {stripEmoji(product.collection)}</span> : null}
                 {product.isCustomized ? <Badge variant="secondary">Personalizado</Badge> : null}
               </div>
             ) : null}
@@ -3208,6 +3634,17 @@ function ProductDetail({
                     {brl(product.sportsOriginalPrice ?? product.price)}
                   </span>
                 </>
+              ) : product.originalPrice !== null && product.originalPrice > product.price ? (
+                <>
+                  <span className="text-2xl font-bold">
+                    {isPremium && !product.priceVisible
+                      ? "Consulte o preço"
+                      : storefrontPrice(unitPrice, product.showPriceFrom)}
+                  </span>
+                  <span className="text-sm text-muted-foreground line-through">
+                    {brl(variant?.price ?? product.originalPrice)}
+                  </span>
+                </>
               ) : (
                 <span className="text-2xl font-bold">
                   {isPremium && !product.priceVisible
@@ -3235,25 +3672,25 @@ function ProductDetail({
             <div className="grid grid-cols-2 gap-3 rounded-xl border bg-muted/30 p-3 text-sm">
               {product.shoeBrand ? (
                 <p>
-                  <strong>Marca:</strong> {product.shoeBrand}
+                  <strong>Marca:</strong> {stripEmoji(product.shoeBrand)}
                 </p>
               ) : null}
               {product.shoeModel ? (
                 <p>
-                  <strong>Modelo:</strong> {product.shoeModel}
+                  <strong>Modelo:</strong> {stripEmoji(product.shoeModel)}
                 </p>
               ) : null}
             </div>
           ) : null}
           {product.description ? (
             <p className="whitespace-pre-line text-sm leading-6 text-muted-foreground">
-              {product.description}
+              {stripEmoji(String(product.description ?? ""))}
             </p>
           ) : null}
 
           {product.options.map((option) => (
             <div key={option.id} className="space-y-2">
-              <p className="text-sm font-semibold">{option.name}</p>
+              <p className="text-sm font-semibold">{stripEmoji(option.name)}</p>
               <div className="flex flex-wrap gap-2">
                 {option.values.map((value) => (
                   <button
@@ -3272,7 +3709,7 @@ function ProductDetail({
                     )}
                     style={choices[option.name] === value ? { backgroundColor: color } : undefined}
                   >
-                    {value}
+                    {stripEmoji(value)}
                   </button>
                 ))}
               </div>
@@ -3368,6 +3805,13 @@ function VariantDialog({
   const complete = product ? product.options.every((o) => choices[o.name]) : false;
   const outOfStock =
     complete && (!variant || (product?.track_stock && variant.stock <= 0) || !variant.is_available);
+  const unitPrice = product
+    ? variant?.price != null &&
+      product.originalPrice !== null &&
+      product.originalPrice > product.price
+      ? applyGenericOfferToVariantPrice(variant.price, product.originalPrice, product.price)
+      : (variant?.price ?? effectivePrice(product))
+    : 0;
 
   return (
     <Dialog
@@ -3382,7 +3826,7 @@ function VariantDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{product?.name}</DialogTitle>
+          <DialogTitle>{product ? stripEmoji(product.name) : ""}</DialogTitle>
         </DialogHeader>
         {product ? (
           <div className="space-y-4">
@@ -3393,12 +3837,12 @@ function VariantDialog({
                     key={url}
                     type="button"
                     onClick={() => onOpenGallery(product, index)}
-                    aria-label={`Abrir foto ${index + 1} de ${product.name}`}
+                    aria-label={`Abrir foto ${index + 1} de ${stripEmoji(product.name)}`}
                     className="size-24 shrink-0 overflow-hidden rounded-lg border-2 border-transparent transition hover:border-[var(--store-accent)]"
                   >
                     <img
                       src={url}
-                      alt={`${product.name} — foto ${index + 1}`}
+                      alt={`${stripEmoji(product.name)} — foto ${index + 1}`}
                       loading="lazy"
                       className="size-full object-cover"
                     />
@@ -3408,7 +3852,7 @@ function VariantDialog({
             ) : null}
             {product.options.map((option) => (
               <div key={option.id}>
-                <p className="mb-2 text-sm font-medium">{option.name}</p>
+                <p className="mb-2 text-sm font-medium">{stripEmoji(option.name)}</p>
                 <div className="flex flex-wrap gap-2">
                   {option.values.map((value) => {
                     const active = choices[option.name] === value;
@@ -3427,7 +3871,7 @@ function VariantDialog({
                         )}
                         style={active ? { backgroundColor: color } : undefined}
                       >
-                        {value}
+                        {stripEmoji(value)}
                       </button>
                     );
                   })}
@@ -3437,7 +3881,7 @@ function VariantDialog({
             {complete && variant?.image ? (
               <img
                 src={variant.image}
-                alt={`${product.name} — ${variant.label}`}
+                alt={`${stripEmoji(product.name)} — ${stripEmoji(variant.label)}`}
                 className="mx-auto max-h-72 w-full rounded-xl object-contain"
               />
             ) : null}
@@ -3447,7 +3891,7 @@ function VariantDialog({
             <div className="flex items-center justify-between border-t pt-3">
               <span className="text-lg font-bold">
                 {product.priceVisible
-                  ? storefrontPrice(variant?.price ?? product.price, product.showPriceFrom)
+                  ? storefrontPrice(unitPrice, product.showPriceFrom)
                   : "Consulte o preço"}
               </span>
               {complete ? (
@@ -3515,8 +3959,18 @@ function VariantDialog({
                     variantLabel: variant.label,
                     name: product.name,
                     description: product.description,
-                    unitPrice: variant.price ?? product.price,
+                    unitPrice:
+                      variant.price !== null &&
+                      product.originalPrice !== null &&
+                      product.originalPrice > product.price
+                        ? applyGenericOfferToVariantPrice(
+                            variant.price,
+                            product.originalPrice,
+                            product.price,
+                          )
+                        : (variant.price ?? product.price),
                     imageUrl: product.image,
+                    couponEligible: product.couponEligible,
                     maxQuantity: variant.stock,
                   },
                   quantity,

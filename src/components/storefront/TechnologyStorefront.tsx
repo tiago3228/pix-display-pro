@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import type { Storefront, StorefrontProduct } from "@/lib/storefront.functions";
 import type { DigitalProductView } from "@/lib/digital-products.functions";
-import { whatsappLink } from "@/lib/format";
+import { stripEmoji, whatsappLink } from "@/lib/format";
 import {
   buildTechnologyQuoteMessage,
   buildTechnologyReviewMessage,
@@ -53,7 +53,8 @@ function QuoteLink({
   serviceName: string;
   className?: string;
 }) {
-  const message = buildTechnologyQuoteMessage(serviceName);
+  const cleanServiceName = stripEmoji(serviceName);
+  const message = buildTechnologyQuoteMessage(cleanServiceName);
   return (
     <a
       href={whatsappLink(store.whatsapp, message)}
@@ -61,7 +62,7 @@ function QuoteLink({
       rel="noopener noreferrer"
       className={className}
       style={{ backgroundColor: store.button_color }}
-      aria-label={`Solicitar orçamento pelo WhatsApp para ${serviceName}`}
+      aria-label={`Solicitar orçamento pelo WhatsApp para ${cleanServiceName}`}
     >
       <MessageCircle className="size-4 shrink-0" aria-hidden="true" />
       Solicitar orçamento pelo WhatsApp
@@ -91,7 +92,7 @@ export function TechnologyStorefrontTop({
         <div className="flex min-w-0 items-center gap-3">
           <StoreLogoPreview
             logo={store.logo}
-            storeName={store.name}
+            storeName={stripEmoji(store.name)}
             primaryColor={store.primary_color}
             accentColor={store.accent_color}
             className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-card"
@@ -99,10 +100,10 @@ export function TechnologyStorefrontTop({
           <a
             href={`/s/${store.slug}`}
             className="min-w-0"
-            aria-label={`Ir para a loja ${store.name}`}
+            aria-label={`Ir para a loja ${stripEmoji(store.name)}`}
           >
             <span className="block whitespace-normal break-words text-sm font-bold leading-tight sm:text-base">
-              {store.name}
+              {stripEmoji(store.name)}
             </span>
             <span className="block text-xs text-muted-foreground">
               Tecnologia e soluções digitais
@@ -243,7 +244,7 @@ export function TechnologyStorefrontTop({
               <div className="overflow-hidden rounded-2xl border bg-muted shadow-xl">
                 <img
                   src={store.banner}
-                  alt={`Imagem de apresentação da empresa ${store.name}`}
+                  alt={`Imagem de apresentação da empresa ${stripEmoji(store.name)}`}
                   fetchPriority="high"
                   className="aspect-[16/11] w-full object-cover"
                 />
@@ -317,8 +318,10 @@ export function TechnologyStorefrontTop({
             <section key={group.id} id={group.id} className="scroll-mt-8">
               <div className="mb-5 flex flex-col justify-between gap-2 border-b pb-4 sm:flex-row sm:items-end">
                 <div>
-                  <h3 className="text-xl font-bold sm:text-2xl">{group.title}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{group.description}</p>
+                  <h3 className="text-xl font-bold sm:text-2xl">{stripEmoji(group.title)}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {stripEmoji(group.description)}
+                  </p>
                 </div>
                 <span className="w-fit rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
                   {group.products.length} cadastros
@@ -341,7 +344,7 @@ export function TechnologyStorefrontTop({
                           {product.image ? (
                             <img
                               src={product.image}
-                              alt={`Imagem cadastrada de ${product.name}`}
+                              alt={`Imagem cadastrada de ${stripEmoji(product.name)}`}
                               loading="lazy"
                               className="size-full object-contain p-2"
                             />
@@ -354,7 +357,9 @@ export function TechnologyStorefrontTop({
                         </div>
                         <div className="flex flex-1 flex-col p-5 sm:p-6">
                           <div className="flex min-w-0 items-start justify-between gap-3">
-                            <h4 className="min-w-0 text-lg font-bold">{product.name}</h4>
+                            <h4 className="min-w-0 text-lg font-bold">
+                              {stripEmoji(product.name)}
+                            </h4>
                             <span
                               className="max-w-[55%] shrink-0 text-right text-xs font-semibold leading-5 sm:text-sm"
                               style={{ color: hasPublicPrice ? store.primary_color : undefined }}
@@ -369,13 +374,13 @@ export function TechnologyStorefrontTop({
                           ) : null}
                           {product.description.trim() ? (
                             <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">
-                              {product.description}
+                              {stripEmoji(product.description)}
                             </p>
                           ) : null}
                           <div className="mt-auto grid gap-2 pt-5 sm:grid-cols-[1fr_auto]">
                             <QuoteLink
                               store={store}
-                              serviceName={product.name}
+                              serviceName={stripEmoji(product.name)}
                               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-center text-xs font-semibold leading-5 text-white shadow-sm transition hover:-translate-y-0.5 hover:opacity-95 sm:text-sm"
                             />
                             <Button
@@ -384,7 +389,7 @@ export function TechnologyStorefrontTop({
                               size="sm"
                               className="min-h-11"
                               onClick={() => onSelectProduct(product)}
-                              aria-label={`Ver cadastro de ${product.name}`}
+                              aria-label={`Ver cadastro de ${stripEmoji(product.name)}`}
                             >
                               Ver detalhes
                             </Button>
@@ -573,13 +578,13 @@ export function TechnologyStorefrontBottom({
                     >
                       <a
                         href={`/softwares/${product.slug}`}
-                        aria-label={`Ver detalhes de ${product.name}`}
+                        aria-label={`Ver detalhes de ${stripEmoji(product.name)}`}
                         className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       >
                         {image ? (
                           <img
                             src={image}
-                            alt={`Imagem ilustrativa de ${product.name}`}
+                            alt={`Imagem ilustrativa de ${stripEmoji(product.name)}`}
                             loading="lazy"
                             className="aspect-[16/10] w-full bg-muted object-contain p-3"
                           />
@@ -599,16 +604,16 @@ export function TechnologyStorefrontBottom({
                       ) : null}
                       <div className="p-4">
                         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          {product.product_type_label}
+                          {stripEmoji(product.product_type_label)}
                         </p>
                         <h3 className="mt-1 font-bold">
                           <a href={`/softwares/${product.slug}`} className="hover:underline">
-                            {product.name}
+                            {stripEmoji(product.name)}
                           </a>
                         </h3>
                         {product.short_description ? (
                           <p className="mt-2 text-sm leading-5 text-muted-foreground">
-                            {product.short_description}
+                            {stripEmoji(product.short_description)}
                           </p>
                         ) : null}
                         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold">
@@ -624,7 +629,7 @@ export function TechnologyStorefrontBottom({
                             rel={product.open_new_tab ? "noopener noreferrer" : undefined}
                             className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
                           >
-                            {product.cta_label}{" "}
+                            {stripEmoji(product.cta_label)}{" "}
                             <ExternalLink className="size-3.5" aria-hidden="true" />
                           </a>
                         </div>
@@ -750,7 +755,7 @@ export function TechnologyStorefrontBottom({
               {store.logo ? (
                 <img
                   src={store.logo}
-                  alt={`Logotipo de ${store.name}`}
+                  alt={`Logotipo de ${stripEmoji(store.name)}`}
                   className="size-full object-contain"
                   loading="lazy"
                 />
@@ -759,7 +764,7 @@ export function TechnologyStorefrontBottom({
               )}
             </span>
             <div>
-              <p className="font-bold">{store.name}</p>
+              <p className="font-bold">{stripEmoji(store.name)}</p>
               <p className="mt-1 max-w-xl text-sm leading-6 text-white/75">
                 {TECHNOLOGY_STOREFRONT_DESCRIPTION}
               </p>

@@ -385,7 +385,7 @@ function SubscriptionCalculator({
       </section>
 
       <section className="rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:p-6">
-        <h3 className="text-lg font-bold">📊 Receita recorrente</h3>
+        <h3 className="text-lg font-bold">Receita recorrente</h3>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {plans.map((plan) => {
             const calc = calculations.find((item) => item.id === plan.id);
@@ -541,7 +541,7 @@ function ProductMixCalculator({
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <div className="space-y-1.5">
-            <Label htmlFor="mix-target">🎯 Meta de faturamento (R$)</Label>
+            <Label htmlFor="mix-target">Meta de faturamento (R$)</Label>
             <Input
               id="mix-target"
               inputMode="decimal"
@@ -657,11 +657,11 @@ function ProductMixCalculator({
         className={`rounded-2xl border p-4 sm:p-6 ${achieved ? "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-400/30 dark:bg-emerald-950/20 dark:text-emerald-100" : "border-amber-300/60 bg-amber-50 text-amber-950 dark:border-amber-400/30 dark:bg-amber-950/20 dark:text-amber-100"}`}
       >
         <div className="grid gap-3 sm:grid-cols-3">
-          <ResultCard label="🎯 Meta" value={brl(targetValue)} />
-          <ResultCard label="💰 Faturamento estimado atual" value={brl(currentRevenue)} emphasis />
+          <ResultCard label="Meta" value={brl(targetValue)} />
+          <ResultCard label="Faturamento estimado atual" value={brl(currentRevenue)} emphasis />
           <ResultCard
             label={achieved ? "Situação" : "Falta para a meta"}
-            value={achieved ? "✅ Meta atingida" : brl(remaining)}
+            value={achieved ? "Meta atingida" : brl(remaining)}
           />
         </div>
         {targetValue > 0 && !achieved ? (

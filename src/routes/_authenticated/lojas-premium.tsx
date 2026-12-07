@@ -104,7 +104,7 @@ function PremiumStores() {
 
   return (
     <AppShell
-      title="⭐ Lojas Premium"
+      title="Lojas Premium"
       description="Crie uma loja especializada para o seu segmento e destaque seus produtos."
     >
       <div className="mb-5 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 via-background to-primary/5 p-5 dark:border-amber-900 dark:from-amber-950/30">
@@ -136,7 +136,7 @@ function PremiumStores() {
                 <div className="flex items-start justify-between">
                   <span className="text-4xl">{item.icon}</span>
                   {!isPro && available ? (
-                    <Badge variant="outline">🔒 PRO</Badge>
+                    <Badge variant="outline">PRO</Badge>
                   ) : active && available ? (
                     <Badge className="gap-1 bg-emerald-600">
                       <Check className="size-3" /> Ativa
@@ -168,7 +168,7 @@ function PremiumStores() {
                     </Button>
                   ) : available ? (
                     <Button size="sm" variant="outline" asChild>
-                      <a href={item.route}>🔒 Exclusivo PRO</a>
+                      <a href={item.route}>Exclusivo PRO</a>
                     </Button>
                   ) : (
                     <Button size="sm" variant="outline" disabled>
@@ -196,7 +196,7 @@ function PremiumStores() {
           })}
       </div>
       <section className="mt-6 rounded-2xl border border-dashed p-5 text-center">
-        <p className="font-semibold">⭐ Em breve</p>
+        <p className="font-semibold">Em breve</p>
         <p className="mt-1 text-sm text-muted-foreground">
           Novas lojas premium estão chegando. O catálogo foi preparado para receber futuros
           segmentos sem alterar este menu.

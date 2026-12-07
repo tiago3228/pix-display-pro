@@ -2298,6 +2298,7 @@ export type Database = {
           clothing_model: string | null
           created_at: string
           created_via: string
+          coupon_enabled: boolean
           delivery_enabled: boolean
           description: string
           discovery_imported_at: string | null
@@ -2373,6 +2374,7 @@ export type Database = {
           clothing_model?: string | null
           created_at?: string
           created_via?: string
+          coupon_enabled?: boolean
           delivery_enabled?: boolean
           description?: string
           discovery_imported_at?: string | null
@@ -2447,6 +2449,7 @@ export type Database = {
           clothing_model?: string | null
           created_at?: string
           created_via?: string
+          coupon_enabled?: boolean
           delivery_enabled?: boolean
           description?: string
           discovery_imported_at?: string | null
@@ -2987,6 +2990,45 @@ export type Database = {
             foreignKeyName: "sports_settings_store_id_fkey"
             columns: ["store_id"]
             isOneToOne: true
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_coupons: {
+        Row: {
+          code: string
+          created_at: string
+          discount_percent: number
+          id: string
+          is_active: boolean
+          store_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          discount_percent: number
+          id?: string
+          is_active?: boolean
+          store_id: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          discount_percent?: number
+          id?: string
+          is_active?: boolean
+          store_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_coupons_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
             referencedRelation: "stores"
             referencedColumns: ["id"]
           },

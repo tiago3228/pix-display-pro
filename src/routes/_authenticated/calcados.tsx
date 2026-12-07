@@ -115,7 +115,7 @@ function ShoesModule() {
   }
   return (
     <AppShell
-      title="👟 Calçados"
+      title="Calçados"
       description="Central independente para tênis, botas, sapatos e outros calçados"
       action={
         <Button size="sm" asChild>
@@ -148,7 +148,7 @@ function ShoesModule() {
         </div>
       </div>
       <CollapsibleSection
-        title="🏷️ Marcas"
+        title="Marcas"
         description={`${brands.data?.length ?? 0} marcas cadastradas`}
         className="mt-4"
       >
@@ -197,7 +197,7 @@ function ShoesModule() {
         </div>
       </CollapsibleSection>
       <CollapsibleSection
-        title="👟 Modelos sugeridos e personalizados"
+        title="Modelos sugeridos e personalizados"
         description={`${models.data?.length ?? 0} modelos · escolha uma marca para filtrar`}
         className="mt-4"
       >
@@ -233,7 +233,7 @@ function ShoesModule() {
         </div>
       </CollapsibleSection>
       <CollapsibleSection
-        title="📂 Categorias"
+        title="Categorias"
         description={`${categories.length} categorias iniciais`}
         className="mt-4"
       >
@@ -251,7 +251,7 @@ function ShoesModule() {
         </div>
       </CollapsibleSection>
       <CollapsibleSection
-        title="🎨 Cores"
+        title="Cores"
         description="Cores sugeridas e personalizadas"
         className="mt-4"
       >
@@ -280,7 +280,7 @@ function ShoesModule() {
         </Button>
       </CollapsibleSection>
       <CollapsibleSection
-        title="📏 Tamanhos"
+        title="Tamanhos"
         description="Numeração Brasil e personalizados"
         className="mt-4"
       >
@@ -296,7 +296,7 @@ function ShoesModule() {
         </Button>
       </CollapsibleSection>
       <CollapsibleSection
-        title="⚙️ Configurações avançadas"
+        title="Configurações avançadas"
         description="Filtros, coleções, destaques e ofertas"
         className="mt-4"
       >

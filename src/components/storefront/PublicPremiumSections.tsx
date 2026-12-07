@@ -1,4 +1,5 @@
 import { ExternalLink } from "lucide-react";
+import { stripEmoji } from "../../lib/format";
 
 type PublicSection = { key: string; sortOrder: number; content: unknown };
 type PublicRecord = Record<string, unknown>;
@@ -17,6 +18,10 @@ function items(content: PublicRecord): PublicRecord[] {
 
 function text(value: unknown) {
   return typeof value === "string" ? value : "";
+}
+
+function displayText(value: unknown) {
+  return stripEmoji(text(value));
 }
 
 export function PublicPremiumSections({
@@ -43,16 +48,16 @@ export function PublicPremiumSections({
               >
                 <div>
                   <h2 className="text-xl font-bold" style={{ color: primaryColor }}>
-                    {text(content["title"])}
+                    {displayText(content["title"])}
                   </h2>
                   <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">
-                    {text(content["description"])}
+                    {displayText(content["description"])}
                   </p>
                 </div>
                 {image ? (
                   <img
                     src={image}
-                    alt={text(content["imageAlt"])}
+                    alt={displayText(content["imageAlt"])}
                     loading="lazy"
                     className="max-h-72 w-full rounded-xl object-cover"
                   />
@@ -74,9 +79,9 @@ export function PublicPremiumSections({
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {entries.map((entry, index) => (
                     <article key={text(entry["id"]) || index} className="surface p-4">
-                      <h3 className="font-semibold">{text(entry["title"])}</h3>
+                      <h3 className="font-semibold">{displayText(entry["title"])}</h3>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {text(entry["description"])}
+                        {displayText(entry["description"])}
                       </p>
                     </article>
                   ))}
@@ -102,15 +107,15 @@ export function PublicPremiumSections({
                         {image ? (
                           <img
                             src={image}
-                            alt={text(entry["imageAlt"])}
+                            alt={displayText(entry["imageAlt"])}
                             loading="lazy"
                             className="aspect-[16/10] w-full object-cover"
                           />
                         ) : null}
                         <div className="p-4">
-                          <h3 className="font-semibold">{text(entry["title"])}</h3>
+                          <h3 className="font-semibold">{displayText(entry["title"])}</h3>
                           <p className="mt-1 text-sm text-muted-foreground">
-                            {text(entry["description"])}
+                            {displayText(entry["description"])}
                           </p>
                           {href ? (
                             <span
@@ -156,10 +161,10 @@ export function PublicPremiumSections({
                   {entries.map((entry, index) => (
                     <details key={text(entry["id"]) || index} className="surface p-4">
                       <summary className="cursor-pointer font-semibold">
-                        {text(entry["question"])}
+                        {displayText(entry["question"])}
                       </summary>
                       <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">
-                        {text(entry["answer"])}
+                        {displayText(entry["answer"])}
                       </p>
                     </details>
                   ))}
@@ -182,14 +187,14 @@ export function PublicPremiumSections({
                       {text(entry["image"]) ? (
                         <img
                           src={text(entry["image"])}
-                          alt={text(entry["imageAlt"])}
+                          alt={displayText(entry["imageAlt"])}
                           loading="lazy"
                           className="mb-3 size-14 rounded-full object-cover"
                         />
                       ) : null}
-                      <blockquote className="text-sm">“{text(entry["quote"])}”</blockquote>
+                      <blockquote className="text-sm">“{displayText(entry["quote"])}”</blockquote>
                       <figcaption className="mt-3 text-xs font-semibold text-muted-foreground">
-                        {text(entry["displayName"])}
+                        {displayText(entry["displayName"])}
                       </figcaption>
                     </figure>
                   ))}

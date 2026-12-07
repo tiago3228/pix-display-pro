@@ -333,7 +333,7 @@ function Landing() {
                   Loja de exemplo
                 </Badge>
                 <h2 id="loja-exemplo-title" className="mt-2 text-lg font-bold">
-                  Conheça a Use Valen 2
+                  Conheça a Use Valen
                 </h2>
                 <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
                   Veja uma loja que já usa a Vitrini e explore como a vitrine pública apresenta seus

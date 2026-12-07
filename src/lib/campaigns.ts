@@ -30,7 +30,7 @@ export const SELLER_TEMPLATES: CampaignTemplate[] = [
     value: "restock",
     label: "Produto voltou ao estoque",
     text: [
-      "Oi, {cliente}! 😊",
+      "Oi, {cliente}!",
       "",
       "Boa notícia: *{produto}* voltou para o estoque da {loja}!",
       "",
@@ -42,7 +42,7 @@ export const SELLER_TEMPLATES: CampaignTemplate[] = [
     value: "promo",
     label: "Promoção / novidade",
     text: [
-      "Oi, {cliente}! 😊",
+      "Oi, {cliente}!",
       "",
       "Temos novidades na {loja}: {novidade}",
       "",
@@ -64,12 +64,12 @@ export const ADMIN_TEMPLATES: CampaignTemplate[] = [
     value: "coupon",
     label: "Cupom de desconto",
     text: [
-      "Olá, {lojista}! 👋",
+      "Olá, {lojista}!",
       "",
       "Preparamos um cupom especial para a loja *{loja}* no Vitrini:",
       "",
-      "🎟️ Cupom: *{cupom}*",
-      "📅 Válido até: {validade}",
+      "Cupom: *{cupom}*",
+      "Válido até: {validade}",
       "",
       "É só usar na hora de assinar o plano PRO. Qualquer dúvida, é só responder por aqui!",
     ].join("\n"),
@@ -82,7 +82,7 @@ export const ADMIN_TEMPLATES: CampaignTemplate[] = [
     value: "share",
     label: "Compartilhe e ganhe",
     text: [
-      "Olá, {lojista}! 👋",
+      "Olá, {lojista}!",
       "",
       "Campanha *Compartilhe e ganhe* do Vitrini: indique outro vendedor e vocês dois ganham {beneficio}.",
       "",
@@ -101,11 +101,11 @@ export const ADMIN_TEMPLATES: CampaignTemplate[] = [
     value: "notice",
     label: "Aviso / novidade da plataforma",
     text: [
-      "Olá, {lojista}! 👋",
+      "Olá, {lojista}!",
       "",
       "Novidade no Vitrini: {novidade}",
       "",
-      "Qualquer dúvida, é só chamar por aqui. 💚",
+      "Qualquer dúvida, é só chamar por aqui.",
     ].join("\n"),
     fields: [
       { key: "novidade", label: "Novidade", placeholder: "agora você pode parcelar vendas" },
