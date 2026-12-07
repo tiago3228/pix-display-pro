@@ -561,41 +561,56 @@ export type Database = {
       }
       customers: {
         Row: {
+          auth_user_id: string | null
           created_at: string
           email: string | null
           id: string
           last_order_at: string | null
+          marketing_opt_in: boolean
+          marketing_opt_in_at: string | null
           name: string
           notes: string | null
           orders_count: number
+          privacy_accepted_at: string | null
           store_id: string
+          terms_accepted_at: string | null
           total_spent: number
           updated_at: string
           whatsapp: string
         }
         ComputedFields: never
         Insert: {
+          auth_user_id?: string | null
           created_at?: string
           email?: string | null
           id?: string
           last_order_at?: string | null
+          marketing_opt_in?: boolean
+          marketing_opt_in_at?: string | null
           name?: string
           notes?: string | null
           orders_count?: number
+          privacy_accepted_at?: string | null
           store_id: string
+          terms_accepted_at?: string | null
           total_spent?: number
           updated_at?: string
           whatsapp?: string
         }
         Update: {
+          auth_user_id?: string | null
           created_at?: string
           email?: string | null
           id?: string
           last_order_at?: string | null
+          marketing_opt_in?: boolean
+          marketing_opt_in_at?: string | null
           name?: string
           notes?: string | null
           orders_count?: number
+          privacy_accepted_at?: string | null
           store_id?: string
+          terms_accepted_at?: string | null
           total_spent?: number
           updated_at?: string
           whatsapp?: string
@@ -1229,6 +1244,45 @@ export type Database = {
           },
         ]
       }
+      mercadopago_oauth_states: {
+        Row: {
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          owner_id: string
+          state_hash: string
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          owner_id: string
+          state_hash: string
+          store_id: string
+        }
+        Update: {
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          owner_id?: string
+          state_hash?: string
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mercadopago_oauth_states_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mercadopago_pix_payments: {
         Row: {
           amount: number
@@ -1310,6 +1364,187 @@ export type Database = {
           },
         ]
       }
+      mercadopago_store_connections: {
+        Row: {
+          access_token_ciphertext: string | null
+          created_at: string
+          expires_at: string | null
+          id: string
+          last_error: string | null
+          merchant_nickname: string | null
+          merchant_user_id: string
+          provider: string
+          refresh_token_ciphertext: string | null
+          scopes: string | null
+          status: string
+          store_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_token_ciphertext?: string | null
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          last_error?: string | null
+          merchant_nickname?: string | null
+          merchant_user_id: string
+          provider?: string
+          refresh_token_ciphertext?: string | null
+          scopes?: string | null
+          status?: string
+          store_id: string
+          updated_at?: string
+        }
+        Update: {
+          access_token_ciphertext?: string | null
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          last_error?: string | null
+          merchant_nickname?: string | null
+          merchant_user_id?: string
+          provider?: string
+          refresh_token_ciphertext?: string | null
+          scopes?: string | null
+          status?: string
+          store_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mercadopago_store_connections_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: true
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mercadopago_storefront_checkouts: {
+        Row: {
+          amount: number
+          approved_at: string | null
+          checkout_url: string | null
+          created_at: string
+          currency: string
+          external_reference: string
+          id: string
+          idempotency_key: string
+          order_id: string
+          preference_id: string | null
+          provider: string
+          provider_payment_id: string | null
+          refunded_at: string | null
+          reserved_until: string | null
+          status: string
+          store_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          approved_at?: string | null
+          checkout_url?: string | null
+          created_at?: string
+          currency?: string
+          external_reference: string
+          id?: string
+          idempotency_key: string
+          order_id: string
+          preference_id?: string | null
+          provider?: string
+          provider_payment_id?: string | null
+          refunded_at?: string | null
+          reserved_until?: string | null
+          status?: string
+          store_id: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          approved_at?: string | null
+          checkout_url?: string | null
+          created_at?: string
+          currency?: string
+          external_reference?: string
+          id?: string
+          idempotency_key?: string
+          order_id?: string
+          preference_id?: string | null
+          provider?: string
+          provider_payment_id?: string | null
+          refunded_at?: string | null
+          reserved_until?: string | null
+          status?: string
+          store_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mercadopago_storefront_checkouts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mercadopago_storefront_checkouts_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mercadopago_storefront_events: {
+        Row: {
+          checkout_id: string | null
+          error_message: string | null
+          event_id: string
+          event_type: string
+          id: string
+          payload_hash: string
+          processed_at: string | null
+          received_at: string
+          resource_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          checkout_id?: string | null
+          error_message?: string | null
+          event_id: string
+          event_type: string
+          id?: string
+          payload_hash: string
+          processed_at?: string | null
+          received_at?: string
+          resource_id: string
+          status?: string
+        }
+        Update: {
+          checkout_id?: string | null
+          error_message?: string | null
+          event_id?: string
+          event_type?: string
+          id?: string
+          payload_hash?: string
+          processed_at?: string | null
+          received_at?: string
+          resource_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mercadopago_storefront_events_checkout_id_fkey"
+            columns: ["checkout_id"]
+            isOneToOne: false
+            referencedRelation: "mercadopago_storefront_checkouts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_items: {
         Row: {
           id: string
@@ -1362,8 +1597,10 @@ export type Database = {
       orders: {
         Row: {
           created_at: string
+          customer_email: string | null
           customer_id: string | null
           customer_name: string
+          customer_user_id: string | null
           customer_whatsapp: string
           delivery_address: string | null
           delivery_cep: string | null
@@ -1379,8 +1616,13 @@ export type Database = {
           installments_count: number
           note: string | null
           number: number
+          payment_confirmed_at: string | null
           payment_declared: boolean
           payment_method: string
+          payment_provider: string | null
+          payment_reference: string | null
+          payment_reserved_until: string | null
+          payment_status: string
           receipt_path: string | null
           status: string
           store_id: string
@@ -1390,8 +1632,10 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          customer_email?: string | null
           customer_id?: string | null
           customer_name?: string
+          customer_user_id?: string | null
           customer_whatsapp?: string
           delivery_address?: string | null
           delivery_cep?: string | null
@@ -1407,8 +1651,13 @@ export type Database = {
           installments_count?: number
           note?: string | null
           number?: number
+          payment_confirmed_at?: string | null
           payment_declared?: boolean
           payment_method?: string
+          payment_provider?: string | null
+          payment_reference?: string | null
+          payment_reserved_until?: string | null
+          payment_status?: string
           receipt_path?: string | null
           status?: string
           store_id: string
@@ -1417,8 +1666,10 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          customer_email?: string | null
           customer_id?: string | null
           customer_name?: string
+          customer_user_id?: string | null
           customer_whatsapp?: string
           delivery_address?: string | null
           delivery_cep?: string | null
@@ -1434,8 +1685,13 @@ export type Database = {
           installments_count?: number
           note?: string | null
           number?: number
+          payment_confirmed_at?: string | null
           payment_declared?: boolean
           payment_method?: string
+          payment_provider?: string | null
+          payment_reference?: string | null
+          payment_reserved_until?: string | null
+          payment_status?: string
           receipt_path?: string | null
           status?: string
           store_id?: string
@@ -2296,9 +2552,9 @@ export type Database = {
           category_id: string | null
           clothing_collection: string | null
           clothing_model: string | null
+          coupon_enabled: boolean
           created_at: string
           created_via: string
-          coupon_enabled: boolean
           delivery_enabled: boolean
           description: string
           discovery_imported_at: string | null
@@ -2372,9 +2628,9 @@ export type Database = {
           category_id?: string | null
           clothing_collection?: string | null
           clothing_model?: string | null
+          coupon_enabled?: boolean
           created_at?: string
           created_via?: string
-          coupon_enabled?: boolean
           delivery_enabled?: boolean
           description?: string
           discovery_imported_at?: string | null
@@ -2447,9 +2703,9 @@ export type Database = {
           category_id?: string | null
           clothing_collection?: string | null
           clothing_model?: string | null
+          coupon_enabled?: boolean
           created_at?: string
           created_via?: string
-          coupon_enabled?: boolean
           delivery_enabled?: boolean
           description?: string
           discovery_imported_at?: string | null
@@ -3697,6 +3953,10 @@ export type Database = {
           result_payload: Json
         }[]
       }
+      claim_my_storefront_orders: {
+        Args: { p_store_id: string }
+        Returns: number
+      }
       create_storefront_order_atomic: {
         Args: {
           p_customer_name: string
@@ -3719,6 +3979,18 @@ export type Database = {
       enforce_subscription_grace: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      get_my_storefront_orders: {
+        Args: { p_store_id: string }
+        Returns: {
+          created_at: string
+          customer_name: string
+          customer_whatsapp: string
+          id: string
+          number: number
+          status: string
+          total: number
+        }[]
       }
       get_public_store: {
         Args: { _slug: string }
@@ -3860,6 +4132,40 @@ export type Database = {
       store_has_pro_access: {
         Args: { target_store_id: string }
         Returns: boolean
+      }
+      upsert_storefront_customer: {
+        Args: {
+          p_marketing_opt_in: boolean
+          p_name: string
+          p_privacy_accepted?: boolean
+          p_store_id: string
+          p_terms_accepted?: boolean
+          p_whatsapp: string
+        }
+        Returns: {
+          auth_user_id: string | null
+          created_at: string
+          email: string | null
+          id: string
+          last_order_at: string | null
+          marketing_opt_in: boolean
+          marketing_opt_in_at: string | null
+          name: string
+          notes: string | null
+          orders_count: number
+          privacy_accepted_at: string | null
+          store_id: string
+          terms_accepted_at: string | null
+          total_spent: number
+          updated_at: string
+          whatsapp: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "customers"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       write_audit_log: {
         Args: {
