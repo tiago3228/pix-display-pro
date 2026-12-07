@@ -685,6 +685,31 @@ export function StorePage() {
   }
 
   const { store } = data;
+  const handleShareStore = async () => {
+    const storeName = stripEmoji(store.name);
+    const url = new URL(`/s/${encodeURIComponent(store.slug)}`, window.location.origin).toString();
+    const text = `Conheça a loja ${storeName} na Vitrini.`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: storeName, text, url });
+        return;
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") return;
+      }
+    }
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        toast.success("Link público da loja copiado.");
+      } else {
+        window.prompt("Copie o link público da loja:", url);
+      }
+    } catch {
+      toast.error("Não foi possível compartilhar o link da loja.");
+    }
+  };
   const currentPromoSlide = promoSlides[bannerIndex % Math.max(promoSlides.length, 1)] ?? null;
   const heroContent = currentPromoSlide ?? store.promo_banner;
   const visibleFashionHeroContent = heroContent?.content_visible ? heroContent : null;
@@ -1169,6 +1194,7 @@ export function StorePage() {
             }
           }}
           onOpenAccount={() => setAccountOpen(true)}
+          onShareStore={handleShareStore}
         />
       ) : null}
       <header
@@ -1391,6 +1417,16 @@ export function StorePage() {
                       <Instagram className="size-3.5" /> Instagram
                     </a>
                   ) : null}
+                  <button
+                    type="button"
+                    title="Compartilhar essa loja"
+                    aria-label={`Compartilhar essa loja: ${stripEmoji(store.name)}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                    style={{ borderColor: store.accent_color, color: store.secondary_color }}
+                    onClick={() => void handleShareStore()}
+                  >
+                    <Share2 className="size-3.5" aria-hidden="true" /> Compartilhar
+                  </button>
                 </div>
               </div>
             </div>
