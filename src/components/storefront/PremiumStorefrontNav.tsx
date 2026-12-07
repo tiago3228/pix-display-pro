@@ -112,7 +112,7 @@ export function PremiumStorefrontNav({
                 </span>
                 {store.description ? (
                   <span
-                    className="block max-w-[12rem] break-words text-[9px] leading-tight text-muted-foreground sm:max-w-[18rem] sm:text-[10px]"
+                    className="hidden max-w-[12rem] break-words text-[9px] leading-tight text-muted-foreground sm:block sm:max-w-[18rem] sm:text-[10px]"
                     title={stripEmoji(store.description ?? "")}
                   >
                     {stripEmoji(store.description ?? "")}
