@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  CreditCard,
   ExternalLink,
   Heart,
   Instagram,
@@ -84,6 +85,7 @@ import { EncomendaDialog } from "@/components/EncomendaDialog";
 import { PizzeriaBuilder } from "@/components/PizzeriaBuilder";
 import { quoteDelivery } from "@/lib/delivery.functions";
 import { getPublicPremiumSections } from "@/lib/premium-storefront.functions";
+import { getPublicMarketplaceAvailability } from "@/lib/mercadopago-marketplace.functions";
 import { deliveryTotal } from "@/lib/delivery";
 import {
   buildTechnologyQuoteMessage,
@@ -306,6 +308,7 @@ export function StorePage() {
   const cart = useCart(params.slug);
   const track = useServerFn(trackStoreEvent);
   const sendOrder = useServerFn(submitOrder);
+  const getCardPaymentAvailability = useServerFn(getPublicMarketplaceAvailability);
   const getDeliveryQuote = useServerFn(quoteDelivery);
   const validateCoupon = useServerFn(validateStoreCoupon);
   const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">("delivery");
@@ -320,6 +323,9 @@ export function StorePage() {
     discountPercent: number;
   } | null>(null);
   const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const [cardPaymentAvailable, setCardPaymentAvailable] = useState(false);
+  const [paymentMode, setPaymentMode] = useState<"pix" | "card">("pix");
+  const cardCheckoutKey = useRef<string | null>(null);
 
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [moduleFilter, setModuleFilter] = useState<string>("all");
@@ -389,6 +395,24 @@ export function StorePage() {
     null,
   );
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setCardPaymentAvailable(false);
+    setPaymentMode("pix");
+    cardCheckoutKey.current = null;
+    if (!data?.store.id) return;
+    void getCardPaymentAvailability({ data: { storeId: data.store.id } })
+      .then((result) => {
+        if (!cancelled) setCardPaymentAvailable(result.enabled);
+      })
+      .catch(() => {
+        if (!cancelled) setCardPaymentAvailable(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [data?.store.id, getCardPaymentAvailability]);
 
   useEffect(() => {
     setFashionSizeFilter("");
@@ -1075,11 +1099,21 @@ export function StorePage() {
       return;
     }
     setSending(true);
-    const count = plans.some((p) => p.count === installments) ? installments : 1;
+    const count =
+      paymentMode === "card" ? 1 : plans.some((p) => p.count === installments) ? installments : 1;
+    if (paymentMode === "card" && !cardPaymentAvailable) {
+      toast.error("O pagamento com cartão não está disponível no momento.");
+      return;
+    }
+    if (paymentMode === "card" && !cardCheckoutKey.current) {
+      cardCheckoutKey.current = `${crypto.randomUUID()}-${Date.now()}`;
+    }
     try {
       const order = await sendOrder({
         data: {
           storeId: store.id,
+          cardCheckout: paymentMode === "card",
+          cardCheckoutIdempotencyKey: cardCheckoutKey.current ?? undefined,
           couponCode: appliedCoupon?.code ?? "",
           fulfillmentType: deliveryRequired ? "delivery" : "pickup",
           customerName: customer.name,
@@ -1107,6 +1141,10 @@ export function StorePage() {
           ),
         },
       });
+      if (paymentMode === "card" && order.checkoutUrl) {
+        window.location.assign(order.checkoutUrl);
+        return;
+      }
       const message = buildOrderMessage({
         sellerName: store.seller_name || store.name,
         items: cart.items,
@@ -1133,6 +1171,8 @@ export function StorePage() {
       setCartOpen(false);
       setStep("cart");
       setPaid(false);
+      setPaymentMode("pix");
+      cardCheckoutKey.current = null;
       setReceipt(null);
       setInstallments(1);
       toast.success("Pedido enviado para o WhatsApp da loja!");
@@ -3260,7 +3300,10 @@ export function StorePage() {
                       <button
                         type="button"
                         aria-pressed={installments === 1}
-                        onClick={() => setInstallments(1)}
+                        onClick={() => {
+                          setInstallments(1);
+                          setPaymentMode("pix");
+                        }}
                         className={`w-full rounded-lg border p-3 text-left text-sm transition ${
                           installments === 1 ? "border-foreground" : "border-border"
                         }`}
@@ -3275,7 +3318,10 @@ export function StorePage() {
                           key={plan.count}
                           type="button"
                           aria-pressed={installments === plan.count}
-                          onClick={() => setInstallments(plan.count)}
+                          onClick={() => {
+                            setInstallments(plan.count);
+                            setPaymentMode("pix");
+                          }}
                           className={`w-full rounded-lg border p-3 text-left text-sm transition ${
                             installments === plan.count ? "border-foreground" : "border-border"
                           }`}
@@ -3294,6 +3340,28 @@ export function StorePage() {
                         combinadas e recebe lembretes pelo WhatsApp.
                       </p>
                     ) : null}
+                  </div>
+                ) : null}
+
+                {cardPaymentAvailable ? (
+                  <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
+                    <p className="text-sm font-semibold">Pagamento seguro com cartão</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Você será redirecionado ao Checkout Pro do Mercado Pago. Os dados do cartão
+                      não passam pelo Vitrini.
+                    </p>
+                    <Button
+                      type="button"
+                      variant={paymentMode === "card" ? "default" : "outline"}
+                      className="mt-3 h-11 w-full"
+                      onClick={() => {
+                        setPaymentMode("card");
+                        setInstallments(1);
+                      }}
+                    >
+                      <CreditCard className="mr-2 size-4" />
+                      {paymentMode === "card" ? "Cartão selecionado" : "Pagar com cartão"}
+                    </Button>
                   </div>
                 ) : null}
 
@@ -3320,7 +3388,7 @@ export function StorePage() {
                   >
                     <Copy className="mr-2 size-4" /> Copiar chave Pix
                   </Button>
-                  {installments === 1 ? (
+                  {paymentMode === "pix" && installments === 1 ? (
                     <label className="mt-3 flex items-start gap-2 text-sm">
                       <Checkbox
                         checked={paid}
@@ -3519,17 +3587,25 @@ export function StorePage() {
                     disabled={
                       sending ||
                       uploadingReceipt ||
-                      (paid && !receipt) ||
+                      (paymentMode === "pix" && paid && !receipt) ||
                       (pizzaDelivery && !currentQuote?.allowed)
                     }
                     onClick={handleSend}
                   >
-                    <MessageCircle className="mr-2 size-4" />
+                    {paymentMode === "card" ? (
+                      <CreditCard className="mr-2 size-4" />
+                    ) : (
+                      <MessageCircle className="mr-2 size-4" />
+                    )}
                     {sending
-                      ? "Enviando..."
-                      : paid && !receipt
+                      ? paymentMode === "card"
+                        ? "Abrindo Mercado Pago..."
+                        : "Enviando..."
+                      : paymentMode === "pix" && paid && !receipt
                         ? "Anexe o comprovante"
-                        : "Pedir pelo WhatsApp"}
+                        : paymentMode === "card"
+                          ? "Continuar para Mercado Pago"
+                          : "Pedir pelo WhatsApp"}
                   </Button>
                   <Button variant="ghost" onClick={() => setStep("cart")}>
                     <ArrowLeft className="mr-2 size-4" /> Voltar ao carrinho

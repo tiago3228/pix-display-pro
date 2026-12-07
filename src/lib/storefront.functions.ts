@@ -31,6 +31,7 @@ import {
 } from "./delivery-config.server";
 import { isSafeStoreAssetPath } from "./premium-storefront.schemas";
 import type { ServerSupabaseAdmin } from "./server-supabase.types";
+import type { LooseMarketplaceDb } from "./mercadopago-marketplace.functions";
 
 export type StorefrontVariant = {
   id: string;
@@ -996,6 +997,8 @@ function mapPizzeria(
 
 const orderSchema = z.object({
   storeId: z.string().uuid(),
+  cardCheckout: z.boolean().default(false),
+  cardCheckoutIdempotencyKey: z.string().min(16).max(120).optional(),
   couponCode: z.string().max(40).optional().default(""),
   fulfillmentType: z.enum(["delivery", "pickup"]).default("pickup"),
   customerName: z.string().max(120).optional().default(""),
@@ -1054,17 +1057,34 @@ export const submitOrder = createServerFn({ method: "POST" })
   .validator((data: unknown) => orderSchema.parse(data))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const marketplaceDb = supabaseAdmin as unknown as LooseMarketplaceDb;
 
     const { data: store } = await supabaseAdmin
       .from("stores")
       .select(
-        "id, is_active, plan, pro_trial_ends_at, allow_installments, max_installments, min_installment_amount, default_ddd, category",
+        "id, slug, name, is_active, plan, pro_trial_ends_at, allow_installments, max_installments, min_installment_amount, default_ddd, category",
       )
       .eq("id", data.storeId)
       .maybeSingle();
     if (!store || !store.is_active) throw new Error("Loja indisponível");
     const admin = supabaseAdmin as unknown as AdminDb & LooseDb;
     const hasProAccess = await hasStoreProAccess(admin, store.id);
+    const cardCheckout = data.cardCheckout === true;
+    if (cardCheckout) {
+      const { isMarketplaceCardEligible, marketplaceActivationEnabled } =
+        await import("@/lib/mercadopago-marketplace.server");
+      if (!marketplaceActivationEnabled()) {
+        throw new Error("Pagamento com cartão ainda não está disponível para esta vitrine.");
+      }
+      if (!isMarketplaceCardEligible({ category: store.category, isPremium: hasProAccess })) {
+        throw new Error(
+          "Pagamento com cartão está disponível apenas para lojas Premium de moda elegíveis.",
+        );
+      }
+      if (!data.cardCheckoutIdempotencyKey) {
+        throw new Error("Não foi possível identificar esta tentativa de pagamento.");
+      }
+    }
     const requestedCouponCode = normalizeCouponCode(data.couponCode);
     let appliedCoupon: { code: string; discountPercent: number } | null = null;
     if (requestedCouponCode) {
@@ -1353,7 +1373,11 @@ export const submitOrder = createServerFn({ method: "POST" })
       installmentCount =
         candidate > 1 && perInstallment >= Number(store.min_installment_amount) ? candidate : 1;
     }
-    const paymentMethod = installmentCount > 1 ? "parcelado" : "pix_avista";
+    const paymentMethod = cardCheckout
+      ? "mercadopago_card"
+      : installmentCount > 1
+        ? "parcelado"
+        : "pix_avista";
     const installmentRows: {
       installment_number: number;
       total_installments: number;
@@ -1411,11 +1435,16 @@ export const submitOrder = createServerFn({ method: "POST" })
           delivery_config_source: deliveryConfigSource,
           delivery_settings_updated_at: deliverySettingsUpdatedAt,
           total,
-          payment_declared: data.paymentDeclared,
+          payment_declared: cardCheckout ? false : data.paymentDeclared,
           receipt_path: data.receiptPath ?? null,
           payment_method: paymentMethod,
           installments_count: installmentCount,
-          status: data.paymentDeclared ? "pagamento_informado" : "novo",
+          status: cardCheckout
+            ? "pagamento_pendente"
+            : data.paymentDeclared
+              ? "pagamento_informado"
+              : "novo",
+          payment_status: cardCheckout ? "pending" : "not_started",
         },
         p_items: items,
         p_stock_adjustments: stockAdjustments,
@@ -1438,6 +1467,86 @@ export const submitOrder = createServerFn({ method: "POST" })
     } | null;
     if (!order?.id || order.number === undefined) {
       throw new Error("A transação não retornou os dados do pedido.");
+    }
+    if (cardCheckout) {
+      const { accessTokenForStore } = await import("@/lib/mercadopago-marketplace.functions");
+      const { createMarketplacePreference } = await import("@/lib/mercadopago-marketplace.server");
+      const { resolveBaseUrl } = await import("@/lib/mercadopago.server");
+      const externalReference = `vitrini-order-${order.id}`;
+      const idempotencyKey = data.cardCheckoutIdempotencyKey!;
+      const { data: existingCheckout } = await marketplaceDb
+        .from("mercadopago_storefront_checkouts")
+        .select("checkout_url, status")
+        .eq("idempotency_key", idempotencyKey)
+        .maybeSingle();
+      if (existingCheckout?.checkout_url && existingCheckout.status === "pending") {
+        return {
+          orderId: order.id,
+          number: order.number,
+          total,
+          deliveryFee,
+          couponCode: appliedCoupon?.code ?? null,
+          couponDiscount,
+          checkoutUrl: existingCheckout.checkout_url,
+        };
+      }
+      const checkout = await createMarketplacePreference({
+        storeId: store.id,
+        accessToken: await accessTokenForStore(marketplaceDb, store.id),
+        externalReference,
+        idempotencyKey,
+        title: `Pedido ${order.number} - ${store.name}`,
+        items: discountedProductRows.map((item) => ({
+          id: item.product_id,
+          title: item.product_name,
+          quantity: item.quantity,
+          unitPrice: item.unit_price,
+        })),
+        total,
+        backUrls: {
+          success: `${resolveBaseUrl(null)}/s/${store.slug}?mp_payment=success&order=${encodeURIComponent(order.id)}`,
+          pending: `${resolveBaseUrl(null)}/s/${store.slug}?mp_payment=pending&order=${encodeURIComponent(order.id)}`,
+          failure: `${resolveBaseUrl(null)}/s/${store.slug}?mp_payment=failure&order=${encodeURIComponent(order.id)}`,
+        },
+      });
+      const checkoutUrl = checkout.init_point ?? checkout.sandbox_init_point;
+      if (!checkoutUrl) throw new Error("Mercado Pago não retornou o link de pagamento.");
+      const { error: checkoutError } = await marketplaceDb
+        .from("mercadopago_storefront_checkouts")
+        .upsert(
+          {
+            store_id: store.id,
+            order_id: order.id,
+            external_reference: externalReference,
+            idempotency_key: idempotencyKey,
+            preference_id: checkout.id,
+            checkout_url: checkoutUrl,
+            amount: total,
+            currency: "BRL",
+            status: "pending",
+            reserved_until: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+          },
+          { onConflict: "idempotency_key" },
+        );
+      if (checkoutError) throw new Error("Não foi possível registrar o checkout do cartão.");
+      await marketplaceDb
+        .from("orders")
+        .update({
+          payment_provider: "mercadopago",
+          payment_reference: checkout.id,
+          payment_status: "pending",
+        })
+        .eq("id", order.id)
+        .eq("store_id", store.id);
+      return {
+        orderId: order.id,
+        number: order.number,
+        total,
+        deliveryFee,
+        couponCode: appliedCoupon?.code ?? null,
+        couponDiscount,
+        checkoutUrl,
+      };
     }
     if (installmentCount > 1) {
       await supabaseAdmin.from("audit_logs").insert({
@@ -1467,6 +1576,7 @@ export const submitOrder = createServerFn({ method: "POST" })
       deliveryFee,
       couponCode: appliedCoupon?.code ?? null,
       couponDiscount,
+      checkoutUrl: null,
     };
   });
 

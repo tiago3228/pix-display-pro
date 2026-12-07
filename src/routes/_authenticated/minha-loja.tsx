@@ -54,6 +54,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  disconnectMarketplace,
+  getMarketplaceConnection,
+  startMarketplaceConnection,
+} from "@/lib/mercadopago-marketplace.functions";
 
 export const Route = createFileRoute("/_authenticated/minha-loja")({
   component: MyStore,
@@ -341,6 +346,9 @@ function MyStore() {
   const { data: store, refetch } = useMyStore();
   const queryClient = useQueryClient();
   const deleteStoreRequest = useServerFn(deleteMyStore);
+  const startMarketplaceRequest = useServerFn(startMarketplaceConnection);
+  const getMarketplaceRequest = useServerFn(getMarketplaceConnection);
+  const disconnectMarketplaceRequest = useServerFn(disconnectMarketplace);
   const [saving, setSaving] = useState(false);
   const [deletingStore, setDeletingStore] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -370,6 +378,7 @@ function MyStore() {
   const defaultFashionStoreBanner = getFashionStoreDefaultBanner(form.category);
   const [technologyCatalogVisible, setTechnologyCatalogVisible] = useState(true);
   const [savingCatalogVisibility, setSavingCatalogVisibility] = useState(false);
+  const [marketplaceBusy, setMarketplaceBusy] = useState(false);
   const banners = useQuery({
     queryKey: ["storefront-banners", store?.id],
     enabled: Boolean(store?.id),
@@ -384,6 +393,54 @@ function MyStore() {
       return data ?? [];
     },
   });
+  const marketplaceConnection = useQuery({
+    queryKey: ["mercadopago-marketplace-connection", store?.id],
+    enabled: Boolean(store?.id && isFashionPremiumStore),
+    queryFn: async () => {
+      try {
+        return await getMarketplaceRequest({ data: { storeId: store!.id } });
+      } catch {
+        return {
+          connected: false,
+          merchantId: null,
+          nickname: null,
+          status: "disconnected" as const,
+        };
+      }
+    },
+  });
+
+  async function connectMarketplace() {
+    if (!store || marketplaceBusy) return;
+    setMarketplaceBusy(true);
+    try {
+      const result = await startMarketplaceRequest({ data: { storeId: store.id } });
+      window.location.assign(result.authorizationUrl);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Não foi possível conectar o Mercado Pago.",
+      );
+      setMarketplaceBusy(false);
+    }
+  }
+
+  async function disconnectStoreMarketplace() {
+    if (!store || marketplaceBusy) return;
+    setMarketplaceBusy(true);
+    try {
+      await disconnectMarketplaceRequest({ data: { storeId: store.id } });
+      await queryClient.invalidateQueries({
+        queryKey: ["mercadopago-marketplace-connection", store.id],
+      });
+      toast.success("Conta Mercado Pago desconectada.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Não foi possível desconectar o Mercado Pago.",
+      );
+    } finally {
+      setMarketplaceBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!store) return;
@@ -2267,6 +2324,53 @@ function MyStore() {
                   }
                 />
               </div>
+            </div>
+          ) : null}
+
+          {isFashionPremiumStore ? (
+            <div className="space-y-3 rounded-lg border border-primary/20 bg-primary/5 p-3">
+              <div>
+                <p className="text-sm font-semibold">Pagamento com cartão / Mercado Pago</p>
+                <p className="text-xs text-muted-foreground">
+                  Conecte a sua própria conta Mercado Pago para receber pagamentos das vendas da
+                  vitrine. O Vitrini não recebe nem armazena os dados do cartão.
+                </p>
+              </div>
+              {marketplaceConnection.data?.connected ? (
+                <div className="flex flex-col gap-3 rounded-md border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-medium">Conta conectada</p>
+                    <p className="text-xs text-muted-foreground">
+                      {marketplaceConnection.data.nickname || "Conta Mercado Pago autorizada"}
+                      {marketplaceConnection.data.merchantId
+                        ? ` · ID ${marketplaceConnection.data.merchantId}`
+                        : ""}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={marketplaceBusy}
+                    onClick={disconnectStoreMarketplace}
+                  >
+                    Desconectar
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-muted-foreground">
+                    Nenhuma conta autorizada. A conexão será feita na página oficial do Mercado
+                    Pago.
+                  </p>
+                  <Button type="button" disabled={marketplaceBusy} onClick={connectMarketplace}>
+                    {marketplaceBusy ? "Abrindo Mercado Pago..." : "Conectar Mercado Pago"}
+                  </Button>
+                </div>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Disponível somente para Roupas, Roupas Esportivas e Roupas de Treino / Academia com
+                acesso Premium.
+              </p>
             </div>
           ) : null}
         </div>
