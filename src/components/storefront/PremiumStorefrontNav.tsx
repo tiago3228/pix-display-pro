@@ -1,4 +1,4 @@
-import { MessageCircle, Share2, ShoppingBag } from "lucide-react";
+import { MessageCircle, Share2, ShoppingBag, UserRound } from "lucide-react";
 import type { Storefront } from "@/lib/storefront.functions";
 import { stripEmoji, whatsappLink } from "@/lib/format";
 import { StoreLogoPreview } from "@/components/storefront/StoreLogoPreview";
@@ -177,8 +177,17 @@ export function PremiumStorefrontNav({
               >
                 <Share2 className="size-[1.05rem]" aria-hidden="true" />
               </button>
-              <Button type="button" variant="outline" size="sm" onClick={onOpenAccount}>
-                Entrar
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 w-9 shrink-0 p-0 sm:w-auto sm:px-3"
+                aria-label="Entrar na conta"
+                title="Entrar"
+                onClick={onOpenAccount}
+              >
+                <UserRound className="size-4 sm:hidden" aria-hidden="true" />
+                <span className="hidden sm:inline">Entrar</span>
               </Button>
               <Button
                 type="button"
