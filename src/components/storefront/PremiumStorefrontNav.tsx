@@ -1,4 +1,4 @@
-import { MessageCircle, ShoppingBag } from "lucide-react";
+import { MessageCircle, Share2, ShoppingBag } from "lucide-react";
 import type { Storefront } from "@/lib/storefront.functions";
 import { stripEmoji, whatsappLink } from "@/lib/format";
 import { StoreLogoPreview } from "@/components/storefront/StoreLogoPreview";
@@ -12,6 +12,7 @@ type PremiumStorefrontNavProps = {
   cartCount?: number;
   onOpenCart?: () => void;
   onOpenAccount?: () => void;
+  onShareStore?: () => void | Promise<void>;
 };
 
 function instagramHref(value: string | null | undefined) {
@@ -166,6 +167,16 @@ export function PremiumStorefrontNav({
                   <InstagramBrandIcon className="size-[1.05rem]" />
                 </a>
               ) : null}
+              <button
+                type="button"
+                title="Compartilhar essa loja"
+                aria-label={`Compartilhar essa loja: ${stripEmoji(store.name)}`}
+                className="inline-flex size-9 items-center justify-center rounded-full border transition hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                style={{ borderColor: store.accent_color, color: store.secondary_color }}
+                onClick={() => void onShareStore?.()}
+              >
+                <Share2 className="size-[1.05rem]" aria-hidden="true" />
+              </button>
               <Button type="button" variant="outline" size="sm" onClick={onOpenAccount}>
                 Entrar
               </Button>
