@@ -17,7 +17,7 @@ type CalendarDate = { year: number; month: number; day: number };
 type ZonedDateTime = CalendarDate & { hour: number; minute: number; second: number };
 
 function getZonedParts(instant: Date): ZonedDateTime {
-  const values = Object.fromEntries(
+  const values: Record<string, number> = Object.fromEntries(
     saoPauloFormatter
       .formatToParts(instant)
       .filter((part) => part.type !== "literal")
@@ -25,12 +25,12 @@ function getZonedParts(instant: Date): ZonedDateTime {
   );
 
   return {
-    year: values.year,
-    month: values.month,
-    day: values.day,
-    hour: values.hour,
-    minute: values.minute,
-    second: values.second,
+    year: values["year"] ?? 0,
+    month: values["month"] ?? 0,
+    day: values["day"] ?? 0,
+    hour: values["hour"] ?? 0,
+    minute: values["minute"] ?? 0,
+    second: values["second"] ?? 0,
   };
 }
 

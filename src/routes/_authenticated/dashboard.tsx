@@ -124,10 +124,10 @@ function Dashboard() {
             </p>
           </div>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="Hoje" value={String(data?.visits.today ?? 0)} icon={Eye} />
-            <StatCard label="Esta semana" value={String(data?.visits.week ?? 0)} icon={Eye} />
-            <StatCard label="Este mês" value={String(data?.visits.month ?? 0)} icon={Eye} />
-            <StatCard label="Este ano" value={String(data?.visits.year ?? 0)} icon={Eye} />
+            <StatCard label="Hoje" value={String(data?.visits?.today ?? 0)} icon={Eye} />
+            <StatCard label="Esta semana" value={String(data?.visits?.week ?? 0)} icon={Eye} />
+            <StatCard label="Este mês" value={String(data?.visits?.month ?? 0)} icon={Eye} />
+            <StatCard label="Este ano" value={String(data?.visits?.year ?? 0)} icon={Eye} />
           </div>
         </section>
       ) : null}

@@ -78,6 +78,7 @@ export function PremiumStorefrontNav({
   cartCount = 0,
   onOpenCart,
   onOpenAccount,
+  onShareStore,
 }: PremiumStorefrontNavProps) {
   if (variant === "fashion") {
     return (
