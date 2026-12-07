@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
+import type { LooseMarketplaceDb } from "@/lib/mercadopago-marketplace.functions";
 
 /**
  * Webhook oficial do Mercado Pago (Assinaturas).
@@ -66,6 +67,29 @@ function verifySignature(request: Request, dataId: string | null): SignatureResu
 export const Route = createFileRoute("/api/public/webhooks/mercadopago")({
   server: {
     handlers: {
+      GET: async ({ request }) => {
+        const url = new URL(request.url);
+        const state = url.searchParams.get("state") ?? "";
+        const code = url.searchParams.get("code") ?? "";
+        const error = url.searchParams.get("error");
+        const { resolveBaseUrl } = await import("@/lib/mercadopago.server");
+        if (error)
+          return Response.redirect(`${resolveBaseUrl(null)}/minha-loja?mercadopago=cancelled`, 303);
+        try {
+          const { completeMarketplaceOAuthCallback } =
+            await import("@/lib/mercadopago-marketplace.functions");
+          const result = await completeMarketplaceOAuthCallback(state, code);
+          return Response.redirect(
+            `${resolveBaseUrl(null)}/minha-loja?mercadopago=connected&store=${encodeURIComponent(result.storeId)}`,
+            303,
+          );
+        } catch (callbackError) {
+          console.error("[mercadopago-marketplace] OAuth callback failed", {
+            message: callbackError instanceof Error ? callbackError.message : "unknown",
+          });
+          return Response.redirect(`${resolveBaseUrl(null)}/minha-loja?mercadopago=error`, 303);
+        }
+      },
       POST: async ({ request }) => {
         const raw = await request.text();
         let body: {
@@ -96,9 +120,114 @@ export const Route = createFileRoute("/api/public/webhooks/mercadopago")({
         if (!resourceId) return new Response("ok");
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const marketplaceDb = supabaseAdmin as unknown as LooseMarketplaceDb;
         const { createHash } = await import("crypto");
         const eventId = String(body.id ?? `${eventType}:${resourceId}:${body.action ?? ""}`);
         const payloadHash = createHash("sha256").update(raw).digest("hex");
+
+        // Pagamentos de pedidos usam a credencial OAuth da loja, nunca o token
+        // global usado para assinatura PRO/Pix. O store_id é incluído na URL da
+        // preferência e ainda é validado contra a referência externa e o valor.
+        const marketplaceStoreId = url.searchParams.get("store_id");
+        if (eventType === "payment" && marketplaceStoreId) {
+          const { data: existingEvent } = await marketplaceDb
+            .from("mercadopago_storefront_events")
+            .select("id, status")
+            .eq("event_id", eventId)
+            .maybeSingle();
+          if (existingEvent) return new Response("ok (duplicate)");
+          const { error: eventInsertError } = await marketplaceDb
+            .from("mercadopago_storefront_events")
+            .insert({
+              event_id: eventId,
+              event_type: eventType,
+              resource_id: resourceId,
+              payload_hash: payloadHash,
+            });
+          if (eventInsertError) {
+            if (eventInsertError.code === "23505") return new Response("ok (duplicate)");
+            return new Response("event persistence failed", { status: 500 });
+          }
+          try {
+            const marketplace = await import("@/lib/mercadopago-marketplace.functions");
+            const mp = await import("@/lib/mercadopago-marketplace.server");
+            const token = await marketplace.accessTokenForStore(marketplaceDb, marketplaceStoreId);
+            const payment = await mp.getMarketplacePayment(token, resourceId);
+            const externalReference = payment.external_reference ?? "";
+            const { data: checkout } = await marketplaceDb
+              .from("mercadopago_storefront_checkouts")
+              .select("id, store_id, order_id, amount, currency, status")
+              .eq("store_id", marketplaceStoreId)
+              .eq("external_reference", externalReference)
+              .maybeSingle();
+            if (!checkout || checkout.store_id !== marketplaceStoreId) {
+              throw new Error("MARKETPLACE_CHECKOUT_NOT_FOUND");
+            }
+            if (
+              Number(payment.transaction_amount ?? -1).toFixed(2) !==
+                Number(checkout.amount).toFixed(2) ||
+              (payment.currency_id ?? "BRL") !== checkout.currency
+            ) {
+              throw new Error("MARKETPLACE_PAYMENT_AMOUNT_MISMATCH");
+            }
+            const status =
+              payment.status === "approved"
+                ? "approved"
+                : payment.status === "rejected" || payment.status === "cc_rejected"
+                  ? "rejected"
+                  : payment.status === "cancelled" || payment.status === "cancelled_by_payer"
+                    ? "cancelled"
+                    : payment.status === "refunded"
+                      ? "refunded"
+                      : payment.status === "charged_back"
+                        ? "charged_back"
+                        : "pending";
+            const { error: checkoutUpdateError } = await marketplaceDb
+              .from("mercadopago_storefront_checkouts")
+              .update({
+                provider_payment_id: String(payment.id),
+                status,
+                approved_at:
+                  status === "approved"
+                    ? (payment.date_approved ?? new Date().toISOString())
+                    : null,
+              })
+              .eq("id", checkout.id)
+              .eq("store_id", marketplaceStoreId);
+            if (checkoutUpdateError) throw new Error("MARKETPLACE_CHECKOUT_UPDATE_FAILED");
+            const { error: orderUpdateError } = await marketplaceDb
+              .from("orders")
+              .update({
+                payment_status: status,
+                payment_provider: "mercadopago",
+                payment_reference: String(payment.id),
+                payment_confirmed_at:
+                  status === "approved"
+                    ? (payment.date_approved ?? new Date().toISOString())
+                    : null,
+                status: status === "approved" ? "pago" : `pagamento_${status}`,
+              })
+              .eq("id", checkout.order_id)
+              .eq("store_id", marketplaceStoreId);
+            if (orderUpdateError) throw new Error("MARKETPLACE_ORDER_UPDATE_FAILED");
+            await marketplaceDb
+              .from("mercadopago_storefront_events")
+              .update({
+                status: "processed",
+                processed_at: new Date().toISOString(),
+                checkout_id: checkout.id,
+              })
+              .eq("event_id", eventId);
+            return new Response("ok");
+          } catch (error) {
+            const message = error instanceof Error ? error.message.slice(0, 200) : "unknown";
+            await marketplaceDb
+              .from("mercadopago_storefront_events")
+              .update({ status: "error", error_message: message })
+              .eq("event_id", eventId);
+            return new Response("processing failed", { status: 500 });
+          }
+        }
 
         // Idempotência: a constraint única impede o reprocessamento.
         const { error: insertError } = await supabaseAdmin.from("subscription_events").insert({
