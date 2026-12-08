@@ -29,6 +29,13 @@
       "when": 1796371890567,
       "tag": "0003_add_storefront_banner_duration",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796729264499,
+      "tag": "0004_store_mercadopago_credential_settings",
+      "breakpoints": true
     }
   ]
 }

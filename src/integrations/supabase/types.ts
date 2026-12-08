@@ -1367,49 +1367,64 @@ export type Database = {
       mercadopago_store_connections: {
         Row: {
           access_token_ciphertext: string | null
+          connection_method: string
           created_at: string
           expires_at: string | null
           id: string
           last_error: string | null
           merchant_nickname: string | null
           merchant_user_id: string
+          payments_enabled: boolean
           provider: string
           refresh_token_ciphertext: string | null
           scopes: string | null
+          setup_complete: boolean
           status: string
           store_id: string
           updated_at: string
+          validated_at: string | null
+          webhook_secret_ciphertext: string | null
         }
         ComputedFields: never
         Insert: {
           access_token_ciphertext?: string | null
+          connection_method?: string
           created_at?: string
           expires_at?: string | null
           id?: string
           last_error?: string | null
           merchant_nickname?: string | null
           merchant_user_id: string
+          payments_enabled?: boolean
           provider?: string
           refresh_token_ciphertext?: string | null
           scopes?: string | null
+          setup_complete?: boolean
           status?: string
           store_id: string
           updated_at?: string
+          validated_at?: string | null
+          webhook_secret_ciphertext?: string | null
         }
         Update: {
           access_token_ciphertext?: string | null
+          connection_method?: string
           created_at?: string
           expires_at?: string | null
           id?: string
           last_error?: string | null
           merchant_nickname?: string | null
           merchant_user_id?: string
+          payments_enabled?: boolean
           provider?: string
           refresh_token_ciphertext?: string | null
           scopes?: string | null
+          setup_complete?: boolean
           status?: string
           store_id?: string
           updated_at?: string
+          validated_at?: string | null
+          webhook_secret_ciphertext?: string | null
         }
         Relationships: [
           {

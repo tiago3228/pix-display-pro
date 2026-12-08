@@ -79,8 +79,14 @@ function encryptionKey(value: string): Buffer {
   return createHash("sha256").update(value, "utf8").digest();
 }
 
+function storeEncryptionKey(): Buffer {
+  const value = process.env["MERCADOPAGO_MARKETPLACE_ENCRYPTION_KEY"];
+  if (!value) throw new Error("A proteção das chaves Mercado Pago ainda não está configurada.");
+  return encryptionKey(value);
+}
+
 export function encryptMarketplaceSecret(value: string): string {
-  const key = encryptionKey(marketplaceConfig().encryptionKey);
+  const key = storeEncryptionKey();
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
   const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
@@ -93,7 +99,7 @@ export function decryptMarketplaceSecret(value: string): string {
   if (!ivRaw || !tagRaw || !ciphertextRaw) throw new Error("MARKETPLACE_SECRET_INVALID");
   const decipher = createDecipheriv(
     "aes-256-gcm",
-    encryptionKey(marketplaceConfig().encryptionKey),
+    storeEncryptionKey(),
     Buffer.from(ivRaw, "base64url"),
   );
   decipher.setAuthTag(Buffer.from(tagRaw, "base64url"));
@@ -148,6 +154,15 @@ async function marketplaceFetch<T>(
     body = {};
   }
   if (!response.ok) {
+    const details = body && typeof body === "object" ? body as Record<string, unknown> : {};
+    // Only log provider error codes, never credentials or the raw OAuth response.
+    console.error("[mercadopago-marketplace] request failed", {
+      path,
+      status: response.status,
+      error: typeof details["error"] === "string" ? details["error"].replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80) : "unknown",
+    });
+    if (response.status === 401) throw new Error("Access Token inválido ou revogado. Confira a chave no Mercado Pago.");
+    if (response.status === 403) throw new Error("Mercado Pago recusou o acesso. Confira a verificação da conta e a ativação das credenciais.");
     throw new Error(`MERCADOPAGO_MARKETPLACE_${response.status}`);
   }
   return body as T;
@@ -189,12 +204,17 @@ export function isMarketplaceTokenStale(
 
 export async function fetchMarketplaceUser(
   accessToken: string,
-): Promise<{ id: string; nickname?: string }> {
-  const user = await marketplaceFetch<{ id?: number | string; nickname?: string }>("/users/me", {
+): Promise<{ id: string; nickname?: string; siteId?: string; isTestUser: boolean }> {
+  const user = await marketplaceFetch<{ id?: number | string; nickname?: string; site_id?: string; tags?: string[] }>("/users/me", {
     accessToken,
   });
   if (user.id === undefined) throw new Error("MERCADOPAGO_MARKETPLACE_USER_MISSING");
-  return user.nickname ? { id: String(user.id), nickname: user.nickname } : { id: String(user.id) };
+  return {
+    id: String(user.id),
+    ...(user.nickname ? { nickname: user.nickname } : {}),
+    ...(user.site_id ? { siteId: user.site_id } : {}),
+    isTestUser: user.tags?.includes("test_user") ?? false,
+  };
 }
 
 export function marketplaceWebhookUrl(): string {
