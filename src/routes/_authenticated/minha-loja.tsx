@@ -374,6 +374,7 @@ function MyStore() {
   const [selectedNiche, setSelectedNiche] = useState("cafeteria");
   const [customNiche, setCustomNiche] = useState("");
   const isPro = store?.plan === "pro";
+  const isFashionPremiumStore = isPro && isFashionStoreCategory(store?.category);
   const [form, setForm] = useState(createEmptyStoreForm);
   const defaultFashionStoreBanner = getFashionStoreDefaultBanner(form.category);
   const [technologyCatalogVisible, setTechnologyCatalogVisible] = useState(true);

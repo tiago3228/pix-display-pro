@@ -44,6 +44,9 @@ type LooseMarketplaceRow = {
   amount: number;
   currency: string;
   order_id: string;
+  connection_method: string;
+  payments_enabled: boolean;
+  setup_complete: boolean;
 };
 
 export type LooseMarketplaceQuery = {
@@ -181,10 +184,10 @@ async function readPublicMarketplaceAvailability(storeId: string) {
   }
   const { data: connection } = await db
     .from("mercadopago_store_connections")
-    .select("status")
+    .select("status, payments_enabled, setup_complete, access_token_ciphertext")
     .eq("store_id", storeId)
     .maybeSingle();
-  return { enabled: connection?.status === "connected" };
+  return { enabled: connection?.status === "connected" && connection.payments_enabled && connection.setup_complete && Boolean(connection.access_token_ciphertext) };
 }
 
 export const getPublicMarketplaceAvailability = createServerFn({ method: "GET" })
@@ -231,6 +234,10 @@ export async function completeMarketplaceOAuthCallback(state: string, code: stri
       refresh_token_ciphertext: encryptMarketplaceSecret(token.refresh_token),
       expires_at: expiresAt,
       scopes: token.scope ?? null,
+      connection_method: "oauth",
+      payments_enabled: true,
+      setup_complete: true,
+      webhook_secret_ciphertext: null,
       status: "connected",
       last_error: null,
     },
@@ -248,14 +255,23 @@ export async function completeMarketplaceOAuthCallback(state: string, code: stri
 export async function accessTokenForStore(
   db: LooseMarketplaceDb,
   storeId: string,
+  options: { allowDisabled?: boolean } = {},
 ): Promise<string> {
   const { data: connection, error } = await db
     .from("mercadopago_store_connections")
-    .select("access_token_ciphertext, refresh_token_ciphertext, expires_at, status")
+    .select("access_token_ciphertext, refresh_token_ciphertext, expires_at, status, connection_method, payments_enabled, setup_complete")
     .eq("store_id", storeId)
     .maybeSingle();
   if (error || !connection || connection.status !== "connected") {
     throw new Error("MERCADOPAGO_STORE_NOT_CONNECTED");
+  }
+  if (!options.allowDisabled && (!connection.payments_enabled || !connection.setup_complete)) {
+    throw new Error("Pagamentos Mercado Pago desativados para esta loja.");
+  }
+  // Manually supplied seller credentials have no OAuth refresh token.
+  if (connection.connection_method === "credentials") {
+    if (!connection.access_token_ciphertext) throw new Error("MERCADOPAGO_STORE_NOT_CONNECTED");
+    return decryptMarketplaceSecret(connection.access_token_ciphertext);
   }
   if (!isMarketplaceTokenStale(connection.expires_at)) {
     return decryptMarketplaceSecret(connection.access_token_ciphertext);

@@ -1084,6 +1084,9 @@ export const submitOrder = createServerFn({ method: "POST" })
       if (!data.cardCheckoutIdempotencyKey) {
         throw new Error("Não foi possível identificar esta tentativa de pagamento.");
       }
+      // Check the owner's switch and completed setup before reserving any stock.
+      const { accessTokenForStore } = await import("@/lib/mercadopago-marketplace.functions");
+      await accessTokenForStore(marketplaceDb, store.id);
     }
     const requestedCouponCode = normalizeCouponCode(data.couponCode);
     let appliedCoupon: { code: string; discountPercent: number } | null = null;
@@ -1473,7 +1476,8 @@ export const submitOrder = createServerFn({ method: "POST" })
       const { createMarketplacePreference } = await import("@/lib/mercadopago-marketplace.server");
       const { resolveBaseUrl } = await import("@/lib/mercadopago.server");
       const externalReference = `vitrini-order-${order.id}`;
-      const idempotencyKey = data.cardCheckoutIdempotencyKey!;
+      const idempotencyKey = data.cardCheckoutIdempotencyKey;
+      if (!idempotencyKey) throw new Error("Tentativa de pagamento não identificada.");
       const { data: existingCheckout } = await marketplaceDb
         .from("mercadopago_storefront_checkouts")
         .select("checkout_url, status")

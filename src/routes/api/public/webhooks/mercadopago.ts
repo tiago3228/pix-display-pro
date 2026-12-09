@@ -29,10 +29,11 @@ function assertDatabaseOperation(
   if (result.error) throw databaseError(operation, result.error);
 }
 
-function verifySignature(request: Request, dataId: string | null): SignatureResult {
+function verifySignature(request: Request, dataId: string | null, sellerSecret?: string | null): SignatureResult {
   // Em produção o segredo pode ser específico; cai para o segredo único quando não houver.
-  const secret =
-    process.env["MERCADOPAGO_PROD_WEBHOOK_SECRET"] || process.env["MERCADOPAGO_WEBHOOK_SECRET"];
+  const secret = sellerSecret === undefined
+    ? process.env["MERCADOPAGO_PROD_WEBHOOK_SECRET"] || process.env["MERCADOPAGO_WEBHOOK_SECRET"]
+    : sellerSecret;
   // Sem segredo configurado o webhook NUNCA aceita a requisição.
   if (!secret) return "missing-secret";
 
@@ -106,12 +107,28 @@ export const Route = createFileRoute("/api/public/webhooks/mercadopago")({
         }
 
         const url = new URL(request.url);
-        const eventType = body.type ?? body.topic ?? url.searchParams.get("type") ?? "unknown";
+        const eventType = body.type ?? body.topic ?? url.searchParams.get("type") ?? url.searchParams.get("topic") ?? "unknown";
         const resourceId = String(
           body.data?.id ?? url.searchParams.get("data.id") ?? url.searchParams.get("id") ?? "",
         );
 
-        const signature = verifySignature(request, resourceId || null);
+        const marketplaceStoreId = url.searchParams.get("store_id");
+        let sellerSecret: string | null | undefined;
+        if (marketplaceStoreId) {
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(marketplaceStoreId) || eventType !== "payment" || !/^\d+$/.test(resourceId)) return new Response("ok");
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: seller, error: sellerError } = await supabaseAdmin.from("mercadopago_store_connections")
+            .select("connection_method, webhook_secret_ciphertext").eq("store_id", marketplaceStoreId).maybeSingle();
+          if (sellerError) return new Response("connection lookup failed", { status: 500 });
+          if (!seller) return new Response("ok");
+          if (seller.connection_method === "credentials") {
+            try {
+              const { decryptMarketplaceSecret } = await import("@/lib/mercadopago-marketplace.server");
+              sellerSecret = seller.webhook_secret_ciphertext ? decryptMarketplaceSecret(seller.webhook_secret_ciphertext) : null;
+            } catch { return new Response("signature configuration failed", { status: 500 }); }
+          }
+        }
+        const signature = verifySignature(request, resourceId || null, sellerSecret);
         if (signature !== "ok") {
           console.warn("[mercadopago-webhook] notificação rejeitada", { eventType, signature });
           return new Response("unauthorized", { status: 401 });
@@ -128,7 +145,6 @@ export const Route = createFileRoute("/api/public/webhooks/mercadopago")({
         // Pagamentos de pedidos usam a credencial OAuth da loja, nunca o token
         // global usado para assinatura PRO/Pix. O store_id é incluído na URL da
         // preferência e ainda é validado contra a referência externa e o valor.
-        const marketplaceStoreId = url.searchParams.get("store_id");
         if (eventType === "payment" && marketplaceStoreId) {
           const { data: existingEvent } = await marketplaceDb
             .from("mercadopago_storefront_events")
@@ -151,7 +167,7 @@ export const Route = createFileRoute("/api/public/webhooks/mercadopago")({
           try {
             const marketplace = await import("@/lib/mercadopago-marketplace.functions");
             const mp = await import("@/lib/mercadopago-marketplace.server");
-            const token = await marketplace.accessTokenForStore(marketplaceDb, marketplaceStoreId);
+            const token = await marketplace.accessTokenForStore(marketplaceDb, marketplaceStoreId, { allowDisabled: true });
             const payment = await mp.getMarketplacePayment(token, resourceId);
             const externalReference = payment.external_reference ?? "";
             const { data: checkout } = await marketplaceDb
