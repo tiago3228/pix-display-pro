@@ -1,12 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assertMercadoPagoStoreOwner, canEnableStoreMercadoPago, mercadoPagoSetupStep } from "./mercadopago-settings.ts";
+import { assertMercadoPagoStoreOwner, assertRealBrazilianMercadoPagoAccount, canEnableStoreMercadoPago, mercadoPagoEnabledUpdate, mercadoPagoSetupStep } from "./mercadopago-settings.ts";
 import { encryptMarketplaceSecret, decryptMarketplaceSecret } from "./mercadopago-marketplace.server.ts";
 
 test("somente o proprietário pode configurar a conta da própria loja", () => {
   assert.doesNotThrow(() => assertMercadoPagoStoreOwner("owner-a", "owner-a"));
   assert.throws(() => assertMercadoPagoStoreOwner("owner-a", "owner-b"));
   assert.throws(() => assertMercadoPagoStoreOwner(null, "owner-a"));
+});
+
+test("configuração de vendas aceita somente uma conta real do Brasil", () => {
+  assert.doesNotThrow(() => assertRealBrazilianMercadoPagoAccount({ isTestUser: false, siteId: "MLB" }));
+  assert.throws(() => assertRealBrazilianMercadoPagoAccount({ isTestUser: true, siteId: "MLB" }));
+  assert.throws(() => assertRealBrazilianMercadoPagoAccount({ isTestUser: false, siteId: "MLA" }));
+  assert.throws(() => assertRealBrazilianMercadoPagoAccount({ isTestUser: false }));
+});
+
+test("desativar e reativar não apaga as credenciais salvas", () => {
+  const saved = { payments_enabled: true, access_token_ciphertext: "encrypted-token-fixture", webhook_secret_ciphertext: "encrypted-webhook-fixture", setup_complete: true };
+  const disabled = { ...saved, ...mercadoPagoEnabledUpdate(false) };
+  assert.equal(disabled.payments_enabled, false);
+  assert.equal(disabled.access_token_ciphertext, "encrypted-token-fixture");
+  assert.equal(disabled.webhook_secret_ciphertext, "encrypted-webhook-fixture");
+  assert.equal(disabled.setup_complete, true);
+  assert.deepEqual({ ...disabled, ...mercadoPagoEnabledUpdate(true) }, saved);
 });
 
 test("assistente avança somente após cada chave ser salva e permite retomar", () => {

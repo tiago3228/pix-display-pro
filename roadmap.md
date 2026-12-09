@@ -1,6 +1,7 @@
 # Roadmap
 
-- [ ] Configuração Mercado Pago por loja: assistente de credenciais protegidas, validação da conta e ativar/desativar sem apagar as chaves.
+- [x] Configuração Mercado Pago por loja: assistente de credenciais protegidas, validação da conta e ativar/desativar sem apagar as chaves.
+- [ ] Validar o salvamento completo com credenciais reais do proprietário e liberar pagamentos públicos (bloqueado: chaves reais não fornecidas e validação anterior do checkout/estoque ainda pendente; não publicar sem autorização).
 
 - [ ] Configurar frete e raio de entrega por CEP na Pizzaria, bloquear pedidos fora da área e validar as regras.
 

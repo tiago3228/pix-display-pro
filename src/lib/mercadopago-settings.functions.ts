@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertMercadoPagoStoreOwner, canEnableStoreMercadoPago, mercadoPagoSetupStep, type StoreMercadoPagoSettings } from "./mercadopago-settings";
+import { assertMercadoPagoStoreOwner, assertRealBrazilianMercadoPagoAccount, canEnableStoreMercadoPago, mercadoPagoEnabledUpdate, mercadoPagoSetupStep, type StoreMercadoPagoSettings } from "./mercadopago-settings";
 
 const storeInput = z.object({ storeId: z.string().uuid() });
 const tokenInput = storeInput.extend({ accessToken: z.string().trim().min(20).max(4096) });
@@ -58,8 +58,7 @@ export const saveStoreMercadoPagoToken = createServerFn({ method: "POST" })
     const mp = await import("./mercadopago-marketplace.server");
     // A read-only account lookup, never a payment or preference used as a probe.
     const merchant = await mp.fetchMarketplaceUser(data.accessToken);
-    if (merchant.isTestUser) throw new Error("Esta chave pertence a uma conta de teste. Use a conta real do proprietário para configurar vendas.");
-    if (merchant.siteId !== "MLB") throw new Error("Use uma conta Mercado Pago do Brasil para receber em reais.");
+    assertRealBrazilianMercadoPagoAccount(merchant);
     const encrypted = mp.encryptMarketplaceSecret(data.accessToken);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("mercadopago_store_connections").upsert({
@@ -129,7 +128,7 @@ export const setStoreMercadoPagoEnabled = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Switching off must retain tokens and allow pending payments to be reconciled.
     const { error } = await supabaseAdmin.from("mercadopago_store_connections")
-      .update({ payments_enabled: data.enabled }).eq("store_id", store.id);
+      .update(mercadoPagoEnabledUpdate(data.enabled)).eq("store_id", store.id);
     if (error) throw new Error("Não foi possível alterar a ativação dos pagamentos.");
     return settingsForStore(store);
   });

@@ -37,3 +37,12 @@ export function canEnableStoreMercadoPago(input: {
 export function assertMercadoPagoStoreOwner(ownerId: string | null, actorId: string): void {
   if (!ownerId || ownerId !== actorId) throw new Error("Loja não encontrada ou sem permissão.");
 }
+
+export function assertRealBrazilianMercadoPagoAccount(account: { isTestUser: boolean; siteId?: string }): void {
+  if (account.isTestUser) throw new Error("Esta chave pertence a uma conta de teste. Use a conta real do proprietário para configurar vendas.");
+  if (account.siteId !== "MLB") throw new Error("Use uma conta Mercado Pago do Brasil para receber em reais.");
+}
+
+export function mercadoPagoEnabledUpdate(enabled: boolean): { payments_enabled: boolean } {
+  return { payments_enabled: enabled };
+}
