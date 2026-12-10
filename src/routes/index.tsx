@@ -19,6 +19,7 @@ import {
   Wallet,
   Zap,
 } from "lucide-react";
+import { StoreLogoPreview } from "@/components/storefront/StoreLogoPreview";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -258,10 +259,12 @@ function Landing() {
                   <div className="relative overflow-hidden bg-gradient-to-br from-primary/15 via-primary/5 to-background px-5 pb-5 pt-6 sm:px-7">
                     <div className="absolute -right-8 -top-12 size-40 rounded-full border-[24px] border-primary/10" />
                     <div className="relative flex flex-wrap items-center gap-3">
-                      <img
-                        src="/images/use-valen-example/logo-use-valen.jpg"
-                        alt="Logo da loja Use Valen"
-                        className="size-16 shrink-0 rounded-2xl bg-white p-1.5 object-contain shadow-md ring-2 ring-primary/15 sm:size-20 sm:p-2"
+                      <StoreLogoPreview
+                        logo="/images/use-valen-example/logo-use-valen.jpg"
+                        storeName="Use Valen"
+                        primaryColor="var(--primary)"
+                        accentColor="var(--primary)"
+                        className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-white p-1.5 shadow-md ring-2 ring-primary/15 sm:size-20 sm:p-2"
                       />
                       <div className="min-w-0 flex-1">
                         <p className="font-[family-name:var(--font-display)] text-lg font-bold sm:text-xl">
