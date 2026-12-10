@@ -49,11 +49,47 @@ function optionKind(name: string): "size" | "color" | null {
   return hasSize ? "size" : "color";
 }
 
+function variantOptionValues(
+  product: FashionFilterProduct,
+  label: string,
+): (string | null)[] {
+  const parts = label
+    .split(/\s*(?:\/|·|\|)\s*/u)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const values: (string | null)[] = Array(product.options.length).fill(null);
+  const assigned = new Set<number>();
+
+  for (const [partIndex, part] of parts.entries()) {
+    const key = normalized(part);
+    const matchingOptions = product.options.flatMap((option, index) =>
+      option.values.some((value) => normalized(value) === key) ? [index] : [],
+    );
+    let optionIndex = matchingOptions.length === 1 ? matchingOptions[0] : undefined;
+
+    if (optionIndex === undefined || assigned.has(optionIndex)) {
+      const positionalOption = product.options[partIndex];
+      const matchesPosition = positionalOption?.values.some(
+        (value) => normalized(value) === key,
+      );
+      if (!matchesPosition || assigned.has(partIndex)) continue;
+      optionIndex = partIndex;
+    }
+
+    values[optionIndex] = part;
+    assigned.add(optionIndex);
+  }
+
+  return values;
+}
+
 function uniqueOptionValues(products: readonly FashionFilterProduct[], kind: "size" | "color") {
   const values = new Map<string, string>();
   for (const product of products) {
     if (!product.has_variants || !product.variants.length) continue;
-    const variantValues = product.variants.map((variant) => variant.label.split(" / "));
+    const variantValues = product.variants.map((variant) =>
+      variantOptionValues(product, variant.label),
+    );
     for (const [index, option] of product.options.entries()) {
       if (optionKind(option.name) !== kind) continue;
       const registeredValues = new Set(
@@ -88,7 +124,7 @@ function matchingVariants(
   if (!product.has_variants || !product.variants.length) return [];
 
   return product.variants.filter((variant) => {
-    const values = variant.label.split(" / ");
+    const values = variantOptionValues(product, variant.label);
     return selectedOptions.every(
       ({ index, value }) => normalized(values[index] ?? "") === normalized(value),
     );

@@ -68,6 +68,57 @@ test("deriva tamanhos e cores dos nomes de opções cadastradas, sem adivinhar r
   assert.equal(options.hasAvailabilityFilter, false);
 });
 
+test("deriva e filtra opções legadas com ordem e separadores aceitos pelo detalhe", () => {
+  const item = product({
+    has_variants: true,
+    options: [
+      { id: "color", name: "Cor", values: ["Preto", "Azul", "Verde"] },
+      { id: "size", name: "Tamanho", values: ["M", "P", "G"] },
+    ],
+    variants: [
+      {
+        id: "m-preto",
+        label: "M / Preto",
+        price: null,
+        stock: 1,
+        is_available: true,
+        sku: null,
+        image: null,
+      },
+      {
+        id: "p-azul",
+        label: "P · Azul",
+        price: null,
+        stock: 1,
+        is_available: true,
+        sku: null,
+        image: null,
+      },
+      {
+        id: "g-verde",
+        label: "G | Verde",
+        price: null,
+        stock: 1,
+        is_available: true,
+        sku: null,
+        image: null,
+      },
+    ],
+  });
+
+  const options = getFashionStorefrontFilterOptions([item], false);
+  assert.deepEqual(options.sizes, ["G", "M", "P"]);
+  assert.deepEqual(options.colors, ["Azul", "Preto", "Verde"]);
+  assert.deepEqual(
+    filterFashionStorefrontProducts([item], { size: "M", color: "Preto" }, false),
+    [item],
+  );
+  assert.deepEqual(
+    filterFashionStorefrontProducts([item], { size: "M", color: "Azul" }, false),
+    [],
+  );
+});
+
 test("não mostra opções de tamanho ou cor sem variantes correspondentes", () => {
   const optionsOnly = product({
     options: [
