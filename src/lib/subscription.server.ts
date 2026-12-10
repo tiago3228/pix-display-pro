@@ -10,6 +10,7 @@ import {
   statusGrantsPro,
   type Preapproval,
 } from "./mercadopago.server";
+import { getAccountTrialEnd, getRemainingTrialDays } from "./pro-trial-policy";
 
 export const LIVE_STATUSES = ["pending", "active", "authorized", "past_due", "paused"] as const;
 
@@ -42,9 +43,9 @@ export async function logAudit(entry: {
   resourceId?: string | null;
   reference?: string | null;
   metadata?: Record<string, unknown>;
-}) {
+}): Promise<boolean> {
   const db = await admin();
-  await db.from("audit_logs").insert({
+  const { error } = await db.from("audit_logs").insert({
     store_id: entry.storeId,
     user_id: entry.userId ?? null,
     action: entry.action,
@@ -53,6 +54,11 @@ export async function logAudit(entry: {
     reference: entry.reference ?? null,
     metadata: (entry.metadata ?? {}) as never,
   });
+  if (error) {
+    console.error("[subscription] audit log write failed", error.message);
+    return false;
+  }
+  return true;
 }
 
 /** Cria (uma única vez) ou recupera o plano de assinatura PRO no Mercado Pago. */
@@ -252,17 +258,54 @@ export async function enforceGracePeriod(subscription: {
  * PRO é válido se houver assinatura Mercado Pago viva (inclusive tolerância)
  * OU um pagamento Pix manual aprovado dentro do período de 30 dias.
  */
-/** Teste grátis de PRO ainda vigente (concedido ao assinar o plano Básica). */
+/** Data de criação da conta lida da fonte de autenticação, nunca do payload do cliente. */
+export async function getAccountCreatedAt(userId: string): Promise<string | null> {
+  const db = await admin();
+  const { data, error } = await db.auth.admin.getUserById(userId);
+  if (error || !data.user?.created_at) {
+    if (error) console.error("[subscription] account creation date lookup failed", error.message);
+    return null;
+  }
+  return data.user.created_at;
+}
+
+/** Trial PRO derivado de auth.users.created_at; não altera nem reinicia por loja. */
+export async function accountProTrialEndsAt(userId: string): Promise<string | null> {
+  const createdAt = await getAccountCreatedAt(userId);
+  if (!createdAt) return null;
+  const endsAt = getAccountTrialEnd(createdAt);
+  return getRemainingTrialDays(endsAt) > 0 ? endsAt : null;
+}
+
+/** Trial PRO vigente para uma loja com base exclusivamente na criação de sua conta. */
 export async function activeProTrial(storeId: string): Promise<string | null> {
   const db = await admin();
-  const { data } = await db
+  const { data: store, error } = await db
     .from("stores")
-    .select("pro_trial_ends_at")
+    .select("owner_id")
     .eq("id", storeId)
     .maybeSingle();
-  const ends = data?.pro_trial_ends_at ?? null;
-  if (!ends || new Date(ends).getTime() <= Date.now()) return null;
-  return ends;
+  if (error || !store?.owner_id) return null;
+
+  const { data: ownedStores, error: ownedStoresError } = await db
+    .from("stores")
+    .select("id")
+    .eq("owner_id", store.owner_id);
+  if (ownedStoresError) return null;
+  const storeIds = (ownedStores ?? []).map((ownedStore) => ownedStore.id);
+  if (!storeIds.length) return null;
+
+  const { data: basicSubscriptions, error: basicSubscriptionsError } = await db
+    .from("subscriptions")
+    .select("id")
+    .in("store_id", storeIds)
+    .eq("plan", "basica")
+    .in("status", LIVE_STATUSES as unknown as string[])
+    .limit(1);
+  // Fail closed: não conceder trial caso não seja possível preservar a conta Básica atual.
+  if (basicSubscriptionsError || basicSubscriptions?.length) return null;
+
+  return accountProTrialEndsAt(store.owner_id);
 }
 
 /** Liga o teste de 30 dias de PRO uma única vez por loja. */
@@ -300,7 +343,7 @@ export async function storeHasPro(storeId: string): Promise<boolean> {
 
   const { data: rows } = await db
     .from("subscriptions")
-    .select("id, store_id, status, grace_until")
+    .select("id, store_id, plan, status, grace_until")
     .eq("store_id", storeId)
     .order("created_at", { ascending: false })
     .limit(1);
@@ -313,7 +356,7 @@ export async function storeHasPro(storeId: string): Promise<boolean> {
       status: sub.status,
       grace_until: sub.grace_until,
     });
-    if (statusGrantsPro(status, sub.grace_until)) return true;
+    if (sub.plan === "pro" && statusGrantsPro(status, sub.grace_until)) return true;
     await db.from("stores").update({ plan: "basica" }).eq("id", storeId);
     return false;
   }

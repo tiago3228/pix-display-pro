@@ -16,6 +16,7 @@ import {
 } from "@/lib/confeitaria-catalog";
 import { getStorePublicUrl } from "@/components/StoreWhatsAppShare";
 import { QrImage } from "@/components/QrCode";
+import { getAccountTrialEnd, getRemainingTrialDays } from "@/lib/pro-trial-policy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -95,15 +96,15 @@ function Onboarding() {
       logo_url: logoPath,
     };
     const isFirstStore = ownedStores.length === 0;
+    const accountTrialEndsAt = getAccountTrialEnd(user.created_at);
+    const accountTrialIsActive = getRemainingTrialDays(accountTrialEndsAt) > 0;
     const trialOnCreation = storeId
       ? {}
       : {
           plan: "basica",
-          pro_trial_ends_at: isFirstStore
-            ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
-            : null,
+          pro_trial_ends_at: isFirstStore && accountTrialIsActive ? accountTrialEndsAt : null,
           pro_trial_used:
-            isFirstStore ||
+            (isFirstStore && accountTrialIsActive) ||
             ownedStores.some(
               (ownedStore) => ownedStore.pro_trial_used || ownedStore.pro_trial_ends_at !== null,
             ),
