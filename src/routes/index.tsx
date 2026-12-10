@@ -136,7 +136,6 @@ function Landing() {
   const { banner, pricing, basicPrice } = Route.useLoaderData();
 
   const signupHref = "/signup";
-  const proPrice = pricing.promoActive ? pricing.price : pricing.price;
 
   return (
     <div className="min-h-screen overflow-hidden bg-background text-foreground">
@@ -246,7 +245,7 @@ function Landing() {
                     <span className="size-2 rounded-full bg-amber-400" />
                     <span className="size-2 rounded-full bg-emerald-400" />
                   </div>
-                  <span className="rounded-full bg-muted px-3 py-1 text-[10px] font-medium text-muted-foreground">vitrini.app / minha-loja</span>
+                  <span className="rounded-full bg-muted px-3 py-1 text-[10px] font-medium text-muted-foreground">vitrini.app / s/use-valen-2</span>
                   <span className="size-5" />
                 </div>
 
@@ -254,49 +253,79 @@ function Landing() {
                   <div className="relative overflow-hidden bg-gradient-to-br from-primary/15 via-primary/5 to-background px-5 pb-5 pt-6 sm:px-7">
                     <div className="absolute -right-8 -top-12 size-40 rounded-full border-[24px] border-primary/10" />
                     <div className="relative flex items-center gap-3">
-                      <div className="flex size-12 items-center justify-center rounded-2xl bg-background text-2xl shadow-sm">🌿</div>
+                      <img
+                        src="/images/use-valen-example/logo-use-valen.jpg"
+                        alt="Logo da loja Use Valen"
+                        className="size-12 rounded-2xl bg-white p-1 object-contain shadow-sm"
+                      />
                       <div>
-                        <p className="font-[family-name:var(--font-display)] text-lg font-bold">Ateliê da Jú</p>
-                        <p className="text-xs text-muted-foreground">Feito com carinho para você</p>
+                        <p className="font-[family-name:var(--font-display)] text-lg font-bold">
+                          Use Valen
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Moda premium, fitness e acessórios
+                        </p>
                       </div>
-                      <span className="ml-auto rounded-full bg-background/80 px-3 py-1 text-[10px] font-semibold text-primary">Loja online</span>
+                      <span className="ml-auto rounded-full bg-background/80 px-3 py-1 text-[10px] font-semibold text-primary">
+                        Loja publicada
+                      </span>
                     </div>
-                    <p className="relative mt-5 max-w-xs text-xs leading-5 text-muted-foreground">Peças especiais para deixar seus momentos ainda mais bonitos.</p>
+                    <p className="relative mt-5 max-w-xs text-xs leading-5 text-muted-foreground">
+                      Uma vitrine real que já usa a Vitrini. Conheça a experiência da Use Valen.
+                    </p>
                   </div>
 
                   <div className="px-4 pb-4 pt-4 sm:px-5">
                     <div className="mb-4 flex items-center justify-between">
-                      <p className="text-sm font-bold">Mais queridos</p>
-                      <span className="text-[10px] font-semibold text-primary">Ver catálogo <ArrowRight className="inline size-3" /></span>
+                      <p className="text-sm font-bold">Peças da Use Valen</p>
+                      <span className="text-[10px] font-semibold text-primary">Vitrine real</span>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
-                      <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
-                        <div className="flex aspect-[1.35] items-center justify-center bg-gradient-to-br from-amber-100 to-orange-50 text-5xl">✨</div>
+                      <a
+                        href="https://vitrini-br.lovable.app/s/use-valen-2"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="overflow-hidden rounded-2xl border border-border/70 bg-card transition-shadow hover:shadow-md"
+                      >
+                        <img
+                          src="/images/use-valen-example/blusa-kecie.jpg"
+                          alt="Blusa Kecie da loja Use Valen"
+                          className="aspect-[1.15] w-full object-cover"
+                        />
                         <div className="p-3">
-                          <p className="text-xs font-semibold">Colar delicado</p>
-                          <p className="mt-1 text-sm font-extrabold">R$ 59,90</p>
-                          <div className="mt-2 flex items-center justify-center gap-1 rounded-lg bg-primary py-2 text-[10px] font-bold text-primary-foreground"><ShoppingBag className="size-3" /> Adicionar</div>
+                          <p className="text-xs font-semibold">Blusa Kecie</p>
+                          <p className="mt-1 text-[10px] text-muted-foreground">
+                            Ver na loja pública
+                          </p>
                         </div>
-                      </div>
-                      <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
-                        <div className="flex aspect-[1.35] items-center justify-center bg-gradient-to-br from-rose-100 to-pink-50 text-5xl">💍</div>
+                      </a>
+                      <a
+                        href="https://vitrini-br.lovable.app/s/use-valen-2"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="overflow-hidden rounded-2xl border border-border/70 bg-card transition-shadow hover:shadow-md"
+                      >
+                        <img
+                          src="/images/use-valen-example/blusa-ane.jpg"
+                          alt="Blusa Ane da loja Use Valen"
+                          className="aspect-[1.15] w-full object-cover"
+                        />
                         <div className="p-3">
-                          <p className="text-xs font-semibold">Anel minimalista</p>
-                          <p className="mt-1 text-sm font-extrabold">R$ 39,90</p>
-                          <div className="mt-2 flex items-center justify-center gap-1 rounded-lg bg-primary py-2 text-[10px] font-bold text-primary-foreground"><ShoppingBag className="size-3" /> Adicionar</div>
+                          <p className="text-xs font-semibold">Blusa Ane</p>
+                          <p className="mt-1 text-[10px] text-muted-foreground">
+                            Ver na loja pública
+                          </p>
                         </div>
-                      </div>
+                      </a>
                     </div>
-                    <div className="mt-4 flex items-center justify-between rounded-xl bg-muted/70 px-3 py-3">
-                      <div className="flex items-center gap-2">
-                        <span className="flex size-8 items-center justify-center rounded-lg bg-background"><ShoppingBag className="size-4" /></span>
-                        <div><p className="text-xs font-bold">Seu carrinho</p><p className="text-[10px] text-muted-foreground">2 produtos selecionados</p></div>
-                      </div>
-                      <div className="text-right"><p className="text-[10px] text-muted-foreground">Total</p><p className="text-sm font-extrabold">R$ 99,80</p></div>
-                    </div>
-                    <div className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-[#1FAF62] px-4 py-3 text-xs font-bold text-white shadow-lg shadow-green-900/10">
-                      <MessageCircle className="size-4" /> Finalizar pelo WhatsApp
-                    </div>
+                    <a
+                      href="https://vitrini-br.lovable.app/s/use-valen-2"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-xs font-bold text-primary-foreground shadow-lg shadow-primary/15 transition-opacity hover:opacity-90"
+                    >
+                      Conhecer a loja Use Valen <ArrowUpRight className="size-4" />
+                    </a>
                   </div>
                 </div>
               </div>
@@ -312,44 +341,6 @@ function Landing() {
                 <div><p className="text-xs font-bold">Pix direto para você</p><p className="text-[10px] text-muted-foreground">Sem intermediários</p></div>
               </div>
             </div>
-          </div>
-        </section>
-
-        <section
-          id="loja-exemplo"
-          className="relative z-10 mx-auto -mt-10 max-w-7xl px-4 pb-10 sm:px-6"
-          aria-labelledby="loja-exemplo-title"
-        >
-          <div className="flex flex-col gap-5 rounded-3xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
-            <div className="flex items-start gap-4">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                <Store className="size-6" />
-              </span>
-              <div>
-                <Badge
-                  variant="outline"
-                  className="rounded-full border-primary/25 bg-background/70 text-primary"
-                >
-                  Loja de exemplo
-                </Badge>
-                <h2 id="loja-exemplo-title" className="mt-2 text-lg font-bold">
-                  Conheça a Use Valen
-                </h2>
-                <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                  Veja uma loja que já usa a Vitrini e explore como a vitrine pública apresenta seus
-                  produtos.
-                </p>
-              </div>
-            </div>
-            <Button asChild className="shrink-0 rounded-full">
-              <a
-                href="https://vitrini-br.lovable.app/s/use-valen-2"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Visitar loja exemplo <ArrowUpRight className="ml-1 size-4" />
-              </a>
-            </Button>
           </div>
         </section>
 
@@ -495,12 +486,30 @@ function Landing() {
                 <div className="flex items-center justify-between"><p className="text-sm font-extrabold tracking-wide text-primary">PRO</p><Sparkles className="size-5 text-primary" /></div>
                 <p className="mt-5 text-4xl font-extrabold tracking-tight">
                   {pricing.promoActive ? (
-                    <><span className="mr-2 text-base font-medium text-muted-foreground line-through">{brl(pricing.basePrice)}</span>{brl(proPrice)}</>
-                  ) : brl(proPrice)}
+                    <>
+                      <span className="mr-2 text-base font-medium text-muted-foreground line-through">
+                        {brl(pricing.basePrice)}
+                      </span>
+                      {brl(pricing.price)}
+                    </>
+                  ) : (
+                    brl(pricing.price)
+                  )}
                   <span className="text-sm font-medium text-muted-foreground">/mês</span>
                 </p>
-                {pricing.promoActive && pricing.promoLabel ? <Badge className="mt-2 rounded-full">{pricing.promoLabel}</Badge> : null}
-                <p className="mt-2 text-sm text-muted-foreground">Mais recursos para sua loja crescer.</p>
+                {pricing.promoActive ? (
+                  <Badge className="mt-2 rounded-full">PREÇO DE LANÇAMENTO</Badge>
+                ) : null}
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Mais recursos para sua loja crescer.
+                </p>
+                {pricing.promoActive ? (
+                  <p className="mt-2 text-sm leading-5 text-primary">
+                    Quem assinar durante a fase de desenvolvimento mantém o preço fixo de{" "}
+                    {brl(pricing.price)}/mês na PRO, mesmo após o reajuste para novos clientes
+                    quando o Vitrini for lançado.
+                  </p>
+                ) : null}
                 <div className="my-7 h-px bg-border" />
                 <ul className="space-y-4 text-sm">
                   {["Tudo do plano Básica", "Produtos ilimitados", "Fotos e variações de produtos", "Controle de estoque", "Histórico de pedidos e relatórios", "QR Codes individuais por produto", "Personalização da loja"].map((f) => (

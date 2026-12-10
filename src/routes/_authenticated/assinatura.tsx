@@ -34,7 +34,8 @@ export const Route = createFileRoute("/_authenticated/assinatura")({
       { title: "Planos Vitrini | Vitrini" },
       {
         name: "description",
-        content: "Escolha a Básica por R$ 9,90/mês ou a PRO por R$ 19,90/mês.",
+        content:
+          "Conheça os planos Básica e PRO e consulte os preços e promoções atuais do Vitrini.",
       },
       { property: "og:title", content: "Planos Vitrini" },
       {
@@ -131,6 +132,11 @@ function Subscription() {
   const subscription = data?.subscription ?? null;
   const trialEndsAt = data?.trialEndsAt ?? store?.pro_trial_ends_at ?? null;
   const isPro = Boolean(data?.hasProAccess);
+  const hasContractedProPrice = Boolean(isPro && data?.proSource === "mercadopago" && subscription);
+  const proPlanPrice = hasContractedProPrice
+    ? brl(subscription?.amount ?? pricing.price)
+    : brl(pricing.price);
+  const showLaunchPrice = pricing.promoActive && !hasContractedProPrice;
 
   return (
     <AppShell title="Assinatura" description="Escolha seu plano Vitrini">
@@ -249,7 +255,13 @@ function Subscription() {
         />
         <PlanCard
           name="PRO"
-          price={`${brl(pricing.price)}/mês`}
+          price={`${proPlanPrice}/mês`}
+          originalPrice={showLaunchPrice ? `${brl(pricing.basePrice)}/mês` : null}
+          promoNote={
+            showLaunchPrice
+              ? `Preço de lançamento durante a fase de desenvolvimento. Quem assinar agora mantém ${brl(pricing.price)}/mês fixos na PRO, mesmo após o reajuste para novos clientes quando o Vitrini for lançado.`
+              : null
+          }
           features={PRO_FEATURES}
           active={isPro}
           footer={
@@ -275,9 +287,11 @@ function Subscription() {
       <ProPixCard hasPro={isPro} plan="pro" />
 
       <p className="mt-4 text-center text-xs text-muted-foreground">
-        A Básica custa {brl(plans.basicPrice)}/mês e a PRO custa {brl(pricing.price)}/mês. O cartão
-        e o Pix são processados pelo Mercado Pago. No Pix, a confirmação e a ativação são
-        automáticas após a aprovação do pagamento. Você pode cancelar quando quiser.
+        O valor da assinatura recorrente é definido na contratação. O preço de lançamento vale para
+        quem assinar durante a fase de desenvolvimento; reajustes após o lançamento serão aplicados
+        somente a novos clientes. A Básica custa {brl(plans.basicPrice)}/mês. O cartão e o Pix são
+        processados pelo Mercado Pago. No Pix, a confirmação e a ativação são automáticas após a
+        aprovação do pagamento. Você pode cancelar quando quiser.
       </p>
 
       {isError ? (
@@ -329,12 +343,16 @@ function Subscription() {
 function PlanCard({
   name,
   price,
+  originalPrice,
+  promoNote,
   features,
   active,
   footer,
 }: {
   name: string;
   price: string;
+  originalPrice?: string | null;
+  promoNote?: string | null;
   features: string[];
   active: boolean;
   footer: React.ReactNode;
@@ -345,7 +363,17 @@ function PlanCard({
         <p className="text-lg font-bold">{name}</p>
         {active ? <Badge>Plano atual</Badge> : null}
       </div>
-      <p className="mt-1 text-2xl font-bold">{price}</p>
+      {originalPrice ? (
+        <div className="mt-1">
+          <p className="text-sm text-muted-foreground">
+            De <span className="line-through">{originalPrice}</span>
+          </p>
+          <p className="text-2xl font-bold">Por {price}</p>
+        </div>
+      ) : (
+        <p className="mt-1 text-2xl font-bold">{price}</p>
+      )}
+      {promoNote ? <p className="mt-2 text-sm leading-5 text-primary">{promoNote}</p> : null}
       <ul className="mt-4 flex-1 space-y-2 text-sm text-muted-foreground">
         {features.map((feature) => (
           <li key={feature} className="flex gap-2">
