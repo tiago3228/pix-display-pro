@@ -83,6 +83,7 @@ import {
   getFashionStorefrontFilterOptions,
 } from "@/lib/fashion-storefront-filters";
 import { isJewelryOfferCurrent } from "@/lib/jewelry";
+import { getStorefrontDiscount } from "@/lib/storefront-discount";
 import {
   findVariantForChoices,
   missingOptionsMessage,
@@ -2371,6 +2372,7 @@ export function StorePage() {
           >
             {visibleProducts.map((product) => {
               const status = statusOf(product);
+              const discount = product.priceVisible ? getStorefrontDiscount(product) : null;
               const cardImages = product.images.length
                 ? product.images
                 : product.image
@@ -2429,6 +2431,12 @@ export function StorePage() {
                         <ShoppingBag className="size-6" />
                       </div>
                     )}
+                    {discount ? (
+                      <StorefrontOfferBadge
+                        discount={discount}
+                        className="pointer-events-none absolute left-2 top-2 z-10"
+                      />
+                    ) : null}
                     {isFashionPremium && cardImages.length > 1 ? (
                       <>
                         <button
@@ -3717,6 +3725,25 @@ function CategoryChip({
   );
 }
 
+function StorefrontOfferBadge({
+  discount,
+  className,
+}: {
+  discount: NonNullable<ReturnType<typeof getStorefrontDiscount>>;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-md border border-transparent bg-destructive px-2.5 py-0.5 text-xs font-semibold text-destructive-foreground shadow",
+        className,
+      )}
+    >
+      {discount.percentOff > 0 ? `${discount.percentOff}% OFF` : "Oferta"}
+    </span>
+  );
+}
+
 function StorefrontShelf({
   title,
   products,
@@ -3733,65 +3760,62 @@ function StorefrontShelf({
         <span className="text-xs text-muted-foreground">Ver todos</span>
       </div>
       <div className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none]">
-        {products.map((product) => (
-          <button
-            key={product.id}
-            type="button"
-            className="surface group w-36 shrink-0 overflow-hidden text-left transition hover:-translate-y-0.5 sm:w-40"
-            onClick={() => onSelect(product)}
-          >
-            <div className="aspect-square bg-muted">
-              {product.image ? (
-                <img
-                  src={product.image}
-                  alt={stripEmoji(product.name)}
-                  loading="lazy"
-                  className="size-full object-cover transition duration-300 group-hover:scale-105"
-                />
-              ) : (
-                <div className="flex size-full items-center justify-center text-muted-foreground">
-                  <ShoppingBag className="size-6" />
-                </div>
-              )}
-            </div>
-            <div className="p-2.5">
-              <p className="whitespace-normal break-words text-xs font-semibold leading-4">
-                {stripEmoji(product.name)}
-              </p>
-              {product.module === "joias" &&
-              isJewelryOfferCurrent(product.jewelryOfferActive, product.jewelryOfferExpiresAt) &&
-              product.jewelryOfferPrice !== null ? (
-                <p className="mt-1 text-xs text-muted-foreground line-through">
+        {products.map((product) => {
+          const discount = product.priceVisible ? getStorefrontDiscount(product) : null;
+          return (
+            <button
+              key={product.id}
+              type="button"
+              className="surface group w-36 shrink-0 overflow-hidden text-left transition hover:-translate-y-0.5 sm:w-40"
+              onClick={() => onSelect(product)}
+            >
+              <div className="relative aspect-square bg-muted">
+                {product.image ? (
+                  <img
+                    src={product.image}
+                    alt={stripEmoji(product.name)}
+                    loading="lazy"
+                    className="size-full object-cover transition duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="flex size-full items-center justify-center text-muted-foreground">
+                    <ShoppingBag className="size-6" />
+                  </div>
+                )}
+                {discount ? (
+                  <StorefrontOfferBadge
+                    discount={discount}
+                    className="pointer-events-none absolute left-2 top-2 z-10"
+                  />
+                ) : null}
+              </div>
+              <div className="p-2.5">
+                <p className="whitespace-normal break-words text-xs font-semibold leading-4">
+                  {stripEmoji(product.name)}
+                </p>
+                {discount ? (
+                  <p className="mt-1 text-xs text-muted-foreground line-through">
+                    {brl(discount.originalPrice)}
+                  </p>
+                ) : null}
+                <p className="mt-1 text-sm font-bold">
                   {product.priceVisible
-                    ? brl(product.jewelryOriginalPrice ?? product.price)
+                    ? storefrontPrice(
+                        discount?.salePrice ?? effectivePrice(product),
+                        product.showPriceFrom,
+                      )
                     : "Consulte o preço"}
                 </p>
-              ) : product.originalPrice !== null && product.originalPrice > product.price ? (
-                <p className="mt-1 text-xs text-muted-foreground line-through">
-                  {product.priceVisible ? brl(product.originalPrice) : "Consulte o preço"}
-                </p>
-              ) : null}
-              <p className="mt-1 text-sm font-bold">
-                {product.priceVisible
-                  ? storefrontPrice(
-                      product.module === "joias" &&
-                        isJewelryOfferCurrent(
-                          product.jewelryOfferActive,
-                          product.jewelryOfferExpiresAt,
-                        ) &&
-                        product.jewelryOfferPrice !== null
-                        ? product.jewelryOfferPrice
-                        : product.price,
-                      product.showPriceFrom,
-                    )
-                  : "Consulte o preço"}
-              </p>
-              {product.priceVisible ? (
-                <InstallmentHint price={effectivePrice(product)} max={product.maxInstallments} />
-              ) : null}
-            </div>
-          </button>
-        ))}
+                {product.priceVisible ? (
+                  <InstallmentHint
+                    price={discount?.salePrice ?? effectivePrice(product)}
+                    max={product.maxInstallments}
+                  />
+                ) : null}
+              </div>
+            </button>
+          );
+        })}
       </div>
     </section>
   );
@@ -3863,6 +3887,7 @@ function ProductDetail({
   const variantUnavailable =
     complete && (!variant || (product.track_stock && variant.stock <= 0) || !variant.is_available);
   const productStockStatus = getStorefrontStockStatus(stockInput(product));
+  const productDiscount = product.priceVisible ? getStorefrontDiscount(product) : null;
   const productSoldOut =
     productStockStatus === "unavailable" ||
     productStockStatus === "sold_out" ||
@@ -3985,13 +4010,7 @@ function ProductDetail({
             ) ? (
               <Badge variant="secondary">Lançamento</Badge>
             ) : null}
-            {(
-              product.module === "joias"
-                ? isJewelryOfferCurrent(product.jewelryOfferActive, product.jewelryOfferExpiresAt)
-                : product.sportsOfferActive
-            ) ? (
-              <Badge variant="secondary">Oferta</Badge>
-            ) : null}
+            {productDiscount ? <StorefrontOfferBadge discount={productDiscount} /> : null}
             {product.module === "joias" ? (
               <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
                 {product.jewelryMaterial ? (
