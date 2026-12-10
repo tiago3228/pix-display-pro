@@ -92,25 +92,25 @@ function Admin() {
 
       <div className="mb-4 grid gap-2 sm:grid-cols-4">
         <Button asChild variant="outline" size="sm">
-          <a href="/admin/assinaturas">Lojas e assinaturas</a>
+          <Link to="/admin/assinaturas">Lojas e assinaturas</Link>
         </Button>
         <Button asChild variant="outline" size="sm">
-          <a href="/admin/faturamento">Faturamento</a>
+          <Link to="/admin/faturamento">Faturamento</Link>
         </Button>
         <Button asChild variant="outline" size="sm">
-          <a href="/admin/precos">Preços e promoções</a>
+          <Link to="/admin/precos">Preços e promoções</Link>
         </Button>
         <Button asChild variant="outline" size="sm">
-          <a href="/admin/landing">Banner principal</a>
+          <Link to="/admin/landing">Banner principal</Link>
         </Button>
         <Button asChild variant="outline" size="sm">
-          <a href="/admin/lojas">Lojas e campanhas</a>
+          <Link to="/admin/lojas">Lojas e campanhas</Link>
         </Button>
         <Button asChild variant="outline" size="sm">
-          <a href="/admin/feedback">Feedbacks dos proprietários</a>
+          <Link to="/admin/feedback">Feedbacks dos proprietários</Link>
         </Button>
         <Button asChild variant="outline" size="sm">
-          <a href="/admin/notificacoes">FAQ de notificações</a>
+          <Link to="/admin/notificacoes">FAQ de notificações</Link>
         </Button>
       </div>
 
