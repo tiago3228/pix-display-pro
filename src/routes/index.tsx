@@ -257,14 +257,14 @@ function Landing() {
                 <div className="overflow-hidden rounded-[1.4rem] border border-border/70 bg-background">
                   <div className="relative overflow-hidden bg-gradient-to-br from-primary/15 via-primary/5 to-background px-5 pb-5 pt-6 sm:px-7">
                     <div className="absolute -right-8 -top-12 size-40 rounded-full border-[24px] border-primary/10" />
-                    <div className="relative flex items-center gap-3">
+                    <div className="relative flex flex-wrap items-center gap-3">
                       <img
                         src="/images/use-valen-example/logo-use-valen.jpg"
                         alt="Logo da loja Use Valen"
-                        className="size-12 rounded-2xl bg-white p-1 object-contain shadow-sm"
+                        className="size-16 shrink-0 rounded-2xl bg-white p-1.5 object-contain shadow-md ring-2 ring-primary/15 sm:size-20 sm:p-2"
                       />
-                      <div>
-                        <p className="font-[family-name:var(--font-display)] text-lg font-bold">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-[family-name:var(--font-display)] text-lg font-bold sm:text-xl">
                           Use Valen
                         </p>
                         <p className="text-xs text-muted-foreground">
