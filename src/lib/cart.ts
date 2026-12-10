@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { stripEmoji } from "./format.ts";
+import {
+  capCartQuantity,
+  mergeCartQuantity,
+  reconcileCartStockLimits,
+} from "./cart-quantity.ts";
 
 export type CartItem = {
   key: string;
@@ -57,16 +62,23 @@ export function useCart(slug: string) {
     (item: Omit<CartItem, "quantity">, quantity = 1) => {
       const current = read(slug);
       const existing = current.find((i) => i.key === item.key);
+      const maxQuantity = item.maxQuantity ?? null;
+      const nextQuantity = existing
+        ? mergeCartQuantity(existing.quantity, quantity, maxQuantity)
+        : capCartQuantity(quantity, maxQuantity);
       let next: CartItem[];
+      if (nextQuantity <= 0) {
+        persist(current.filter((i) => i.key !== item.key));
+        return;
+      }
       if (existing) {
-        const max = item.maxQuantity ?? Infinity;
         next = current.map((i) =>
           i.key === item.key
-            ? { ...i, quantity: Math.min(i.quantity + quantity, max as number) }
+            ? { ...i, maxQuantity, quantity: nextQuantity }
             : i,
         );
       } else {
-        next = [...current, { ...item, quantity }];
+        next = [...current, { ...item, maxQuantity, quantity: nextQuantity }];
       }
       persist(next);
     },
@@ -78,11 +90,22 @@ export function useCart(slug: string) {
       const next = read(slug)
         .map((i) =>
           i.key === key
-            ? { ...i, quantity: Math.min(quantity, i.maxQuantity ?? Infinity) as number }
+            ? { ...i, quantity: capCartQuantity(quantity, i.maxQuantity) }
             : i,
         )
         .filter((i) => i.quantity > 0);
       persist(next);
+    },
+    [persist, slug],
+  );
+
+  const syncStockLimits = useCallback(
+    (stockLimits: ReadonlyMap<string, number | null>) => {
+      const current = read(slug);
+      const next = reconcileCartStockLimits(current, stockLimits);
+      if (next.length !== current.length || next.some((item, index) => item !== current[index])) {
+        persist(next);
+      }
     },
     [persist, slug],
   );
@@ -93,7 +116,7 @@ export function useCart(slug: string) {
   const total = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
   const count = items.reduce((sum, i) => sum + i.quantity, 0);
 
-  return { items, add, setQuantity, remove, clear, total, count, hydrated };
+  return { items, add, setQuantity, syncStockLimits, remove, clear, total, count, hydrated };
 }
 
 export function buildOrderMessage(opts: {
