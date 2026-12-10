@@ -49,6 +49,11 @@ import {
   isProductEligibleForCoupon,
 } from "@/lib/coupons";
 import { getStorefrontStockStatus, stockOfProduct } from "@/lib/storefront-stock";
+import {
+  closeStorefrontProductDetailHistory,
+  openStorefrontProductDetailHistory,
+  readStorefrontProductDetailHistoryEntry,
+} from "@/lib/storefront-detail-history";
 import { getFashionBannerAction } from "@/lib/fashion-banner-action";
 import {
   brl,
@@ -345,7 +350,27 @@ export function StorePage() {
   const [fashionFiltersOpen, setFashionFiltersOpen] = useState(false);
   const [fashionCollectionsOpen, setFashionCollectionsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [selected, setSelected] = useState<StorefrontProduct | null>(null);
+  const [selected, setSelectedState] = useState<StorefrontProduct | null>(null);
+  const selectedProductRef = useRef<StorefrontProduct | null>(null);
+  const productDetailScrollRef = useRef<number | null>(null);
+  function openSelectedProduct(product: StorefrontProduct) {
+    const entry = openStorefrontProductDetailHistory(
+      window.history,
+      window.location.href,
+      product.id,
+      window.scrollY,
+    );
+    productDetailScrollRef.current = entry.scrollY;
+    selectedProductRef.current = product;
+    setSelectedState(product);
+  }
+  function clearSelectedProduct() {
+    selectedProductRef.current = null;
+    setSelectedState(null);
+  }
+  function closeSelectedProduct() {
+    if (!closeStorefrontProductDetailHistory(window.history)) clearSelectedProduct();
+  }
   const [orderProduct, setOrderProduct] = useState<StorefrontProduct | null>(null);
   const [productQuantities, setProductQuantities] = useState<Record<string, number>>({});
   const [expandedDescriptions, setExpandedDescriptions] = useState<Record<string, boolean>>({});
@@ -533,6 +558,42 @@ export function StorePage() {
       return name === product.name ? product : { ...product, name };
     });
   }, [data, isTechnology]);
+  useEffect(() => {
+    const currentEntry = readStorefrontProductDetailHistoryEntry(window.history.state);
+    const currentProduct = currentEntry
+      ? technologyProducts.find((candidate) => candidate.id === currentEntry.productId)
+      : null;
+    if (currentEntry && currentProduct) {
+      productDetailScrollRef.current = currentEntry.scrollY;
+      selectedProductRef.current = currentProduct;
+      setSelectedState(currentProduct);
+    }
+
+    function handleProductDetailPopState(event: PopStateEvent) {
+      const entry = readStorefrontProductDetailHistoryEntry(event.state);
+      if (entry) {
+        const product = technologyProducts.find((candidate) => candidate.id === entry.productId);
+        if (product) {
+          productDetailScrollRef.current = entry.scrollY;
+          selectedProductRef.current = product;
+          setSelectedState(product);
+          return;
+        }
+      }
+
+      if (!selectedProductRef.current) return;
+      selectedProductRef.current = null;
+      setSelectedState(null);
+      const scrollY = productDetailScrollRef.current;
+      productDetailScrollRef.current = null;
+      if (scrollY !== null) {
+        window.requestAnimationFrame(() => window.scrollTo(0, scrollY));
+      }
+    }
+
+    window.addEventListener("popstate", handleProductDetailPopState);
+    return () => window.removeEventListener("popstate", handleProductDetailPopState);
+  }, [technologyProducts]);
   const fashionFilterOptions = useMemo(
     () => getFashionStorefrontFilterOptions(data?.products ?? [], Boolean(data?.store.is_premium)),
     [data],
@@ -1292,7 +1353,7 @@ export function StorePage() {
           categories={data.categories}
           showCatalog={showTechnologyCatalog}
           onSelectProduct={(product) => {
-            setSelected(product);
+            openSelectedProduct(product);
             document.getElementById("catalogo")?.scrollIntoView({
               behavior: "smooth",
               block: "start",
@@ -2244,7 +2305,7 @@ export function StorePage() {
             )}
             color={data.sports.settings?.primary_color ?? store.primary_color}
             isPremium={isPremium}
-            onBack={() => setSelected(null)}
+            onBack={closeSelectedProduct}
             onOrder={() => setOrderProduct(selected)}
             onQuote={openQuote}
             onOpenGallery={openGallery}
@@ -2254,7 +2315,7 @@ export function StorePage() {
                 data: { storeId: store.id, type: "add_to_cart", productId: item.productId },
               });
               toast.success("Adicionado ao carrinho!");
-              setSelected(null);
+              closeSelectedProduct();
             }}
           />
         ) : visibleProducts.length === 0 ? (
@@ -2338,7 +2399,7 @@ export function StorePage() {
                         ? "fashion-product-card__media aspect-[2/3] w-full rounded-none"
                         : "size-24 rounded-xl sm:size-28",
                     )}
-                    onClick={() => setSelected(product)}
+                    onClick={() => openSelectedProduct(product)}
                     onMouseEnter={() => {
                       if (isFashionPremium && cardImages.length > 1) {
                         setCardImageIndexes((current) => ({
@@ -2350,7 +2411,7 @@ export function StorePage() {
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
-                        setSelected(product);
+                        openSelectedProduct(product);
                       }
                     }}
                   >
@@ -2539,7 +2600,7 @@ export function StorePage() {
                                 status === "sold_out_with_order" ||
                                 status === "unavailable"
                               }
-                              onClick={() => setSelected(product)}
+                              onClick={() => openSelectedProduct(product)}
                             >
                               Escolher opções
                             </Button>
@@ -2549,7 +2610,7 @@ export function StorePage() {
                               size="sm"
                               variant="outline"
                               className={cn("w-full", isFashionPremium && "rounded-full")}
-                              onClick={() => setSelected(product)}
+                              onClick={() => openSelectedProduct(product)}
                             >
                               <MessageCircle className="mr-1 size-4" />{" "}
                               {isTechnology ? "Fazer orçamento pelo WhatsApp" : "Fazer orçamento"}
