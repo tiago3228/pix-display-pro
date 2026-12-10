@@ -2576,6 +2576,7 @@ export type Database = {
           discovery_imported_fields: NonNullable<Json>
           discovery_source_name: string | null
           discovery_source_url: string | null
+          exclude_from_storewide_coupons: boolean
           has_variants: boolean
           id: string
           image_url: string | null
@@ -2652,6 +2653,7 @@ export type Database = {
           discovery_imported_fields?: NonNullable<Json>
           discovery_source_name?: string | null
           discovery_source_url?: string | null
+          exclude_from_storewide_coupons?: boolean
           has_variants?: boolean
           id?: string
           image_url?: string | null
@@ -2727,6 +2729,7 @@ export type Database = {
           discovery_imported_fields?: NonNullable<Json>
           discovery_source_name?: string | null
           discovery_source_url?: string | null
+          exclude_from_storewide_coupons?: boolean
           has_variants?: boolean
           id?: string
           image_url?: string | null
@@ -3268,6 +3271,7 @@ export type Database = {
       }
       store_coupons: {
         Row: {
+          applies_to_all_products: boolean
           code: string
           created_at: string
           discount_percent: number
@@ -3278,6 +3282,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          applies_to_all_products?: boolean
           code: string
           created_at?: string
           discount_percent: number
@@ -3287,6 +3292,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          applies_to_all_products?: boolean
           code?: string
           created_at?: string
           discount_percent?: number

@@ -3,7 +3,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Plus, TicketPercent } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { COUPON_DISCOUNT_PRESETS, isValidCouponCode, normalizeCouponCode } from "@/lib/coupons";
+import {
+  COUPON_DISCOUNT_PRESETS,
+  isMissingStorewideCouponColumn,
+  isValidCouponCode,
+  normalizeCouponCode,
+} from "@/lib/coupons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,16 +20,18 @@ type CouponRow = {
   code: string;
   discount_percent: number;
   is_active: boolean;
+  applies_to_all_products: boolean;
 };
 
 export function StoreCouponsManager({ storeId }: { storeId: string }) {
   const queryClient = useQueryClient();
   const [code, setCode] = useState("");
   const [percent, setPercent] = useState(10);
+  const [appliesToAllProducts, setAppliesToAllProducts] = useState(false);
   const [saving, setSaving] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const {
-    data: coupons = [],
+    data: couponQuery,
     isLoading,
     isError,
   } = useQuery({
@@ -32,14 +39,33 @@ export function StoreCouponsManager({ storeId }: { storeId: string }) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("store_coupons")
-        .select("id, code, discount_percent, is_active")
+        .select("id, code, discount_percent, is_active, applies_to_all_products")
         .eq("store_id", storeId)
         .order("created_at", { ascending: false });
+      if (isMissingStorewideCouponColumn(error)) {
+        const legacyQuery = await supabase
+          .from("store_coupons")
+          .select("id, code, discount_percent, is_active")
+          .eq("store_id", storeId)
+          .order("created_at", { ascending: false });
+        if (legacyQuery.error) throw legacyQuery.error;
+        return {
+          coupons:
+            legacyQuery.data?.map((coupon) => ({ ...coupon, applies_to_all_products: false })) ??
+            [],
+          storewideScopeAvailable: false,
+        };
+      }
       if (error) throw error;
-      return (data ?? []) as CouponRow[];
+      return {
+        coupons: (data ?? []) as CouponRow[],
+        storewideScopeAvailable: true,
+      };
     },
     enabled: Boolean(storeId),
   });
+  const coupons = couponQuery?.coupons ?? [];
+  const storewideScopeAvailable = couponQuery?.storewideScopeAvailable ?? false;
 
   async function createCoupon() {
     const normalizedCode = normalizeCouponCode(code);
@@ -51,23 +77,43 @@ export function StoreCouponsManager({ storeId }: { storeId: string }) {
       toast.error("Informe um desconto inteiro entre 1% e 95%.");
       return;
     }
+    if (appliesToAllProducts && !storewideScopeAvailable) {
+      toast.error(
+        "A opção de cupom para toda a loja depende da migration SQL revisada ainda não aplicada.",
+      );
+      return;
+    }
     setSaving(true);
-    const { error } = await supabase.from("store_coupons").insert({
+    const newScopeInsert = await supabase.from("store_coupons").insert({
       store_id: storeId,
       code: normalizedCode,
       discount_percent: percent,
       is_active: true,
+      applies_to_all_products: appliesToAllProducts,
     });
+    let error = newScopeInsert.error;
+    if (isMissingStorewideCouponColumn(error) && !appliesToAllProducts) {
+      const legacyInsert = await supabase.from("store_coupons").insert({
+        store_id: storeId,
+        code: normalizedCode,
+        discount_percent: percent,
+        is_active: true,
+      });
+      error = legacyInsert.error;
+    }
     setSaving(false);
     if (error) {
       toast.error(
-        error.code === "23505"
-          ? "Esta loja já possui um cupom com esse código."
-          : `Não foi possível criar o cupom: ${error.message}`,
+        isMissingStorewideCouponColumn(error) && appliesToAllProducts
+          ? "A opção de cupom para toda a loja depende da migration SQL revisada ainda não aplicada."
+          : error.code === "23505"
+            ? "Esta loja já possui um cupom com esse código."
+            : `Não foi possível criar o cupom: ${error.message}`,
       );
       return;
     }
     setCode("");
+    setAppliesToAllProducts(false);
     toast.success(`Cupom ${normalizedCode} criado e ativado.`);
     await queryClient.invalidateQueries({ queryKey: ["store-coupons", storeId] });
   }
@@ -126,6 +172,26 @@ export function StoreCouponsManager({ storeId }: { storeId: string }) {
             />
           </div>
         </div>
+        <div className="mt-4 flex items-start justify-between gap-4 rounded-lg border p-3">
+          <div className="space-y-1">
+            <Label htmlFor={`coupon-scope-${storeId}`}>Aplicar em toda a loja</Label>
+            <p className="text-xs text-muted-foreground">
+              Inclui todos os produtos, exceto os que você excluir no cadastro do produto.
+            </p>
+          </div>
+          <Switch
+            id={`coupon-scope-${storeId}`}
+            checked={appliesToAllProducts}
+            onCheckedChange={setAppliesToAllProducts}
+            disabled={isLoading || !storewideScopeAvailable}
+            aria-label="Aplicar cupom a toda a loja"
+          />
+        </div>
+        {!storewideScopeAvailable ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            A opção será habilitada após a migration SQL revisada ser aplicada.
+          </p>
+        ) : null}
         <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Percentuais pré-cadastrados">
           {COUPON_DISCOUNT_PRESETS.map((preset) => (
             <Button
@@ -185,6 +251,11 @@ export function StoreCouponsManager({ storeId }: { storeId: string }) {
                 <p className="text-sm text-muted-foreground">
                   {coupon.discount_percent}% de desconto
                 </p>
+                <p className="text-xs text-muted-foreground">
+                  {coupon.applies_to_all_products
+                    ? "Toda a loja, com exceções por produto"
+                    : "Somente produtos habilitados"}
+                </p>
               </div>
               <Badge variant={coupon.is_active ? "default" : "secondary"}>
                 {coupon.is_active ? "Ativo" : "Desativado"}
@@ -209,8 +280,8 @@ export function StoreCouponsManager({ storeId }: { storeId: string }) {
         ))}
       </div>
       <p className="text-xs text-muted-foreground">
-        O desconto é aplicado somente aos produtos que você marcar como elegíveis; o frete não
-        recebe desconto.
+        Cupons seletivos continuam usando “Este produto aceita cupons”. Nos cupons da loja inteira,
+        use a opção de exclusão no produto. O frete não recebe desconto.
       </p>
     </div>
   );
