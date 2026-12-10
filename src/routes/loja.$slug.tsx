@@ -46,7 +46,9 @@ import {
   applyCouponToUnitPrice,
   applyGenericOfferToVariantPrice,
   calculateCouponLineDiscount,
+  isProductEligibleForCoupon,
 } from "@/lib/coupons";
+import { getStorefrontStockStatus, stockOfProduct } from "@/lib/storefront-stock";
 import { getFashionBannerAction } from "@/lib/fashion-banner-action";
 import {
   brl,
@@ -267,21 +269,18 @@ function ExpandableProductDescription({
 
 type Step = "cart" | "checkout";
 
-function stockOfProduct(product: StorefrontProduct, isFashionStorefront: boolean) {
-  if (isFashionStorefront && product.has_variants) {
-    const availableVariants = product.variants.filter((variant) => variant.is_available);
-    if (!product.track_stock) {
-      return availableVariants.length ? Number.POSITIVE_INFINITY : 0;
-    }
-    return product.variants.reduce(
-      (sum, variant) => sum + (variant.is_available ? Math.max(variant.stock, 0) : 0),
-      0,
-    );
-  }
-  if (!product.track_stock) return Number.POSITIVE_INFINITY;
-  if (product.has_variants)
-    return product.variants.reduce((sum, variant) => sum + Math.max(variant.stock, 0), 0);
-  return Math.max(product.stock, 0);
+function stockInput(product: StorefrontProduct) {
+  return {
+    stock: product.stock,
+    track_stock: product.track_stock,
+    is_available: product.is_available,
+    has_variants: product.has_variants,
+    order_enabled: product.orderEnabled,
+    variants: product.variants.map((variant) => ({
+      stock: variant.stock,
+      is_available: variant.is_available,
+    })),
+  };
 }
 
 function sportsBranchIds(
@@ -321,6 +320,7 @@ export function StorePage() {
   const [appliedCoupon, setAppliedCoupon] = useState<{
     code: string;
     discountPercent: number;
+    appliesToAllProducts: boolean;
   } | null>(null);
   const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [cardPaymentAvailable, setCardPaymentAvailable] = useState(false);
@@ -503,9 +503,19 @@ export function StorePage() {
     .toLowerCase()
     .includes("marmit");
   const isPremiumStorefront = Boolean(data?.store.is_premium);
-  const cartItemIsCouponEligible = (item: CartItem) => {
+  const cartItemIsCouponEligible = (
+    item: CartItem,
+    appliesToAllProducts = appliedCoupon?.appliesToAllProducts ?? false,
+  ) => {
     const product = data?.products.find((candidate) => candidate.id === item.productId);
-    return Boolean(product?.couponEligible ?? item.couponEligible);
+    if (!product) return false;
+    return isProductEligibleForCoupon(
+      { appliesToAllProducts },
+      {
+        couponEnabled: product.couponEligible,
+        excludeFromStorewideCoupons: product.couponExcludedFromStorewide,
+      },
+    );
   };
   const showTechnologyCatalog = shouldShowTechnologyCatalog(
     data?.store.slug,
@@ -636,16 +646,8 @@ export function StorePage() {
     return [...searched].sort((a, b) => {
       // Produtos sem controle de estoque ficam no topo; os demais descem
       // naturalmente até os esgotados, sem esconder nenhum produto.
-      const stockA = !a.is_available
-        ? -1
-        : a.track_stock
-          ? stockOfProduct(a, isFashionStorefront)
-          : Number.POSITIVE_INFINITY;
-      const stockB = !b.is_available
-        ? -1
-        : b.track_stock
-          ? stockOfProduct(b, isFashionStorefront)
-          : Number.POSITIVE_INFINITY;
+      const stockA = !a.is_available ? -1 : stockOfProduct(stockInput(a));
+      const stockB = !b.is_available ? -1 : stockOfProduct(stockInput(b));
       if (stockA !== stockB) return stockB - stockA;
       return a.name.localeCompare(b.name, "pt-BR");
     });
@@ -662,7 +664,6 @@ export function StorePage() {
     collectionFilter,
     search,
     mealFilter,
-    isFashionStorefront,
   ]);
 
   const visibleProducts = useMemo(
@@ -750,10 +751,6 @@ export function StorePage() {
   const currentQuote =
     deliveryQuote?.cep === delivery.cep.replace(/\D/g, "") ? deliveryQuote : null;
   const shippingFee = deliveryQuoteRequired ? (currentQuote?.allowed ? currentQuote.fee : 0) : 0;
-  const couponEligibleSubtotal = cart.items.reduce(
-    (sum, item) => (cartItemIsCouponEligible(item) ? sum + item.unitPrice * item.quantity : sum),
-    0,
-  );
   const couponDiscount = appliedCoupon
     ? Number(
         cart.items
@@ -928,10 +925,6 @@ export function StorePage() {
       toast.error("Cupons de desconto estão disponíveis apenas para lojas PRO.");
       return;
     }
-    if (couponEligibleSubtotal <= 0) {
-      toast.error("Nenhum produto do carrinho está habilitado para receber cupons.");
-      return;
-    }
     if (!couponInput.trim()) {
       toast.error("Digite o código do cupom.");
       return;
@@ -941,12 +934,18 @@ export function StorePage() {
       const result = await validateCoupon({
         data: { storeId: data.store.id, code: couponInput },
       });
+      if (!cart.items.some((item) => cartItemIsCouponEligible(item, result.appliesToAllProducts))) {
+        toast.error("Nenhum produto do carrinho está elegível para este cupom.");
+        return;
+      }
       setAppliedCoupon(result);
       setCouponInput(result.code);
       setDeliveryQuote(null);
       setDeliveryError("");
       toast.success(
-        `Cupom aplicado: ${result.discountPercent}% de desconto nos produtos elegíveis.`,
+        result.appliesToAllProducts
+          ? `Cupom aplicado: ${result.discountPercent}% em toda a loja, exceto produtos excluídos.`
+          : `Cupom aplicado: ${result.discountPercent}% nos produtos habilitados.`,
       );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível validar este cupom.");
@@ -986,16 +985,11 @@ export function StorePage() {
   }
 
   function stockOf(product: StorefrontProduct) {
-    return stockOfProduct(product, isFashionStorefront);
+    return stockOfProduct(stockInput(product));
   }
 
   function statusOf(product: StorefrontProduct) {
-    if (!product.is_available) return "unavailable" as const;
-    const stock = stockOf(product);
-    if (stock <= 0)
-      return product.orderEnabled ? ("sold_out_with_order" as const) : ("sold_out" as const);
-    if (stock === 1) return "last" as const;
-    return "ok" as const;
+    return getStorefrontStockStatus(stockInput(product));
   }
 
   function addSimple(product: StorefrontProduct, quantity = 1) {
@@ -2522,6 +2516,9 @@ export function StorePage() {
                         <Badge variant="secondary">{stockOf(product)} unidades disponíveis</Badge>
                       ) : null}
                       {status === "sold_out_with_order" ? (
+                        <Badge variant="outline">Esgotado</Badge>
+                      ) : null}
+                      {status === "sold_out_with_order" ? (
                         <Badge variant="secondary">Disponível para encomenda</Badge>
                       ) : null}
                       {status === "sold_out" || status === "unavailable" ? (
@@ -3109,16 +3106,19 @@ export function StorePage() {
                 <div>
                   <Label htmlFor="checkout-coupon-code">Cupom de desconto</Label>
                   <p className="text-xs text-muted-foreground">
-                    O desconto vale apenas para produtos habilitados pela loja; não reduz o frete.
+                    O desconto segue o escopo do cupom e não reduz o valor do frete.
                   </p>
                 </div>
                 {appliedCoupon ? (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary/5 p-3">
                     <div>
                       <p className="font-semibold">{appliedCoupon.code} aplicado</p>
-                      <p className="text-sm text-muted-foreground">
-                        {appliedCoupon.discountPercent}% nos produtos elegíveis · economia de{" "}
-                        {brl(couponDiscount)}
+                      <p className="text-xs text-muted-foreground">
+                        {`${appliedCoupon.discountPercent}% ${
+                          appliedCoupon.appliesToAllProducts
+                            ? "em toda a loja, com exceções"
+                            : "nos produtos habilitados"
+                        } · economia de ${brl(couponDiscount)}`}
                       </p>
                     </div>
                     <Button type="button" variant="outline" size="sm" onClick={removeCoupon}>
@@ -3146,11 +3146,6 @@ export function StorePage() {
                     </Button>
                   </div>
                 )}
-                {couponEligibleSubtotal <= 0 ? (
-                  <p className="text-xs text-muted-foreground">
-                    Nenhum produto do carrinho está habilitado para receber cupom.
-                  </p>
-                ) : null}
                 <p className="text-xs text-muted-foreground">
                   Se já calculou o frete, aplique ou remova o cupom antes de cotá-lo novamente.
                 </p>
@@ -3795,9 +3790,12 @@ function ProductDetail({
   const simpleProduct = product.options.length === 0;
   const variantUnavailable =
     complete && (!variant || (product.track_stock && variant.stock <= 0) || !variant.is_available);
-  const outOfStock =
-    !product.is_available ||
-    (simpleProduct ? product.track_stock && product.stock <= 0 : variantUnavailable);
+  const productStockStatus = getStorefrontStockStatus(stockInput(product));
+  const productSoldOut =
+    productStockStatus === "unavailable" ||
+    productStockStatus === "sold_out" ||
+    productStockStatus === "sold_out_with_order";
+  const outOfStock = productSoldOut || (!simpleProduct && variantUnavailable);
   const hasGenericOffer = product.originalPrice !== null && product.originalPrice > product.price;
   const unitPrice =
     variant?.price != null
@@ -3896,11 +3894,14 @@ function ProductDetail({
 
         <div className="space-y-5 lg:pt-2">
           <div className="flex flex-wrap gap-2">
-            {product.is_available && (!product.track_stock || product.stock > 0) ? (
+            {productStockStatus === "ok" || productStockStatus === "last" ? (
               <Badge className="bg-emerald-600 hover:bg-emerald-600">Em estoque</Badge>
             ) : (
               <Badge variant="outline">Esgotado</Badge>
             )}
+            {productStockStatus === "sold_out_with_order" ? (
+              <Badge variant="secondary">Disponível para encomenda</Badge>
+            ) : null}
             {(
               product.module === "joias" ? product.jewelryIsNewRelease : product.sportsIsNewRelease
             ) ? (
@@ -3928,6 +3929,11 @@ function ProductDetail({
               </div>
             ) : null}
           </div>
+          {complete && variantUnavailable ? (
+            <p className="text-sm text-destructive" role="status">
+              Esta opção está indisponível ou esgotada.
+            </p>
+          ) : null}
           <div>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
               {stripEmoji(product.name)}

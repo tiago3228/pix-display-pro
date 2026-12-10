@@ -12,6 +12,8 @@ import { brl, normalizePhone } from "@/lib/format";
 import {
   applyCouponToUnitPrice,
   applyGenericOfferToVariantPrice,
+  isMissingStorewideCouponColumn,
+  isProductEligibleForCoupon,
   isValidCouponCode,
   normalizeCouponCode,
 } from "@/lib/coupons";
@@ -65,6 +67,7 @@ export type StorefrontProduct = {
   price: number;
   originalPrice: number | null;
   couponEligible: boolean;
+  couponExcludedFromStorewide?: boolean;
   image: string | null;
   images: string[];
   stock: number;
@@ -250,6 +253,7 @@ type StorefrontProductDbRow = {
   price: number | string;
   original_price: number | string | null;
   coupon_enabled?: boolean | null;
+  exclude_from_storewide_coupons?: boolean | null;
   purchase_enabled?: boolean | null;
   quantity_enabled?: boolean | null;
   price_visible?: boolean | null;
@@ -362,28 +366,39 @@ export const getStorefront = createServerFn({ method: "GET" })
           new Date(premiumStore.pro_trial_ends_at).getTime() > Date.now())),
     );
 
-    const [{ data: categories }, { data: productsRaw }] = await Promise.all([
+    const productSelect =
+      "id, module, name, description, max_installments, brand, clothing_model, clothing_collection, is_customized, price, original_price, coupon_enabled, exclude_from_storewide_coupons, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, image_url, stock, track_stock, is_available, is_featured, has_variants, category_id, position, meal_period, delivery_enabled, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_is_customized, sports_offer_active, sports_original_price, sports_offer_price, sports_offer_percent, shoe_brand_id, shoe_model_id, shoe_brands(name), shoe_models(name), shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_original_price, jewelry_offer_active, jewelry_offer_percent, jewelry_offer_expires_at";
+    const legacyProductSelect = productSelect.replace(", exclude_from_storewide_coupons", "");
+    const loadStorefrontProducts = (selection: string) => {
+      let query = supabase.from("products").select(selection).eq("store_id", store.id);
+      query = query.or(
+        activeModule === "joias"
+          ? "module.eq.joias,and(module.eq.roupas,category_id.is.null)"
+          : `module.eq.${activeModule}`,
+      );
+      return query.eq("is_hidden", false).order("position");
+    };
+    const [{ data: categories }, initialProducts] = await Promise.all([
       supabase
         .from("categories")
         .select("id, name, module, position, is_active, image_url")
         .eq("store_id", store.id)
         .eq("module", activeModule)
         .order("position"),
-      supabase
-        .from("products")
-        .select(
-          "id, module, name, description, max_installments, brand, clothing_model, clothing_collection, is_customized, price, original_price, coupon_enabled, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, image_url, stock, track_stock, is_available, is_featured, has_variants, category_id, position, meal_period, delivery_enabled, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_is_customized, sports_offer_active, sports_original_price, sports_offer_price, sports_offer_percent, shoe_brand_id, shoe_model_id, shoe_brands(name), shoe_models(name), shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_original_price, jewelry_offer_active, jewelry_offer_percent, jewelry_offer_expires_at",
-        )
-        .eq("store_id", store.id)
-        .or(
-          activeModule === "joias"
-            ? "module.eq.joias,and(module.eq.roupas,category_id.is.null)"
-            : `module.eq.${activeModule}`,
-        )
-        .eq("is_hidden", false)
-        .order("position"),
+      loadStorefrontProducts(productSelect),
     ]);
 
+    let productsRaw = initialProducts.data;
+    let productsError = initialProducts.error;
+    if (isMissingStorewideCouponColumn(productsError)) {
+      const legacyProducts = await loadStorefrontProducts(legacyProductSelect);
+      productsRaw = legacyProducts.data?.map((product) => ({
+        ...product,
+        exclude_from_storewide_coupons: false,
+      })) as typeof productsRaw;
+      productsError = legacyProducts.error;
+    }
+    if (productsError) throw new Error("Não foi possível carregar os produtos da loja.");
     const products = (productsRaw ?? []) as unknown as StorefrontProductDbRow[];
     const legacyJewelryCategoryIds = new Map<string, string | null>();
     const storefrontProducts = products.filter((product) => {
@@ -745,6 +760,7 @@ export const getStorefront = createServerFn({ method: "GET" })
           price: Number(p.price),
           originalPrice: p.original_price == null ? null : Number(p.original_price),
           couponEligible: Boolean(p.coupon_enabled),
+          couponExcludedFromStorewide: Boolean(p.exclude_from_storewide_coupons),
           purchaseEnabled: p.purchase_enabled !== false,
           quantityEnabled: p.quantity_enabled !== false,
           priceVisible: p.price_visible !== false,
@@ -1089,24 +1105,44 @@ export const submitOrder = createServerFn({ method: "POST" })
       await accessTokenForStore(marketplaceDb, store.id);
     }
     const requestedCouponCode = normalizeCouponCode(data.couponCode);
-    let appliedCoupon: { code: string; discountPercent: number } | null = null;
+    let appliedCoupon: {
+      code: string;
+      discountPercent: number;
+      appliesToAllProducts: boolean;
+    } | null = null;
     if (requestedCouponCode) {
       if (!isValidCouponCode(requestedCouponCode)) throw new Error("Código de cupom inválido.");
       if (!hasProAccess)
         throw new Error("Cupons de desconto estão disponíveis apenas para lojas PRO.");
-      const { data: coupon, error: couponError } = await admin
+      let { data: coupon, error: couponError } = await admin
         .from("store_coupons")
-        .select("code, discount_percent")
+        .select("code, discount_percent, applies_to_all_products")
         .eq("store_id", store.id)
         .eq("code", requestedCouponCode)
         .eq("is_active", true)
         .maybeSingle();
+      if (isMissingStorewideCouponColumn(couponError)) {
+        const legacyCoupon = await admin
+          .from("store_coupons")
+          .select("code, discount_percent")
+          .eq("store_id", store.id)
+          .eq("code", requestedCouponCode)
+          .eq("is_active", true)
+          .maybeSingle();
+        coupon = legacyCoupon.data as typeof coupon;
+        couponError = legacyCoupon.error;
+      }
       if (couponError) throw new Error("Não foi possível validar o cupom. Tente novamente.");
       if (!coupon) throw new Error("Cupom inválido ou desativado.");
-      const couponRow = coupon as { code: string; discount_percent: number };
+      const couponRow = coupon as unknown as {
+        code: string;
+        discount_percent: number;
+        applies_to_all_products?: boolean | null;
+      };
       appliedCoupon = {
         code: couponRow.code,
         discountPercent: Number(couponRow.discount_percent),
+        appliesToAllProducts: couponRow.applies_to_all_products === true,
       };
     }
     if (data.receiptPath && !data.receiptPath.startsWith(`receipts/${store.id}/`)) {
@@ -1190,12 +1226,24 @@ export const submitOrder = createServerFn({ method: "POST" })
     );
     const noIds = ["00000000-0000-0000-0000-000000000000"];
 
-    const { data: productsRaw } = await supabaseAdmin
+    const productSelect =
+      "id, module, name, price, original_price, coupon_enabled, exclude_from_storewide_coupons, store_id, is_hidden, is_available, order_enabled, stock, track_stock, has_variants, delivery_enabled, sports_offer_active, sports_offer_price, jewelry_offer_active, jewelry_offer_price, jewelry_offer_expires_at";
+    const legacyProductSelect = productSelect.replace(", exclude_from_storewide_coupons", "");
+    let productQuery = await supabaseAdmin
       .from("products")
-      .select(
-        "id, module, name, price, original_price, coupon_enabled, store_id, is_hidden, is_available, order_enabled, stock, track_stock, has_variants, delivery_enabled, sports_offer_active, sports_offer_price, jewelry_offer_active, jewelry_offer_price, jewelry_offer_expires_at",
-      )
+      .select(productSelect)
       .in("id", productItems.length ? productItems.map((i) => i.productId) : noIds);
+    if (isMissingStorewideCouponColumn(productQuery.error)) {
+      productQuery = await supabaseAdmin
+        .from("products")
+        .select(legacyProductSelect)
+        .in("id", productItems.length ? productItems.map((i) => i.productId) : noIds);
+    }
+    if (productQuery.error) throw new Error("Não foi possível validar os produtos do pedido.");
+    const productsRaw = productQuery.data?.map((product) => ({
+      ...product,
+      exclude_from_storewide_coupons: product.exclude_from_storewide_coupons ?? false,
+    }));
     const products = (productsRaw ?? []) as unknown as (StorefrontProductDbRow & {
       store_id: string;
     })[];
@@ -1251,6 +1299,7 @@ export const submitOrder = createServerFn({ method: "POST" })
         unit_price: unitPrice,
         subtotal: Number((unitPrice * item.quantity).toFixed(2)),
         couponEligible: Boolean(product.coupon_enabled),
+        couponExcludedFromStorewide: Boolean(product.exclude_from_storewide_coupons),
       };
     });
     if (
@@ -1296,16 +1345,27 @@ export const submitOrder = createServerFn({ method: "POST" })
       deliveryConfigSource = "generic";
     }
     let couponDiscount = 0;
-    const discountedProductRows = productRows.map(({ couponEligible, ...row }) => {
-      const unit_price =
-        appliedCoupon && couponEligible
-          ? applyCouponToUnitPrice(row.unit_price, appliedCoupon.discountPercent)
-          : row.unit_price;
-      const subtotal = Number((unit_price * row.quantity).toFixed(2));
-      const discount = Number((row.subtotal - subtotal).toFixed(2));
-      couponDiscount = Number((couponDiscount + discount).toFixed(2));
-      return { ...row, unit_price, subtotal };
-    });
+    const discountedProductRows = productRows.map(
+      ({ couponEligible: productCouponEnabled, couponExcludedFromStorewide, ...row }) => {
+        const couponEligible =
+          appliedCoupon !== null &&
+          isProductEligibleForCoupon(
+            { appliesToAllProducts: appliedCoupon.appliesToAllProducts },
+            {
+              couponEnabled: productCouponEnabled,
+              excludeFromStorewideCoupons: couponExcludedFromStorewide,
+            },
+          );
+        const unit_price =
+          appliedCoupon && couponEligible
+            ? applyCouponToUnitPrice(row.unit_price, appliedCoupon.discountPercent)
+            : row.unit_price;
+        const subtotal = Number((unit_price * row.quantity).toFixed(2));
+        const discount = Number((row.subtotal - subtotal).toFixed(2));
+        couponDiscount = Number((couponDiscount + discount).toFixed(2));
+        return { ...row, unit_price, subtotal };
+      },
+    );
     if (appliedCoupon && couponDiscount <= 0) {
       throw new Error("Não há produtos elegíveis para aplicar este cupom.");
     }

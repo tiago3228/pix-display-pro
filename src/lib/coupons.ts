@@ -32,6 +32,32 @@ export function hasCouponPremiumAccess(
   );
 }
 
+export function isProductEligibleForCoupon(
+  coupon: { appliesToAllProducts?: boolean | null },
+  product: {
+    couponEnabled?: boolean | null;
+    excludeFromStorewideCoupons?: boolean | null;
+  },
+) {
+  return coupon.appliesToAllProducts
+    ? product.excludeFromStorewideCoupons !== true
+    : product.couponEnabled === true;
+}
+
+export function isMissingStorewideCouponColumn(error: unknown) {
+  if (!error || typeof error !== "object") return false;
+  const candidate = error as { code?: unknown; message?: unknown };
+  const message = typeof candidate.message === "string" ? candidate.message : "";
+  const code = typeof candidate.code === "string" ? candidate.code : "";
+  const isScopeColumn = /applies_to_all_products|exclude_from_storewide_coupons/i.test(message);
+  return (
+    isScopeColumn &&
+    (code === "42703" ||
+      code === "PGRST204" ||
+      /column.*(missing|not exist|schema cache)/i.test(message))
+  );
+}
+
 export function applyCouponToUnitPrice(unitPrice: number, percent: number) {
   if (!Number.isFinite(unitPrice) || !Number.isFinite(percent) || unitPrice <= 0 || percent <= 0)
     return 0;

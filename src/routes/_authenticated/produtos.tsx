@@ -47,7 +47,8 @@ import {
 } from "@/lib/store-niche";
 import { canOwnerEnableProductDelivery } from "@/lib/fashion-delivery";
 import { getMissingClothingCategories } from "@/lib/clothing-categories";
-import { hasCouponPremiumAccess } from "@/lib/coupons";
+import { hasCouponPremiumAccess, isMissingStorewideCouponColumn } from "@/lib/coupons";
+import { getStorefrontStockStatus, stockOfProduct } from "@/lib/storefront-stock";
 import {
   FASHION_BRAND_SUGGESTIONS,
   FASHION_COLOR_PRESETS,
@@ -114,6 +115,7 @@ type VariantDraft = {
   label: string;
   price: string;
   stock: string;
+  is_available?: boolean;
   sku: string;
   image_url: string | null;
 };
@@ -257,6 +259,7 @@ type ProductRow = {
   price: number;
   original_price?: number | null;
   coupon_enabled?: boolean;
+  exclude_from_storewide_coupons?: boolean;
   purchase_enabled: boolean;
   quantity_enabled: boolean;
   price_visible: boolean;
@@ -279,6 +282,7 @@ type ProductRow = {
     label: string;
     price: number | null;
     stock: number;
+    is_available: boolean;
     sku?: string | null;
     image_url?: string | null;
   }[];
@@ -342,6 +346,7 @@ const emptyForm = {
   price: "",
   offer_price: "",
   coupon_enabled: false,
+  exclude_from_storewide_coupons: false,
   purchase_enabled: true,
   quantity_enabled: true,
   price_visible: true,
@@ -520,6 +525,7 @@ function Products() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ProductRow | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [storewideCouponColumnsAvailable, setStorewideCouponColumnsAvailable] = useState(false);
   const [variants, setVariants] = useState<VariantDraft[]>([]);
   const [optionName, setOptionName] = useState("Tamanho");
   const [optionGroups, setOptionGroups] = useState<ProductOptionDraft[]>([]);
@@ -784,23 +790,37 @@ function Products() {
     ],
     enabled: Boolean(store?.id),
     queryFn: async () => {
-      let query = supabase
-        .from("products")
-        .select(
-          "id, module, name, description, max_installments, service_estimated_time, price, original_price, coupon_enabled, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, stock, track_stock, has_variants, is_available, is_hidden, is_featured, image_url, brand, clothing_model, clothing_collection, is_customized, category_id, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_original_price, sports_offer_price, sports_offer_percent, sports_is_customized, sports_offer_active, meal_period, delivery_enabled, shoe_brand_id, shoe_model_id, shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_offer_active, jewelry_original_price, jewelry_offer_price, jewelry_offer_percent, jewelry_offer_expires_at, product_variants(id, label, price, stock, sku, image_url), product_options(id, name, position, product_option_values(value, position)), product_order_tiers(min_quantity, unit_price)",
-        )
-        .eq("store_id", store!.id);
-      if (!guidedProductOpen) {
-        if (trainingOnly) query = query.eq("module", "roupas_treino");
-        if (shoesOnly) query = query.eq("module", "calcados");
-        if (cafeteriaOnly) query = query.eq("module", "cafeteria");
-        if (marmitariaOnly) query = query.eq("module", "marmitaria");
-        if (jewelryOnly) query = query.eq("module", "joias");
-        if (informaticaOnly) query = query.eq("module", "informatica");
+      const productSelect =
+        "id, module, name, description, max_installments, service_estimated_time, price, original_price, coupon_enabled, exclude_from_storewide_coupons, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, stock, track_stock, has_variants, is_available, is_hidden, is_featured, image_url, brand, clothing_model, clothing_collection, is_customized, category_id, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_original_price, sports_offer_price, sports_offer_percent, sports_is_customized, sports_offer_active, meal_period, delivery_enabled, shoe_brand_id, shoe_model_id, shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_offer_active, jewelry_original_price, jewelry_offer_price, jewelry_offer_percent, jewelry_offer_expires_at, product_variants(id, label, price, stock, is_available, sku, image_url), product_options(id, name, position, product_option_values(value, position)), product_order_tiers(min_quantity, unit_price)";
+      const legacyProductSelect = productSelect.replace(", exclude_from_storewide_coupons", "");
+      const loadProducts = (selection: string) => {
+        let query = supabase.from("products").select(selection).eq("store_id", store!.id);
+        if (!guidedProductOpen) {
+          if (trainingOnly) query = query.eq("module", "roupas_treino");
+          if (shoesOnly) query = query.eq("module", "calcados");
+          if (cafeteriaOnly) query = query.eq("module", "cafeteria");
+          if (marmitariaOnly) query = query.eq("module", "marmitaria");
+          if (jewelryOnly) query = query.eq("module", "joias");
+          if (informaticaOnly) query = query.eq("module", "informatica");
+        }
+        return query.order("created_at", { ascending: false });
+      };
+      const initialResult = await loadProducts(productSelect);
+      let rows: unknown = initialResult.data;
+      let queryError: unknown = initialResult.error;
+      if (isMissingStorewideCouponColumn(initialResult.error)) {
+        setStorewideCouponColumnsAvailable(false);
+        const legacyResult = await loadProducts(legacyProductSelect);
+        rows = legacyResult.data?.map((product) => ({
+          ...product,
+          exclude_from_storewide_coupons: false,
+        }));
+        queryError = legacyResult.error;
+      } else if (!initialResult.error) {
+        setStorewideCouponColumnsAvailable(true);
       }
-      const { data, error } = await query.order("created_at", { ascending: false });
-      if (error) throw error;
-      return data as unknown as ProductRow[];
+      if (queryError) throw queryError;
+      return rows as ProductRow[];
     },
   });
 
@@ -1218,6 +1238,7 @@ function Products() {
         label,
         price: "",
         stock: "",
+        is_available: true,
         sku: "",
         image_url: null,
       })),
@@ -1284,6 +1305,7 @@ function Products() {
             ? String(product.price)
             : "",
         coupon_enabled: Boolean(product.coupon_enabled),
+        exclude_from_storewide_coupons: Boolean(product.exclude_from_storewide_coupons),
         purchase_enabled: product.purchase_enabled ?? true,
         quantity_enabled: product.quantity_enabled ?? true,
         price_visible: product.price_visible ?? true,
@@ -1358,6 +1380,7 @@ function Products() {
           label: v.label,
           price: v.price === null ? "" : String(v.price),
           stock: String(v.stock),
+          is_available: v.is_available,
           sku: v.sku ?? "",
           image_url: v.image_url ?? null,
         })),
@@ -1495,6 +1518,16 @@ function Products() {
     }
     if (form.module === "joias" && store.plan !== "pro") {
       toast.error("Joias e Semijoias é exclusivo do Vitrini PRO.");
+      return;
+    }
+    if (
+      canManageCoupons &&
+      form.exclude_from_storewide_coupons &&
+      !storewideCouponColumnsAvailable
+    ) {
+      toast.error(
+        "A exclusão de cupons globais ficará disponível após aplicar a migration SQL revisada.",
+      );
       return;
     }
     if (!form.name.trim()) {
@@ -1825,6 +1858,9 @@ function Products() {
       price: savedProductPrice,
       original_price: savedOriginalPrice,
       coupon_enabled: canManageCoupons && Boolean(form.coupon_enabled),
+      ...(canManageCoupons && storewideCouponColumnsAvailable
+        ? { exclude_from_storewide_coupons: Boolean(form.exclude_from_storewide_coupons) }
+        : {}),
       stock: Number(form.stock) || 0,
       track_stock: form.track_stock,
       is_available: Boolean(form.is_available),
@@ -1985,6 +2021,7 @@ function Products() {
           label: v.label.trim(),
           price: v.price ? Number(v.price.replace(",", ".")) : null,
           stock: Number(v.stock) || 0,
+          is_available: v.is_available ?? true,
           sku: v.sku.trim() || null,
           image_url: v.image_url,
         })),
@@ -3268,6 +3305,30 @@ function Products() {
                   <p className="text-xs text-muted-foreground">
                     O desconto de um cupom será calculado somente sobre os produtos habilitados.
                   </p>
+                  <div className="flex items-start justify-between gap-3 rounded-md border bg-background p-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="product-exclude-storewide-coupons" className="text-sm">
+                        Excluir este produto dos cupons da loja inteira
+                      </Label>
+                      <p className="text-xs text-muted-foreground">
+                        Afeta cupons globais; a opção acima continua valendo para cupons seletivos.
+                      </p>
+                    </div>
+                    <Switch
+                      id="product-exclude-storewide-coupons"
+                      checked={Boolean(form.exclude_from_storewide_coupons)}
+                      disabled={!storewideCouponColumnsAvailable}
+                      onCheckedChange={(checked) =>
+                        setForm({ ...form, exclude_from_storewide_coupons: checked })
+                      }
+                      aria-label="Excluir produto dos cupons aplicados à loja inteira"
+                    />
+                  </div>
+                  {!storewideCouponColumnsAvailable ? (
+                    <p className="text-xs text-muted-foreground">
+                      Esta configuração será habilitada após aplicar a migration SQL revisada.
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
               <div className="space-y-1.5">
@@ -4146,11 +4207,18 @@ function Products() {
               checked={form.is_available}
               onChange={(v) => setForm({ ...form, is_available: v })}
             />
-            <ToggleRow
-              label="Controlar estoque"
-              checked={form.track_stock}
-              onChange={(v) => setForm({ ...form, track_stock: v })}
-            />
+            <div className="space-y-1.5">
+              <ToggleRow
+                label="Controlar estoque"
+                checked={form.track_stock}
+                onChange={(v) => setForm({ ...form, track_stock: v })}
+              />
+              <p className="text-xs text-muted-foreground">
+                {form.track_stock
+                  ? "Com estoque controlado, o produto aparece como Esgotado quando o saldo chega a zero; em produtos com variações, o estado considera o estoque das opções disponíveis."
+                  : "Com o controle desligado, o saldo numérico não bloqueia a compra. Produtos sem controle de estoque não são marcados automaticamente como esgotados."}
+              </p>
+            </div>
             <ToggleRow
               label="Destacar na vitrine"
               checked={form.is_featured}
@@ -4222,6 +4290,19 @@ function ProductCard({
       .catch(() => setImage(null));
   }, [product.image_url, signAsset]);
 
+  const stockProduct = {
+    stock: product.stock,
+    track_stock: product.track_stock,
+    is_available: product.is_available,
+    has_variants: product.has_variants,
+    order_enabled: product.order_enabled,
+    variants: product.product_variants,
+  };
+  const productStock = stockOfProduct(stockProduct);
+  const stockStatus = getStorefrontStockStatus(stockProduct);
+  const noAvailableVariants =
+    product.has_variants && !product.product_variants.some((variant) => variant.is_available);
+
   return (
     <div
       className="surface flex items-center gap-3 p-3"
@@ -4246,16 +4327,22 @@ function ProductCard({
         <p className="text-sm text-muted-foreground">
           {brl(Number(product.price))}
           {product.has_variants ? ` · ${product.product_variants.length} variações` : ""}
-          {product.track_stock ? ` · ${product.stock} em estoque` : ""}
+          {product.track_stock ? ` · ${productStock} em estoque` : ""}
         </p>
         {product.is_hidden ? (
           <Badge variant="secondary" className="mt-1">
             Oculto
           </Badge>
         ) : null}
-        {!product.is_available ? (
+        {!product.is_available || noAvailableVariants ? (
           <Badge variant="outline" className="mt-1 ml-1">
             Indisponível
+          </Badge>
+        ) : null}
+        {product.track_stock &&
+        (stockStatus === "sold_out" || stockStatus === "sold_out_with_order") ? (
+          <Badge variant="outline" className="mt-1 ml-1">
+            Esgotado
           </Badge>
         ) : null}
       </div>

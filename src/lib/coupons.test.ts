@@ -6,6 +6,8 @@ import {
   applyGenericOfferToVariantPrice,
   calculateCouponLineDiscount,
   hasCouponPremiumAccess,
+  isMissingStorewideCouponColumn,
+  isProductEligibleForCoupon,
   isValidCouponCode,
   normalizeCouponCode,
 } from "./coupons.ts";
@@ -30,6 +32,48 @@ test("somente PRO e avaliação PRO vigente têm acesso aos cupons", () => {
   assert.equal(hasCouponPremiumAccess("free", "2026-12-04T13:00:00.000Z", now), true);
   assert.equal(hasCouponPremiumAccess("free", "2026-12-04T11:00:00.000Z", now), false);
   assert.equal(hasCouponPremiumAccess("free", null, now), false);
+});
+
+test("mantém a elegibilidade seletiva dos cupons antigos", () => {
+  assert.equal(isProductEligibleForCoupon({}, { couponEnabled: true }), true);
+  assert.equal(isProductEligibleForCoupon({}, { couponEnabled: false }), false);
+});
+
+test("cupom de loja inteira inclui produtos por padrão e respeita exclusões explícitas", () => {
+  const storewideCoupon = { appliesToAllProducts: true };
+  assert.equal(isProductEligibleForCoupon(storewideCoupon, {}), true);
+  assert.equal(
+    isProductEligibleForCoupon(storewideCoupon, { excludeFromStorewideCoupons: false }),
+    true,
+  );
+  assert.equal(
+    isProductEligibleForCoupon(storewideCoupon, { excludeFromStorewideCoupons: true }),
+    false,
+  );
+});
+
+test("elegibilidade antiga do produto não altera o escopo global", () => {
+  assert.equal(
+    isProductEligibleForCoupon(
+      { appliesToAllProducts: true },
+      { couponEnabled: false, excludeFromStorewideCoupons: false },
+    ),
+    true,
+  );
+});
+
+test("reconhece somente erros de coluna de escopo ausente para fallback de schema", () => {
+  assert.equal(
+    isMissingStorewideCouponColumn({
+      code: "PGRST204",
+      message: "Could not find the 'applies_to_all_products' column in the schema cache",
+    }),
+    true,
+  );
+  assert.equal(
+    isMissingStorewideCouponColumn({ code: "42501", message: "permission denied" }),
+    false,
+  );
 });
 
 test("calcula desconto unitário e total da linha com arredondamento em centavos", () => {
