@@ -2578,13 +2578,23 @@ export function StorePage() {
                         <Badge variant="secondary">{stockOf(product)} unidades disponíveis</Badge>
                       ) : null}
                       {status === "sold_out_with_order" ? (
-                        <Badge variant="outline">Esgotado</Badge>
+                        <Badge
+                          variant="outline"
+                          className="border-destructive/30 bg-destructive/10 text-destructive"
+                        >
+                          Esgotado
+                        </Badge>
                       ) : null}
                       {status === "sold_out_with_order" ? (
                         <Badge variant="secondary">Disponível para encomenda</Badge>
                       ) : null}
                       {status === "sold_out" || status === "unavailable" ? (
-                        <Badge variant="outline">Esgotado</Badge>
+                        <Badge
+                          variant="outline"
+                          className="border-destructive/30 bg-destructive/10 text-destructive"
+                        >
+                          Esgotado
+                        </Badge>
                       ) : null}
                     </div>
 
@@ -3960,7 +3970,12 @@ function ProductDetail({
             {productStockStatus === "ok" || productStockStatus === "last" ? (
               <Badge className="bg-emerald-600 hover:bg-emerald-600">Em estoque</Badge>
             ) : (
-              <Badge variant="outline">Esgotado</Badge>
+              <Badge
+                variant="outline"
+                className="border-destructive/30 bg-destructive/10 text-destructive"
+              >
+                Esgotado
+              </Badge>
             )}
             {productStockStatus === "sold_out_with_order" ? (
               <Badge variant="secondary">Disponível para encomenda</Badge>
@@ -4307,7 +4322,12 @@ function VariantDialog({
               </span>
               {complete ? (
                 outOfStock ? (
-                  <Badge variant="outline">Esgotado</Badge>
+                  <Badge
+                    variant="outline"
+                    className="border-destructive/30 bg-destructive/10 text-destructive"
+                  >
+                    Esgotado
+                  </Badge>
                 ) : variant && variant.stock === 1 ? (
                   <Badge variant="secondary">Última unidade</Badge>
                 ) : (
