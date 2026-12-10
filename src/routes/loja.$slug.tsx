@@ -558,6 +558,18 @@ export function StorePage() {
       return name === product.name ? product : { ...product, name };
     });
   }, [data, isTechnology]);
+  const selectedProductId = selected?.id;
+  useEffect(() => {
+    if (!selectedProductId) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("storefront-product-main-image")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [selectedProductId]);
+
   useEffect(() => {
     const currentEntry = readStorefrontProductDetailHistoryEntry(window.history.state);
     const currentProduct = currentEntry
@@ -620,11 +632,6 @@ export function StorePage() {
     }, durationMs);
     return () => window.clearTimeout(timer);
   }, [bannerIndex, promoSlides]);
-
-  useEffect(() => {
-    if (!isTechnology || showTechnologyCatalog || !selected) return;
-    document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [isTechnology, selected, showTechnologyCatalog]);
 
   useEffect(() => {
     if (!gallery || gallery.images.length < 2) return;
@@ -1352,13 +1359,7 @@ export function StorePage() {
           products={technologyProducts}
           categories={data.categories}
           showCatalog={showTechnologyCatalog}
-          onSelectProduct={(product) => {
-            openSelectedProduct(product);
-            document.getElementById("catalogo")?.scrollIntoView({
-              behavior: "smooth",
-              block: "start",
-            });
-          }}
+          onSelectProduct={openSelectedProduct}
         />
       ) : null}
       {isPremium && !isTechnology ? (
@@ -3906,7 +3907,8 @@ function ProductDetail({
         <div className="space-y-3">
           <button
             type="button"
-            className="group relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-muted text-left"
+            id="storefront-product-main-image"
+            className="group relative aspect-[4/5] w-full scroll-mt-24 overflow-hidden rounded-2xl bg-muted text-left"
             onClick={() =>
               images.length > 0 &&
               onOpenGallery({ ...product, image: images[0] ?? null, images }, 0)
