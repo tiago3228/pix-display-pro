@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  filterStorefrontProductsOnOffer,
   getStorefrontDiscount,
   type StorefrontDiscountProduct,
 } from "./storefront-discount.ts";
@@ -80,4 +81,51 @@ test("mantém o desconto real mesmo quando o percentual arredondado é zero", ()
     getStorefrontDiscount(product({ price: 999.5, originalPrice: 1000 })),
     { originalPrice: 1000, salePrice: 999.5, percentOff: 0 },
   );
+});
+
+test("preserva a lista original quando o filtro de ofertas está desligado", () => {
+  const products = [
+    { ...product(), priceVisible: true },
+    { ...product({ price: 150, originalPrice: 200 }), priceVisible: true },
+  ];
+
+  assert.equal(filterStorefrontProductsOnOffer(products, false), products);
+});
+
+test("filtra descontos reais vigentes com preço público e exclui preço oculto ou oferta expirada", () => {
+  const regular = { ...product(), priceVisible: true };
+  const genericOffer = {
+    ...product({ price: 150, originalPrice: 200 }),
+    priceVisible: true,
+  };
+  const hiddenOffer = {
+    ...product({ price: 100, originalPrice: 200 }),
+    priceVisible: false,
+  };
+  const currentJewelryOffer = {
+    ...product({
+      module: "joias",
+      jewelryOriginalPrice: 500,
+      jewelryOfferActive: true,
+      jewelryOfferPrice: 400,
+      jewelryOfferExpiresAt: "2026-12-10",
+    }),
+    priceVisible: true,
+  };
+  const expiredJewelryOffer = {
+    ...product({
+      module: "joias",
+      jewelryOriginalPrice: 500,
+      jewelryOfferActive: true,
+      jewelryOfferPrice: 400,
+      jewelryOfferExpiresAt: "2026-12-09",
+    }),
+    priceVisible: true,
+  };
+  const products = [regular, genericOffer, hiddenOffer, currentJewelryOffer, expiredJewelryOffer];
+
+  assert.deepEqual(filterStorefrontProductsOnOffer(products, true, "2026-12-10"), [
+    genericOffer,
+    currentJewelryOffer,
+  ]);
 });

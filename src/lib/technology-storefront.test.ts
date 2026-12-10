@@ -31,6 +31,7 @@ function product(overrides: Partial<StorefrontProduct> = {}): StorefrontProduct 
     stock: 0,
     track_stock: false,
     is_available: true,
+    manual_sold_out: false,
     is_featured: true,
     has_variants: false,
     category_id: null,

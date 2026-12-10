@@ -269,6 +269,7 @@ type ProductRow = {
   track_stock: boolean;
   has_variants: boolean;
   is_available: boolean;
+  manual_sold_out: boolean;
   is_hidden: boolean;
   is_featured: boolean;
   image_url: string | null;
@@ -356,6 +357,7 @@ const emptyForm = {
   track_stock: false,
   is_hidden: false,
   is_available: true,
+  manual_sold_out: false,
   is_featured: false,
   category_id: "none",
   order_enabled: false,
@@ -791,7 +793,7 @@ function Products() {
     enabled: Boolean(store?.id),
     queryFn: async () => {
       const productSelect =
-        "id, module, name, description, max_installments, service_estimated_time, price, original_price, coupon_enabled, exclude_from_storewide_coupons, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, stock, track_stock, has_variants, is_available, is_hidden, is_featured, image_url, brand, clothing_model, clothing_collection, is_customized, category_id, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_original_price, sports_offer_price, sports_offer_percent, sports_is_customized, sports_offer_active, meal_period, delivery_enabled, shoe_brand_id, shoe_model_id, shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_offer_active, jewelry_original_price, jewelry_offer_price, jewelry_offer_percent, jewelry_offer_expires_at, product_variants(id, label, price, stock, is_available, sku, image_url), product_options(id, name, position, product_option_values(value, position)), product_order_tiers(min_quantity, unit_price)";
+        "id, module, name, description, max_installments, service_estimated_time, price, original_price, coupon_enabled, exclude_from_storewide_coupons, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, stock, track_stock, has_variants, is_available, manual_sold_out, is_hidden, is_featured, image_url, brand, clothing_model, clothing_collection, is_customized, category_id, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_original_price, sports_offer_price, sports_offer_percent, sports_is_customized, sports_offer_active, meal_period, delivery_enabled, shoe_brand_id, shoe_model_id, shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_offer_active, jewelry_original_price, jewelry_offer_price, jewelry_offer_percent, jewelry_offer_expires_at, product_variants(id, label, price, stock, is_available, sku, image_url), product_options(id, name, position, product_option_values(value, position)), product_order_tiers(min_quantity, unit_price)";
       const legacyProductSelect = productSelect.replace(", exclude_from_storewide_coupons", "");
       const loadProducts = (selection: string) => {
         let query = supabase.from("products").select(selection).eq("store_id", store!.id);
@@ -811,7 +813,7 @@ function Products() {
       if (isMissingStorewideCouponColumn(initialResult.error)) {
         setStorewideCouponColumnsAvailable(false);
         const legacyResult = await loadProducts(legacyProductSelect);
-        rows = legacyResult.data?.map((product) => ({
+        rows = (legacyResult.data as unknown as Record<string, unknown>[] | null)?.map((product) => ({
           ...product,
           exclude_from_storewide_coupons: false,
         }));
@@ -1314,6 +1316,7 @@ function Products() {
         stock: String(product.stock),
         track_stock: product.track_stock,
         is_available: product.is_available ?? true,
+        manual_sold_out: Boolean(product.manual_sold_out),
         is_hidden: product.is_hidden,
         is_featured: product.is_featured,
         category_id: product.category_id ?? "none",
@@ -1864,6 +1867,7 @@ function Products() {
       stock: Number(form.stock) || 0,
       track_stock: form.track_stock,
       is_available: Boolean(form.is_available),
+      manual_sold_out: Boolean(form.manual_sold_out),
       is_hidden: form.is_hidden,
       is_featured: form.is_featured,
       has_variants: cleanVariants.length > 0,
@@ -4006,9 +4010,9 @@ function Products() {
               {variants.map((variant, index) => (
                 <div
                   key={index}
-                  className="grid grid-cols-[1fr_84px_72px_auto] items-end gap-2 rounded-lg border p-2"
+                  className="grid grid-cols-2 gap-2 rounded-lg border p-2 sm:grid-cols-[minmax(0,1fr)_minmax(90px,0.7fr)_minmax(125px,0.9fr)_auto] sm:items-end"
                 >
-                  <div className="space-y-2">
+                  <div className="col-span-2 space-y-2 sm:col-span-1">
                     <Input
                       placeholder="Opção"
                       value={variant.label}
@@ -4031,28 +4035,42 @@ function Products() {
                       }}
                     />
                   </div>
-                  <Input
-                    placeholder="Preço"
-                    inputMode="decimal"
-                    value={variant.price}
-                    onChange={(e) => {
-                      const next = [...variants];
-                      next[index] = { ...variant, price: e.target.value };
-                      setVariants(next);
-                    }}
-                  />
-                  <Input
-                    placeholder="Estq."
-                    inputMode="numeric"
-                    value={variant.stock}
-                    onChange={(e) => {
-                      const next = [...variants];
-                      next[index] = { ...variant, stock: e.target.value };
-                      setVariants(next);
-                    }}
-                  />
+                  <div className="space-y-1">
+                    <Label htmlFor={`variant-price-${index}`} className="text-xs">
+                      Preço (R$)
+                    </Label>
+                    <Input
+                      id={`variant-price-${index}`}
+                      placeholder="0,00"
+                      aria-label={`Preço em reais da variação ${variant.label || index + 1}`}
+                      inputMode="decimal"
+                      value={variant.price}
+                      onChange={(e) => {
+                        const next = [...variants];
+                        next[index] = { ...variant, price: e.target.value };
+                        setVariants(next);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor={`variant-stock-${index}`} className="text-xs">
+                      Quantidade em estoque
+                    </Label>
+                    <Input
+                      id={`variant-stock-${index}`}
+                      placeholder="0 un."
+                      aria-label={`Quantidade em estoque da variação ${variant.label || index + 1}`}
+                      inputMode="numeric"
+                      value={variant.stock}
+                      onChange={(e) => {
+                        const next = [...variants];
+                        next[index] = { ...variant, stock: e.target.value };
+                        setVariants(next);
+                      }}
+                    />
+                  </div>
                   <label
-                    className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+                    className="col-span-1 inline-flex items-center gap-1 text-xs text-muted-foreground sm:col-span-1"
                     title="Imagem própria da variação"
                   >
                     <CategoryImagePreview path={variant.image_url} />
@@ -4070,6 +4088,7 @@ function Products() {
                   <Button
                     size="icon"
                     variant="ghost"
+                    className="col-span-1 justify-self-end sm:col-span-1"
                     aria-label="Remover variação"
                     onClick={() => removeVariant(index)}
                   >
@@ -4209,6 +4228,16 @@ function Products() {
             />
             <div className="space-y-1.5">
               <ToggleRow
+                label="Marcar como esgotado manualmente"
+                checked={form.manual_sold_out}
+                onChange={(v) => setForm({ ...form, manual_sold_out: v })}
+              />
+              <p className="text-xs text-muted-foreground">
+                Mostra “Esgotado” na vitrine pública sem alterar a quantidade cadastrada no estoque.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <ToggleRow
                 label="Controlar estoque"
                 checked={form.track_stock}
                 onChange={(v) => setForm({ ...form, track_stock: v })}
@@ -4294,6 +4323,7 @@ function ProductCard({
     stock: product.stock,
     track_stock: product.track_stock,
     is_available: product.is_available,
+    manual_sold_out: product.manual_sold_out,
     has_variants: product.has_variants,
     order_enabled: product.order_enabled,
     variants: product.product_variants,
@@ -4339,8 +4369,9 @@ function ProductCard({
             Indisponível
           </Badge>
         ) : null}
-        {product.track_stock &&
-        (stockStatus === "sold_out" || stockStatus === "sold_out_with_order") ? (
+        {product.manual_sold_out ||
+        (product.track_stock &&
+          (stockStatus === "sold_out" || stockStatus === "sold_out_with_order")) ? (
           <Badge variant="outline" className="mt-1 ml-1">
             Esgotado
           </Badge>

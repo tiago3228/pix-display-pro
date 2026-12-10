@@ -73,6 +73,7 @@ export type StorefrontProduct = {
   stock: number;
   track_stock: boolean;
   is_available: boolean;
+  manual_sold_out: boolean;
   is_featured: boolean;
   has_variants: boolean;
   category_id: string | null;
@@ -263,6 +264,7 @@ type StorefrontProductDbRow = {
   stock: number;
   track_stock: boolean;
   is_available: boolean;
+  manual_sold_out?: boolean | null;
   is_featured: boolean;
   has_variants: boolean;
   is_hidden: boolean;
@@ -367,7 +369,7 @@ export const getStorefront = createServerFn({ method: "GET" })
     );
 
     const productSelect =
-      "id, module, name, description, max_installments, brand, clothing_model, clothing_collection, is_customized, price, original_price, coupon_enabled, exclude_from_storewide_coupons, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, image_url, stock, track_stock, is_available, is_featured, has_variants, category_id, position, meal_period, delivery_enabled, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_is_customized, sports_offer_active, sports_original_price, sports_offer_price, sports_offer_percent, shoe_brand_id, shoe_model_id, shoe_brands(name), shoe_models(name), shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_original_price, jewelry_offer_active, jewelry_offer_percent, jewelry_offer_expires_at";
+      "id, module, name, description, max_installments, brand, clothing_model, clothing_collection, is_customized, price, original_price, coupon_enabled, exclude_from_storewide_coupons, purchase_enabled, quantity_enabled, price_visible, show_price_from, quote_enabled, image_url, stock, track_stock, is_available, manual_sold_out, is_featured, has_variants, category_id, position, meal_period, delivery_enabled, order_enabled, order_unit_price, order_min_quantity, order_max_quantity, order_lead_time, order_notes, order_progressive_pricing, sports_product_type, sports_audience, sports_is_retro, sports_is_new_release, sports_is_customized, sports_offer_active, sports_original_price, sports_offer_price, sports_offer_percent, shoe_brand_id, shoe_model_id, shoe_brands(name), shoe_models(name), shoe_authenticity, shoe_gender, shoe_size, shoe_color, jewelry_material, jewelry_plating, jewelry_color, jewelry_stone, jewelry_is_new_release, jewelry_original_price, jewelry_offer_active, jewelry_offer_percent, jewelry_offer_expires_at";
     const legacyProductSelect = productSelect.replace(", exclude_from_storewide_coupons", "");
     const loadStorefrontProducts = (selection: string) => {
       let query = supabase.from("products").select(selection).eq("store_id", store.id);
@@ -392,10 +394,10 @@ export const getStorefront = createServerFn({ method: "GET" })
     let productsError = initialProducts.error;
     if (isMissingStorewideCouponColumn(productsError)) {
       const legacyProducts = await loadStorefrontProducts(legacyProductSelect);
-      productsRaw = legacyProducts.data?.map((product) => ({
+      productsRaw = (legacyProducts.data as unknown as Record<string, unknown>[] | null)?.map((product) => ({
         ...product,
         exclude_from_storewide_coupons: false,
-      })) as typeof productsRaw;
+      })) as unknown as typeof productsRaw;
       productsError = legacyProducts.error;
     }
     if (productsError) throw new Error("Não foi possível carregar os produtos da loja.");
@@ -779,6 +781,7 @@ export const getStorefront = createServerFn({ method: "GET" })
           stock: p.stock,
           track_stock: p.track_stock,
           is_available: p.is_available,
+          manual_sold_out: Boolean(p.manual_sold_out),
           is_featured: p.is_featured,
           has_variants: p.has_variants,
           category_id: legacyJewelryCategoryId ?? p.category_id,
@@ -1227,20 +1230,26 @@ export const submitOrder = createServerFn({ method: "POST" })
     const noIds = ["00000000-0000-0000-0000-000000000000"];
 
     const productSelect =
-      "id, module, name, price, original_price, coupon_enabled, exclude_from_storewide_coupons, store_id, is_hidden, is_available, order_enabled, stock, track_stock, has_variants, delivery_enabled, sports_offer_active, sports_offer_price, jewelry_offer_active, jewelry_offer_price, jewelry_offer_expires_at";
+      "id, module, name, price, original_price, coupon_enabled, exclude_from_storewide_coupons, store_id, is_hidden, is_available, manual_sold_out, order_enabled, stock, track_stock, has_variants, delivery_enabled, sports_offer_active, sports_offer_price, jewelry_offer_active, jewelry_offer_price, jewelry_offer_expires_at";
     const legacyProductSelect = productSelect.replace(", exclude_from_storewide_coupons", "");
-    let productQuery = await supabaseAdmin
+    const productQuery = await supabaseAdmin
       .from("products")
       .select(productSelect)
       .in("id", productItems.length ? productItems.map((i) => i.productId) : noIds);
-    if (isMissingStorewideCouponColumn(productQuery.error)) {
-      productQuery = await supabaseAdmin
+    let productQueryData: unknown = productQuery.data;
+    let productQueryError: unknown = productQuery.error;
+    if (isMissingStorewideCouponColumn(productQueryError)) {
+      const legacyProductQuery = await supabaseAdmin
         .from("products")
         .select(legacyProductSelect)
         .in("id", productItems.length ? productItems.map((i) => i.productId) : noIds);
+      productQueryData = legacyProductQuery.data;
+      productQueryError = legacyProductQuery.error;
     }
-    if (productQuery.error) throw new Error("Não foi possível validar os produtos do pedido.");
-    const productsRaw = productQuery.data?.map((product) => ({
+    if (productQueryError) throw new Error("Não foi possível validar os produtos do pedido.");
+    const productsRaw = (
+      productQueryData as unknown as (StorefrontProductDbRow & { store_id: string })[] | null
+    )?.map((product) => ({
       ...product,
       exclude_from_storewide_coupons: product.exclude_from_storewide_coupons ?? false,
     }));
@@ -1261,6 +1270,8 @@ export const submitOrder = createServerFn({ method: "POST" })
         (p) => p.id === item.productId && p.store_id === store.id && !p.is_hidden && p.is_available,
       );
       if (!product) throw new Error("Produto indisponível para pedido");
+      if (product.manual_sold_out)
+        throw new Error(`O produto "${product.name}" está marcado como esgotado.`);
       if (product.module === "joias" && !hasProAccess) {
         throw new Error("Esta loja Premium está temporariamente indisponível.");
       }

@@ -64,6 +64,19 @@ test("produto indisponível manualmente não é confundido com estoque zerado", 
   assert.equal(getStorefrontStockStatus(product), "unavailable");
 });
 
+test("esgotamento manual mostra Esgotado sem alterar o estoque cadastrado", () => {
+  const product = {
+    ...simpleProduct,
+    stock: 12,
+    track_stock: false,
+    manual_sold_out: true,
+  };
+  assert.equal(stockOfProduct(product), 0);
+  assert.equal(getStorefrontStockStatus(product), "sold_out");
+  assert.equal(product.stock, 12);
+  assert.equal(product.track_stock, false);
+});
+
 test("uma unidade restante usa o estado de estoque baixo já existente na vitrine", () => {
   assert.equal(getStorefrontStockStatus({ ...simpleProduct, stock: 1 }), "last");
 });

@@ -14,6 +14,7 @@ function product(overrides: Partial<FashionFilterProduct> = {}): FashionFilterPr
     sportsOfferPrice: null,
     options: [],
     is_available: true,
+    manual_sold_out: false,
     track_stock: false,
     stock: 0,
     has_variants: false,
@@ -171,6 +172,18 @@ test("só oferece filtro de disponibilidade quando há produtos nos dois estados
   assert.equal(
     getFashionStorefrontFilterOptions([products[0]!], false).hasAvailabilityFilter,
     false,
+  );
+});
+
+test("filtro de disponibilidade trata produto marcado manualmente como esgotado", () => {
+  const manuallySoldOut = product({ manual_sold_out: true });
+  assert.deepEqual(
+    filterFashionStorefrontProducts([manuallySoldOut], { availability: "unavailable" }, false),
+    [manuallySoldOut],
+  );
+  assert.deepEqual(
+    filterFashionStorefrontProducts([manuallySoldOut], { availability: "available" }, false),
+    [],
   );
 });
 
