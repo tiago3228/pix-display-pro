@@ -34,6 +34,7 @@ import {
 import { isSafeStoreAssetPath } from "./premium-storefront.schemas";
 import type { ServerSupabaseAdmin } from "./server-supabase.types";
 import type { LooseMarketplaceDb } from "./mercadopago-marketplace.functions";
+import { buildCheckoutStockAdjustments } from "./checkout-stock";
 
 export type StorefrontVariant = {
   id: string;
@@ -1389,42 +1390,26 @@ export const submitOrder = createServerFn({ method: "POST" })
       subtotal: number;
     }[] = [...discountedProductRows, ...pizzeriaRows];
 
-    const stockByRow = new Map<
-      string,
-      {
-        table: "products" | "product_variants";
-        id: string;
-        quantity: number;
-        available: number;
-        name: string;
-      }
-    >();
-    for (const item of productItems) {
-      const product = (products ?? []).find((p) => p.id === item.productId);
-      if (!product?.track_stock) continue;
+    const stockLines = productItems.map((item) => {
+      const product = products.find((row) => row.id === item.productId);
+      if (!product) throw new Error("Produto indisponível para pedido");
       const variant = item.variantId
-        ? (variants ?? []).find((v) => v.id === item.variantId && v.product_id === product.id)
+        ? (variants ?? []).find(
+            (row) => row.id === item.variantId && row.product_id === product.id,
+          )
         : null;
-      if (product.has_variants && !variant)
-        throw new Error(`Selecione uma variação para "${product.name}".`);
-      const table = variant ? ("product_variants" as const) : ("products" as const);
-      const rowId = variant ? variant.id : product.id;
-      const key = `${table}:${rowId}`;
-      const existing = stockByRow.get(key);
-      stockByRow.set(key, {
-        table,
-        id: rowId,
-        quantity: (existing?.quantity ?? 0) + item.quantity,
-        available: Number(variant ? variant.stock : product.stock),
-        name: product.name,
-      });
-    }
-    const stockAdjustments = [...stockByRow.values()].map(
-      ({ table, id, quantity, available, name }) => {
-        if (available < quantity) throw new Error(`Estoque insuficiente para "${name}".`);
-        return { table, id, quantity };
-      },
-    );
+      return {
+        productId: product.id,
+        productName: product.name,
+        trackStock: product.track_stock,
+        hasVariants: product.has_variants,
+        productStock: Number(product.stock),
+        variantId: variant?.id ?? null,
+        variantStock: variant ? Number(variant.stock) : null,
+        quantity: item.quantity,
+      };
+    });
+    const stockAdjustments = buildCheckoutStockAdjustments(stockLines);
 
     const total = deliveryTotal(
       items.reduce((sum, i) => sum + i.subtotal, 0),

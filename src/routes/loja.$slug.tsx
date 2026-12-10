@@ -315,6 +315,30 @@ export function StorePage() {
   const data = useLoaderData({ strict: false }) as StorePageLoaderData | null;
   const params = useParams({ strict: false }) as { slug: string };
   const cart = useCart(params.slug);
+  useEffect(() => {
+    if (!data) return;
+    const stockLimits = new Map<string, number | null>();
+    for (const product of data.products) {
+      const productUnavailable = product.manual_sold_out || !product.is_available;
+      if (product.has_variants) {
+        for (const variant of product.variants) {
+          const maxQuantity =
+            productUnavailable || !variant.is_available
+              ? 0
+              : product.track_stock
+                ? variant.stock
+                : null;
+          stockLimits.set(`${product.id}:${variant.id}`, maxQuantity);
+        }
+      } else {
+        stockLimits.set(
+          product.id,
+          productUnavailable ? 0 : product.track_stock ? product.stock : null,
+        );
+      }
+    }
+    cart.syncStockLimits(stockLimits);
+  }, [cart.syncStockLimits, data]);
   const track = useServerFn(trackStoreEvent);
   const sendOrder = useServerFn(submitOrder);
   const getCardPaymentAvailability = useServerFn(getPublicMarketplaceAvailability);
