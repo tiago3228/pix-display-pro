@@ -13,6 +13,7 @@ import { uploadAsset } from "@/lib/images";
 import { hasCouponPremiumAccess } from "@/lib/coupons";
 import { PIX_KEY_TYPES, STORE_CATEGORIES, slugify, stripEmoji } from "@/lib/format";
 import { getDefaultClothingCategories } from "@/lib/clothing-categories";
+import { getAccountTrialEnd, getRemainingTrialDays } from "@/lib/pro-trial-policy";
 import {
   getFashionStoreDefaultBanner,
   getStoreNicheModule,
@@ -504,13 +505,15 @@ function MyStore() {
         toast.error(text);
         return;
       }
+      const accountTrialEndsAt = getAccountTrialEnd(userData.user.created_at);
+      const accountTrialIsActive = getRemainingTrialDays(accountTrialEndsAt) > 0;
       const res = await supabase.from("stores").insert({
         ...payload,
         owner_id: userData.user.id,
         onboarding_done: true,
         plan: "basica",
-        pro_trial_ends_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-        pro_trial_used: true,
+        pro_trial_ends_at: accountTrialIsActive ? accountTrialEndsAt : null,
+        pro_trial_used: accountTrialIsActive,
       } as never);
       error = res.error;
     }

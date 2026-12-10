@@ -347,13 +347,13 @@ const SECTIONS: TutorialSection[] = [
     icon: CreditCard,
     steps: [
       {
-        title: "Conhecer Básica e PRO",
-        description: "Compare os planos e escolha a opção adequada para sua operação.",
+        title: "Conhecer o PRO",
+        description: "Consulte seu período gratuito e os recursos PRO disponíveis.",
         details: [
-          "Confira preço, limites e recursos antes de assinar.",
-          "Novas lojas recebem 30 dias grátis com acesso aos recursos PRO, sem cartão.",
+          "Novas contas recebem 30 dias de acesso PRO desde a criação da conta, sem cartão.",
           "Durante o trial, o painel e os módulos Premium ficam liberados.",
-          "Depois do período de teste, escolha a Básica ou a PRO para continuar com os recursos pagos.",
+          "Ao fim do trial, sem assinatura, sua conta permanece gratuita com acesso equivalente ao Básico.",
+          "A promoção PRO é R$ 19,90/mês; antes de qualquer checkout recorrente por cartão, você confirma o consentimento.",
         ],
         to: "/assinatura",
         action: "Ver planos",
@@ -396,9 +396,10 @@ const SECTIONS: TutorialSection[] = [
         description:
           "Confira na assinatura a situação do trial e a data de término dos 30 dias PRO.",
         details: [
-          "O trial começa na criação da nova loja.",
+          "O trial começa na criação da conta e termina 30 dias depois.",
           "Durante o período, recursos como IA, estoque, variações, faturamento e módulos Premium ficam disponíveis.",
-          "A tela de assinatura mostra quando será necessário escolher um plano.",
+          "Sem consentir com uma assinatura, o trial termina sem cobrança e a conta continua gratuita com recursos equivalentes ao Básico.",
+          "O PRO custa R$ 19,90 por mês na promoção. O checkout recorrente por cartão exige consentimento explícito; o Pix é um pagamento avulso, não recorrente.",
         ],
         to: "/assinatura",
         action: "Ver meu trial",

@@ -90,6 +90,8 @@ export type PreapprovalPlan = {
   auto_recurring?: { transaction_amount?: number; currency_id?: string };
 };
 
+export type FreeTrial = { frequency: number; frequency_type: "days" };
+
 export async function searchProPlan(): Promise<PreapprovalPlan | null> {
   const result = await mpFetch<{ results?: PreapprovalPlan[] }>(
     `/preapproval_plan/search?status=active&limit=50`,
@@ -102,7 +104,10 @@ export async function searchProPlan(): Promise<PreapprovalPlan | null> {
   return match ?? null;
 }
 
-export async function createProPlan(backUrl: string): Promise<PreapprovalPlan> {
+export async function createProPlan(
+  backUrl: string,
+  freeTrial?: FreeTrial,
+): Promise<PreapprovalPlan> {
   return mpFetch<PreapprovalPlan>("/preapproval_plan", {
     method: "POST",
     idempotencyKey: `vitrini-pro-plan-${mpEnvironment()}`,
@@ -117,6 +122,7 @@ export async function createProPlan(backUrl: string): Promise<PreapprovalPlan> {
         frequency_type: "months",
         transaction_amount: PRO_PLAN_AMOUNT,
         currency_id: PRO_PLAN_CURRENCY,
+        ...(freeTrial ? { free_trial: freeTrial } : {}),
       },
       payment_methods_allowed: {
         payment_types: [{ id: "credit_card" }],
@@ -153,6 +159,7 @@ export async function createPreapproval(input: {
   backUrl: string;
   idempotencyKey: string;
   amount?: number;
+  freeTrial?: FreeTrial;
 }): Promise<Preapproval> {
   return mpFetch<Preapproval>("/preapproval", {
     method: "POST",
@@ -168,6 +175,10 @@ export async function createPreapproval(input: {
         frequency_type: "months",
         transaction_amount: input.amount ?? PRO_PLAN_AMOUNT,
         currency_id: PRO_PLAN_CURRENCY,
+        ...(input.freeTrial ? { free_trial: input.freeTrial } : {}),
+      },
+      payment_methods_allowed: {
+        payment_types: [{ id: "credit_card" }],
       },
       status: "pending",
     },

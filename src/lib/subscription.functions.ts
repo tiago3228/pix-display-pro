@@ -11,6 +11,7 @@ export type SubscriptionView = {
   environment: "test" | "live";
   subscription: {
     id: string;
+    plan: "basica" | "pro";
     status: string;
     externalStatus: string | null;
     amount: number;
@@ -37,7 +38,8 @@ export const getMySubscription = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<SubscriptionView> => {
     const { mpEnvironment, getPreapproval, statusGrantsPro } = await import("./mercadopago.server");
-    const { syncFromPreapproval, enforceGracePeriod } = await import("./subscription.server");
+    const { syncFromPreapproval, enforceGracePeriod, accountProTrialEndsAt } =
+      await import("./subscription.server");
 
     const { data: stores } = await context.supabase
       .from("stores")
@@ -113,19 +115,20 @@ export const getMySubscription = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(12);
     const { activePixGrant } = await import("./pro-pix.server");
-    const { activeProTrial } = await import("./subscription.server");
-    const [pixResults, trialResults] = await Promise.all([
+    const hasCurrentBasicSubscription = subscriptions.some(
+      (row) =>
+        row.plan === "basica" &&
+        ["pending", "active", "authorized", "past_due", "paused"].includes(row.status),
+    );
+    const [pixResults, accountTrialEnd] = await Promise.all([
       Promise.all(storeIds.map((storeId) => activePixGrant(storeId))),
-      Promise.all(storeIds.map((storeId) => activeProTrial(storeId))),
+      hasCurrentBasicSubscription ? Promise.resolve(null) : accountProTrialEndsAt(context.userId),
     ]);
     const pixGrant =
       pixResults
         .filter((grant): grant is NonNullable<typeof grant> => Boolean(grant))
         .sort((a, b) => Date.parse(b.periodEnd) - Date.parse(a.periodEnd))[0] ?? null;
-    const trialEndsAt =
-      trialResults
-        .filter((endsAt): endsAt is string => Boolean(endsAt))
-        .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
+    const trialEndsAt = accountTrialEnd;
     const mpPro = subscriptions.some(
       (row) => row.plan === "pro" && statusGrantsPro(row.status, row.grace_until),
     );
@@ -150,6 +153,7 @@ export const getMySubscription = createServerFn({ method: "GET" })
       subscription: sub
         ? {
             id: sub.id,
+            plan: sub.plan === "basica" ? "basica" : "pro",
             status: sub.status,
             externalStatus: sub.external_status,
             amount: Number(sub.amount ?? 0),
@@ -181,13 +185,22 @@ export const startProSubscription = createServerFn({ method: "POST" })
       .object({
         origin: z.string().max(200).optional(),
         plan: z.enum(["basica", "pro"]).default("pro"),
+        recurringConsent: z.boolean().optional(),
+        consentVersion: z.string().max(100).optional(),
       })
       .parse(data ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { createPreapproval, resolveBaseUrl, statusGrantsPro } =
       await import("./mercadopago.server");
-    const { syncFromPreapproval, LIVE_STATUSES } = await import("./subscription.server");
+    const { syncFromPreapproval, LIVE_STATUSES, getAccountCreatedAt, logAudit } =
+      await import("./subscription.server");
+    const {
+      PRO_RECURRING_CONSENT_VERSION,
+      getAccountTrialEnd,
+      getRemainingTrialDays,
+      getAccountLockedProPrice,
+    } = await import("./pro-trial-policy");
 
     const { data: stores, error: storesError } = await context.supabase
       .from("stores")
@@ -208,23 +221,46 @@ export const startProSubscription = createServerFn({ method: "POST" })
         "id, store_id, plan, status, grace_until, init_point, provider_subscription_id, created_at",
       )
       .in("store_id", storeIds)
-      .eq("plan", "pro")
+      .eq("plan", data.plan)
       .in("status", LIVE_STATUSES as unknown as string[])
       .order("created_at", { ascending: false });
     if (subscriptionsError) {
       throw new Error("Não foi possível verificar a assinatura PRO existente.");
     }
     const liveProRows = liveRows ?? [];
+    if (data.plan === "pro") {
+      const { data: liveBasicRows, error: basicError } = await context.supabase
+        .from("subscriptions")
+        .select("id")
+        .in("store_id", storeIds)
+        .eq("plan", "basica")
+        .in("status", LIVE_STATUSES as unknown as string[])
+        .limit(1);
+      if (basicError) throw new Error("Não foi possível verificar a assinatura Básica vigente.");
+      if (liveBasicRows?.length) {
+        throw new Error(
+          "Sua assinatura Básica vigente foi preservada. Para evitar cobranças duplicadas, o checkout PRO não será iniciado enquanto ela estiver ativa.",
+        );
+      }
+    }
     const active = liveProRows.find((row) => statusGrantsPro(row.status, row.grace_until));
     if (active) {
       return { alreadyActive: true, alreadyPending: false, checkoutUrl: null as string | null };
     }
     const pending = liveProRows.find((row) => row.status === "pending");
     if (pending?.init_point) {
+      if (data.recurringConsent !== true || data.consentVersion !== PRO_RECURRING_CONSENT_VERSION) {
+        throw new Error(
+          "Confirme o consentimento para cobrança recorrente no cartão antes de continuar.",
+        );
+      }
       return { alreadyActive: false, alreadyPending: false, checkoutUrl: pending.init_point };
     }
     if (pending) {
       return { alreadyActive: false, alreadyPending: true, checkoutUrl: null as string | null };
+    }
+    if (data.plan === "basica") {
+      throw new Error("A assinatura Básica não está disponível para novas contratações.");
     }
 
     const baseUrl = resolveBaseUrl(data.origin ?? null);
@@ -232,13 +268,49 @@ export const startProSubscription = createServerFn({ method: "POST" })
     const email = (context.claims as { email?: string } | undefined)?.email;
     if (!email) throw new Error("E-mail do usuário indisponível.");
 
+    if (data.recurringConsent !== true || data.consentVersion !== PRO_RECURRING_CONSENT_VERSION) {
+      throw new Error(
+        "Confirme o consentimento para cobrança recorrente no cartão antes de continuar.",
+      );
+    }
+
     const { getCurrentPlanPricing } = await import("./pricing.server");
     const pricing = await getCurrentPlanPricing(data.plan);
+    const accountCreatedAt = await getAccountCreatedAt(context.userId);
+    const amount =
+      data.plan === "pro"
+        ? accountCreatedAt
+          ? getAccountLockedProPrice(accountCreatedAt, pricing)
+          : pricing.basePrice
+        : pricing.price;
+    const trialEnd =
+      data.plan === "pro" && accountCreatedAt ? getAccountTrialEnd(accountCreatedAt) : null;
+    const freeTrialDays = getRemainingTrialDays(trialEnd);
+    const freeTrial =
+      freeTrialDays > 0 ? { frequency: freeTrialDays, frequency_type: "days" as const } : undefined;
+    const consentAuditSaved = await logAudit({
+      storeId: store.id,
+      userId: context.userId,
+      action: "subscription_recurring_consent",
+      resourceType: "subscription",
+      metadata: {
+        consent_version: PRO_RECURRING_CONSENT_VERSION,
+        consented_at: new Date().toISOString(),
+        payment_method: "credit_card",
+        plan: data.plan,
+        amount,
+        free_trial_days: freeTrialDays,
+      },
+    });
+    if (!consentAuditSaved) {
+      throw new Error("Não foi possível registrar o consentimento. Nenhuma assinatura foi iniciada.");
+    }
     const preapproval = await createPreapproval({
       externalReference: store.id,
       payerEmail: email,
       backUrl,
-      amount: pricing.price,
+      amount,
+      ...(freeTrial ? { freeTrial } : {}),
       idempotencyKey: `vitrini-sub-${store.id}-${new Date().toISOString().slice(0, 10)}`,
     });
     await syncFromPreapproval(preapproval, data.plan);

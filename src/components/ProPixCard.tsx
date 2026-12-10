@@ -93,9 +93,9 @@ export function ProPixCard({ hasPro, plan = "pro" }: { hasPro: boolean; plan?: P
     <section className="surface mt-5 space-y-3 p-5">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <p className="text-sm font-semibold">Pix via Mercado Pago — plano {planLabel}</p>
+          <p className="text-sm font-semibold">Pix avulso via Mercado Pago — plano {planLabel}</p>
           <p className="text-xs text-muted-foreground">
-            {brl(planPrice)} · QR Code dinâmico · confirmação automática
+            {brl(planPrice)} · pagamento único, não recorrente · QR Code dinâmico
           </p>
         </div>
         {activeUntil ? <Badge>PRO até {formatDay(activeUntil)}</Badge> : null}
@@ -129,7 +129,7 @@ export function ProPixCard({ hasPro, plan = "pro" }: { hasPro: boolean; plan?: P
         onClick={openCheckout}
       >
         <QrCodeIcon className="mr-2 size-4" />
-        {activeUntil ? "Gerar Pix para renovar" : `Pagar ${planLabel} com Pix`}
+        {activeUntil ? "Gerar Pix avulso para renovar" : `Pagar ${planLabel} uma vez com Pix`}
       </Button>
 
       {payments.filter((item) => item.plan === plan).length > 0 ? (
@@ -153,17 +153,18 @@ export function ProPixCard({ hasPro, plan = "pro" }: { hasPro: boolean; plan?: P
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Pagamento {planLabel} via Pix</DialogTitle>
+            <DialogTitle>Pagamento avulso {planLabel} via Pix (não recorrente)</DialogTitle>
             <DialogDescription>
-              {brl(payment?.amount ?? planPrice)} · processado com segurança pelo Mercado Pago
+              {brl(payment?.amount ?? planPrice)} · cobrança única, sem renovação automática ·
+              processado com segurança pelo Mercado Pago
             </DialogDescription>
           </DialogHeader>
 
           {!payment ? (
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                Gere um QR Code Pix exclusivo para esta cobrança. O pagamento será confirmado
-                automaticamente pelo Mercado Pago.
+                Gere um QR Code Pix exclusivo para esta cobrança avulsa. Este pagamento é único, não
+                ativa renovação automática e será confirmado pelo Mercado Pago.
               </p>
               <Button
                 className="h-11 w-full"

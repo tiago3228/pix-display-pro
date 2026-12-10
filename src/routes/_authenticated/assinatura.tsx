@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, ExternalLink, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { useMyStore } from "@/hooks/useAuth";
+import { useMyStore, useSession } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { ProPixCard } from "@/components/ProPixCard";
 
@@ -13,10 +13,26 @@ import {
   getMySubscription,
   startProSubscription,
 } from "@/lib/subscription.functions";
-import { brl, formatDay, BASIC_PLAN_PRODUCT_LIMIT, PRO_TRIAL_DAYS } from "@/lib/format";
+import { brl, formatDay, BASIC_PLAN_PRODUCT_LIMIT } from "@/lib/format";
+import {
+  DEFAULT_PROMO_PRO_PRICE,
+  getAccountLockedProPrice,
+  getRemainingTrialDays,
+  PRO_ACCOUNT_TRIAL_DAYS,
+  PRO_RECURRING_CONSENT_VERSION,
+} from "@/lib/pro-trial-policy";
 import { usePlansPricing, useProPricing } from "@/hooks/usePricing";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,12 +51,12 @@ export const Route = createFileRoute("/_authenticated/assinatura")({
       {
         name: "description",
         content:
-          "Conheça os planos Básica e PRO e consulte os preços e promoções atuais do Vitrini.",
+          "Consulte seu período gratuito PRO, preço promocional e opções de pagamento no Vitrini.",
       },
       { property: "og:title", content: "Planos Vitrini" },
       {
         property: "og:description",
-        content: "Planos Básica e PRO para sua vitrine online.",
+        content: "30 dias de PRO para novas contas, com acesso gratuito após o trial.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -78,10 +94,15 @@ const PRO_FEATURES = [
 
 function Subscription() {
   const { data: store } = useMyStore();
+  const { user } = useSession();
   const pricing = useProPricing();
   const plans = usePlansPricing();
   const queryClient = useQueryClient();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [recurringConsentOpen, setRecurringConsentOpen] = useState(false);
+  const [recurringConsentChecked, setRecurringConsentChecked] = useState(false);
+  const [consentPlan, setConsentPlan] = useState<"basica" | "pro">("pro");
+  const [consentAmount, setConsentAmount] = useState<number | null>(null);
 
   const fetchSubscription = useServerFn(getMySubscription);
   const start = useServerFn(startProSubscription);
@@ -95,10 +116,17 @@ function Subscription() {
 
   const startMutation = useMutation({
     mutationFn: (plan: "basica" | "pro") =>
-      start({ data: { origin: window.location.origin, plan } }),
+      start({
+        data: {
+          origin: window.location.origin,
+          plan,
+          recurringConsent: true,
+          consentVersion: PRO_RECURRING_CONSENT_VERSION,
+        },
+      }),
     onSuccess: (result) => {
       if (result.alreadyPending) {
-        toast.info("Sua assinatura PRO já está aguardando confirmação.");
+        toast.info("Sua assinatura já está aguardando confirmação.");
         queryClient.invalidateQueries({ queryKey: ["my-subscription"] });
         return;
       }
@@ -133,10 +161,39 @@ function Subscription() {
   const trialEndsAt = data?.trialEndsAt ?? store?.pro_trial_ends_at ?? null;
   const isPro = Boolean(data?.hasProAccess);
   const hasContractedProPrice = Boolean(isPro && data?.proSource === "mercadopago" && subscription);
+  const accountLockedProPrice =
+    user?.created_at && pricing.data
+      ? getAccountLockedProPrice(user.created_at, pricing.data)
+      : pricing.price;
   const proPlanPrice = hasContractedProPrice
     ? brl(subscription?.amount ?? pricing.price)
-    : brl(pricing.price);
-  const showLaunchPrice = pricing.promoActive && !hasContractedProPrice;
+    : brl(accountLockedProPrice);
+  const showLaunchPrice =
+    !hasContractedProPrice && accountLockedProPrice === DEFAULT_PROMO_PRO_PRICE;
+  const hasCurrentBasicSubscription = Boolean(
+    !isPro &&
+    subscription &&
+    subscription.plan === "basica" &&
+    ["pending", "active", "authorized", "past_due", "paused"].includes(subscription.status),
+  );
+  const recurringConsentAmount =
+    consentAmount ?? (consentPlan === "pro" ? accountLockedProPrice : plans.basicPrice);
+
+  function requestRecurringConsent(
+    plan: "basica" | "pro",
+    amount: number | null = null,
+  ) {
+    setConsentPlan(plan);
+    setConsentAmount(amount);
+    setRecurringConsentChecked(false);
+    setRecurringConsentOpen(true);
+  }
+
+  function confirmRecurringConsent() {
+    if (!recurringConsentChecked) return;
+    setRecurringConsentOpen(false);
+    startMutation.mutate(consentPlan);
+  }
 
   return (
     <AppShell title="Assinatura" description="Escolha seu plano Vitrini">
@@ -164,11 +221,15 @@ function Subscription() {
 
       {isPro && data?.proSource === "trial" && trialEndsAt && !subscription ? (
         <div className="mb-4 rounded-lg border border-primary/40 bg-primary/5 p-4 text-sm">
-          <p className="font-semibold">Você está nos {PRO_TRIAL_DAYS} dias grátis do PRO</p>
+          <p className="font-semibold">
+            Você está nos {PRO_ACCOUNT_TRIAL_DAYS} dias grátis do PRO
+            {getRemainingTrialDays(trialEndsAt) > 0
+              ? ` · ${getRemainingTrialDays(trialEndsAt)} dias restantes`
+              : ""}
+          </p>
           <p className="mt-1 text-muted-foreground">
-            O teste termina em {formatDay(trialEndsAt)}. Depois dessa data, será necessário assinar
-            a Básica por {brl(plans.basicPrice)}/mês ou a PRO por {brl(pricing.price)}/mês para
-            continuar usando os recursos pagos.
+            O teste termina em {formatDay(trialEndsAt)}. Sem uma assinatura PRO, sua conta continua
+            gratuita, com acesso equivalente ao Básico, e não haverá cobrança automática.
           </p>
         </div>
       ) : null}
@@ -206,10 +267,13 @@ function Subscription() {
 
           <div className="flex flex-col gap-2 pt-2 sm:flex-row">
             {subscription.status === "pending" && subscription.initPoint ? (
-              <Button asChild className="h-11 flex-1">
-                <a href={subscription.initPoint}>
-                  <ExternalLink className="mr-2 size-4" /> Concluir pagamento
-                </a>
+              <Button
+                className="h-11 flex-1"
+                onClick={() =>
+                  requestRecurringConsent("pro", subscription.amount)
+                }
+              >
+                <ExternalLink className="mr-2 size-4" /> Confirmar e concluir checkout
               </Button>
             ) : null}
             {["pending", "active", "authorized", "past_due", "paused"].includes(
@@ -228,38 +292,41 @@ function Subscription() {
         </section>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <PlanCard
-          name="Básica"
-          price={`${brl(plans.basicPrice)}/mês`}
-          features={BASIC_FEATURES}
-          active={!isPro}
-          footer={
-            isPro ? (
-              <Button className="mt-5 h-11 w-full" variant="outline" disabled>
-                Disponível ao cancelar o PRO
-              </Button>
-            ) : (
-              <Button
-                className="mt-5 h-11 w-full"
-                variant="outline"
-                onClick={() => startMutation.mutate("basica")}
-                disabled={startMutation.isPending || isLoading}
-              >
-                {startMutation.isPending
-                  ? "Abrindo o Mercado Pago..."
-                  : "Assinar Básica com cartão"}
-              </Button>
-            )
-          }
-        />
+      <div
+        className={`grid gap-4 ${hasCurrentBasicSubscription ? "sm:grid-cols-2" : "sm:grid-cols-1"}`}
+      >
+        {hasCurrentBasicSubscription ? (
+          <PlanCard
+            name="Básica"
+            price={`${brl(plans.basicPrice)}/mês`}
+            features={BASIC_FEATURES}
+            active
+            footer={
+              subscription?.status === "pending" && subscription.initPoint ? (
+                <Button
+                  className="mt-5 h-11 w-full"
+                  variant="outline"
+                  onClick={() => requestRecurringConsent("basica", subscription.amount)}
+                  disabled={startMutation.isPending || isLoading}
+                >
+                  Retomar checkout da assinatura Básica
+                </Button>
+              ) : (
+                <p className="mt-5 rounded-lg border p-3 text-sm text-muted-foreground">
+                  Sua assinatura Básica existente permanece ativa. Novas assinaturas Básicas não
+                  são oferecidas.
+                </p>
+              )
+            }
+          />
+        ) : null}
         <PlanCard
           name="PRO"
           price={`${proPlanPrice}/mês`}
           originalPrice={showLaunchPrice ? `${brl(pricing.basePrice)}/mês` : null}
           promoNote={
             showLaunchPrice
-              ? `Preço de lançamento durante a fase de desenvolvimento. Quem assinar agora mantém ${brl(pricing.price)}/mês fixos na PRO, mesmo após o reajuste para novos clientes quando o Vitrini for lançado.`
+              ? `Preço promocional de ${brl(accountLockedProPrice)}/mês na assinatura PRO.`
               : null
           }
           features={PRO_FEATURES}
@@ -269,29 +336,31 @@ function Subscription() {
               <Button className="mt-5 h-11 w-full" disabled>
                 Plano ativo
               </Button>
+            ) : hasCurrentBasicSubscription ? (
+              <Button className="mt-5 h-11 w-full" disabled>
+                Assinatura Básica vigente
+              </Button>
             ) : (
               <Button
                 className="mt-5 h-11 w-full"
-                onClick={() => startMutation.mutate("pro")}
+                onClick={() => requestRecurringConsent("pro")}
                 disabled={startMutation.isPending || isLoading}
               >
                 <Sparkles className="mr-2 size-4" />
-                {startMutation.isPending ? "Abrindo o Mercado Pago..." : "Assinar com Mercado Pago"}
+                {startMutation.isPending ? "Abrindo o Mercado Pago..." : "Assinar PRO com cartão"}
               </Button>
             )
           }
         />
       </div>
 
-      {!isPro ? <ProPixCard hasPro={false} plan="basica" /> : null}
       <ProPixCard hasPro={isPro} plan="pro" />
 
       <p className="mt-4 text-center text-xs text-muted-foreground">
-        O valor da assinatura recorrente é definido na contratação. O preço de lançamento vale para
-        quem assinar durante a fase de desenvolvimento; reajustes após o lançamento serão aplicados
-        somente a novos clientes. A Básica custa {brl(plans.basicPrice)}/mês. O cartão e o Pix são
-        processados pelo Mercado Pago. No Pix, a confirmação e a ativação são automáticas após a
-        aprovação do pagamento. Você pode cancelar quando quiser.
+        A assinatura PRO recorrente por cartão requer seu consentimento explícito antes do checkout.
+        O trial não inicia cobrança automática. O Pix é avulso, não recorrente, e só concede o
+        período correspondente ao pagamento aprovado. Você pode cancelar a assinatura PRO quando
+        quiser.
       </p>
 
       {isError ? (
@@ -319,13 +388,60 @@ function Subscription() {
         </section>
       ) : null}
 
+      <Dialog
+        open={recurringConsentOpen}
+        onOpenChange={(open) => {
+          setRecurringConsentOpen(open);
+          if (!open) setRecurringConsentChecked(false);
+        }}
+      >
+        <DialogContent data-consent-version={PRO_RECURRING_CONSENT_VERSION}>
+          <DialogHeader>
+            <DialogTitle>Confirme a assinatura recorrente</DialogTitle>
+            <DialogDescription>
+              Antes de abrir o checkout do Mercado Pago, confirme que autoriza a cobrança recorrente
+              de {brl(recurringConsentAmount)} por mês para o plano{" "}
+              {consentPlan === "pro" ? "PRO" : "Básica"}. O trial não inicia cobrança automática;
+              sem uma assinatura, sua conta permanece gratuita. Se prosseguir, o Mercado Pago
+              apresentará as condições finais antes da confirmação da cobrança.
+            </DialogDescription>
+          </DialogHeader>
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm leading-5">
+            <Checkbox
+              id="recurring-card-consent"
+              checked={recurringConsentChecked}
+              onCheckedChange={(checked) => setRecurringConsentChecked(checked === true)}
+              className="mt-0.5"
+            />
+            <span>
+              Li e concordo com a cobrança recorrente de {brl(recurringConsentAmount)}/mês, feita
+              pelo Mercado Pago até eu cancelar.
+            </span>
+          </label>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setRecurringConsentOpen(false)}>
+              Voltar
+            </Button>
+            <Button
+              type="button"
+              onClick={confirmRecurringConsent}
+              disabled={!recurringConsentChecked || startMutation.isPending}
+            >
+              {startMutation.isPending
+                ? "Abrindo checkout..."
+                : "Aceito e continuar para pagamento"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Tem certeza que deseja cancelar o PRO?</AlertDialogTitle>
             <AlertDialogDescription>
               O cancelamento é enviado ao Mercado Pago e novas cobranças deixam de ser feitas. Seu
-              histórico é preservado e sua loja volta ao plano Básica.
+              histórico é preservado e sua conta continua com acesso gratuito equivalente ao Básico.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

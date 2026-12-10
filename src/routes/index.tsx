@@ -29,13 +29,14 @@ import {
 } from "@/components/ui/accordion";
 import { useSession } from "@/hooks/useAuth";
 import { getLandingBanner } from "@/lib/landing.functions";
-import { getPlansPricing } from "@/lib/pricing.functions";
+import { getProPricing } from "@/lib/pricing.functions";
 import { brl } from "@/lib/format";
+import { DEFAULT_PROMO_PRO_PRICE } from "@/lib/pro-trial-policy";
 
 export const Route = createFileRoute("/")({
   loader: async () => {
-    const [banner, plans] = await Promise.all([getLandingBanner(), getPlansPricing()]);
-    return { banner, pricing: plans.pro, basicPrice: plans.basica.price };
+    const [banner, pricing] = await Promise.all([getLandingBanner(), getProPricing()]);
+    return { banner, pricing };
   },
   head: () => ({
     meta: [
@@ -133,7 +134,11 @@ const FAQ: { q: string; a: string }[] = [
 
 function Landing() {
   const { session } = useSession();
-  const { banner, pricing, basicPrice } = Route.useLoaderData();
+  const { banner, pricing } = Route.useLoaderData();
+  const promoPrice =
+    pricing.promoActive && pricing.promoPrice === DEFAULT_PROMO_PRO_PRICE
+      ? DEFAULT_PROMO_PRO_PRICE
+      : pricing.price;
 
   const signupHref = "/signup";
 
@@ -462,25 +467,10 @@ function Landing() {
             <div className="mx-auto max-w-2xl text-center">
               <Badge variant="outline" className="rounded-full border-primary/25 bg-primary/5 px-4 py-1.5 text-primary">Comece no seu tempo</Badge>
               <h2 className="mt-5 font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight sm:text-4xl">Simples para começar. Completa para crescer.</h2>
-              <p className="mt-4 leading-7 text-muted-foreground">Escolha o plano que acompanha o momento do seu negócio. Sem comissão sobre suas vendas.</p>
+              <p className="mt-4 leading-7 text-muted-foreground">Comece com 30 dias de PRO desde a criação da conta. Sem comissão sobre suas vendas.</p>
             </div>
 
-            <div className="mx-auto mt-12 grid max-w-4xl gap-5 md:grid-cols-2">
-              <div className="rounded-[1.75rem] border border-border bg-background p-7 sm:p-8">
-                <div className="flex items-center justify-between"><p className="text-sm font-extrabold tracking-wide">BÁSICA</p><span className="rounded-full bg-muted px-3 py-1 text-[10px] font-bold text-muted-foreground">PARA COMEÇAR</span></div>
-                <p className="mt-5 text-4xl font-extrabold tracking-tight">{brl(basicPrice)}<span className="text-sm font-medium text-muted-foreground">/mês</span></p>
-                <p className="mt-2 text-sm text-muted-foreground">30 dias grátis para conhecer.</p>
-                <div className="my-7 h-px bg-border" />
-                <ul className="space-y-4 text-sm">
-                  {["Sua própria vitrine online", "Até 5 produtos cadastrados", "Pedidos pelo WhatsApp", "Chave Pix e QR Code da loja", "Link para compartilhar"].map((f) => (
-                    <li key={f} className="flex items-start gap-3"><Check className="mt-0.5 size-4 shrink-0 text-primary" /><span>{f}</span></li>
-                  ))}
-                </ul>
-                <Button asChild variant="outline" size="lg" className="mt-9 h-12 w-full rounded-full">
-                  <Link to={signupHref}>Começar 30 dias grátis <ArrowRight className="ml-2 size-4" /></Link>
-                </Button>
-              </div>
-
+            <div className="mx-auto mt-12 grid max-w-xl gap-5">
               <div className="relative rounded-[1.75rem] border-2 border-primary/60 bg-background p-7 shadow-2xl shadow-primary/10 sm:p-8">
                 <div className="absolute -top-3 right-7 rounded-full bg-primary px-4 py-1.5 text-[10px] font-extrabold tracking-wide text-primary-foreground">PARA VENDER MAIS</div>
                 <div className="flex items-center justify-between"><p className="text-sm font-extrabold tracking-wide text-primary">PRO</p><Sparkles className="size-5 text-primary" /></div>
@@ -490,7 +480,7 @@ function Landing() {
                       <span className="mr-2 text-base font-medium text-muted-foreground line-through">
                         {brl(pricing.basePrice)}
                       </span>
-                      {brl(pricing.price)}
+                      {brl(promoPrice)}
                     </>
                   ) : (
                     brl(pricing.price)
@@ -503,16 +493,20 @@ function Landing() {
                 <p className="mt-2 text-sm text-muted-foreground">
                   Mais recursos para sua loja crescer.
                 </p>
+                <p className="mt-2 text-sm leading-5 text-muted-foreground">
+                  Novas contas têm 30 dias grátis de PRO desde a criação, sem cartão. Depois, sem
+                  assinatura, o acesso continua gratuito e equivalente ao Básico; não há cobrança
+                  automática.
+                </p>
                 {pricing.promoActive ? (
                   <p className="mt-2 text-sm leading-5 text-primary">
-                    Quem assinar durante a fase de desenvolvimento mantém o preço fixo de{" "}
-                    {brl(pricing.price)}/mês na PRO, mesmo após o reajuste para novos clientes
-                    quando o Vitrini for lançado.
+                    A promoção PRO custa {brl(promoPrice)}/mês. A cobrança recorrente só começa com
+                    sua autorização explícita.
                   </p>
                 ) : null}
                 <div className="my-7 h-px bg-border" />
                 <ul className="space-y-4 text-sm">
-                  {["Tudo do plano Básica", "Produtos ilimitados", "Fotos e variações de produtos", "Controle de estoque", "Histórico de pedidos e relatórios", "QR Codes individuais por produto", "Personalização da loja"].map((f) => (
+                  {["Vitrine pública com link e QR Code", "Pedidos pelo WhatsApp", "Produtos ilimitados", "Fotos e variações de produtos", "Controle de estoque", "Histórico de pedidos e relatórios", "QR Codes individuais por produto", "Personalização da loja"].map((f) => (
                     <li key={f} className="flex items-start gap-3"><Check className="mt-0.5 size-4 shrink-0 text-primary" /><span>{f}</span></li>
                   ))}
                 </ul>
