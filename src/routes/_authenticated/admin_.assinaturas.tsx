@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useIsAdmin } from "@/hooks/useAuth";
+import { matchesAdminStoreSituation, type AdminStoreSituation } from "@/lib/admin-store-filters";
 import { brl, formatDate } from "@/lib/format";
 import {
   listAdminStoresOverview,
@@ -81,7 +82,7 @@ function AdminSubscriptions() {
 
   const [search, setSearch] = useState("");
   const [plan, setPlan] = useState("all");
-  const [situation, setSituation] = useState("all");
+  const [situation, setSituation] = useState<AdminStoreSituation>("active");
 
   const stores = useMemo(() => data?.stores ?? [], [data]);
   async function toggleDiamond(store: AdminStoreOverview) {
@@ -103,14 +104,7 @@ function AdminSubscriptions() {
         );
       const matchesPlan =
         plan === "all" || (plan === "pro" ? store.plan === "pro" : store.plan !== "pro");
-      const matchesSituation =
-        situation === "all" ||
-        (situation === "trial" && store.trialActive) ||
-        (situation === "paying" &&
-          !store.trialActive &&
-          ["authorized", "active"].includes(store.subscription?.status ?? "")) ||
-        (situation === "none" && !store.trialActive && !store.subscription) ||
-        (situation === "inactive" && !store.isActive);
+      const matchesSituation = matchesAdminStoreSituation(store, situation);
       return matchesTerm && matchesPlan && matchesSituation;
     });
   }, [plan, search, situation, stores]);
@@ -179,16 +173,20 @@ function AdminSubscriptions() {
                 <SelectItem value="basica">Básica</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={situation} onValueChange={setSituation}>
+            <Select
+              value={situation}
+              onValueChange={(value) => setSituation(value as AdminStoreSituation)}
+            >
               <SelectTrigger className="lg:w-44">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas as situações</SelectItem>
+                <SelectItem value="active">Lojas ativas</SelectItem>
                 <SelectItem value="paying">Assinatura ativa</SelectItem>
                 <SelectItem value="trial">Em teste PRO</SelectItem>
                 <SelectItem value="none">Sem assinatura</SelectItem>
-                <SelectItem value="inactive">Lojas inativas</SelectItem>
+                <SelectItem value="inactive">Lojas desativadas</SelectItem>
               </SelectContent>
             </Select>
           </div>
