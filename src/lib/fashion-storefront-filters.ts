@@ -8,6 +8,7 @@ export type FashionFilterProduct = Pick<
   | "sportsOfferPrice"
   | "options"
   | "is_available"
+  | "manual_sold_out"
   | "track_stock"
   | "stock"
   | "has_variants"
@@ -136,6 +137,7 @@ function isAvailable(
   size?: string | null,
   color?: string | null,
 ): boolean {
+  if (product.manual_sold_out) return false;
   if (!product.is_available) return false;
   if (product.has_variants) {
     return matchingVariants(product, size, color).some(

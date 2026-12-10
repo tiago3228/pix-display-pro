@@ -2596,6 +2596,7 @@ export type Database = {
           jewelry_stone: string | null
           max_installments: number
           meal_period: string
+          manual_sold_out: boolean
           module: string
           name: string
           order_enabled: boolean
@@ -2675,6 +2676,7 @@ export type Database = {
           meal_period?: string
           module?: string
           name: string
+          manual_sold_out?: boolean
           order_enabled?: boolean
           order_lead_time?: string | null
           order_max_quantity?: number | null
@@ -2751,6 +2753,7 @@ export type Database = {
           meal_period?: string
           module?: string
           name?: string
+          manual_sold_out?: boolean
           order_enabled?: boolean
           order_lead_time?: string | null
           order_max_quantity?: number | null

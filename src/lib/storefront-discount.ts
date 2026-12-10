@@ -21,6 +21,19 @@ export type StorefrontDiscount = {
   percentOff: number;
 };
 
+export function filterStorefrontProductsOnOffer<
+  T extends StorefrontDiscountProduct & { priceVisible: boolean },
+>(
+  products: T[],
+  onlyOffers: boolean,
+  today?: string,
+): T[] {
+  if (!onlyOffers) return products;
+  return products.filter(
+    (product) => product.priceVisible && getStorefrontDiscount(product, today) !== null,
+  );
+}
+
 function createDiscount(
   originalPrice: number | null,
   salePrice: number | null,

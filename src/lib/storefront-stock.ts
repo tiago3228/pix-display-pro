@@ -5,6 +5,7 @@ export type StorefrontStockProduct = {
   stock: number;
   track_stock: boolean;
   is_available: boolean;
+  manual_sold_out?: boolean;
   has_variants: boolean;
   order_enabled?: boolean;
   variants?: readonly { stock: number; is_available?: boolean | null }[];
@@ -16,6 +17,7 @@ function nonNegativeStock(value: number): number {
 
 /** Retorna o estoque vendável; Infinity representa estoque não controlado. */
 export function stockOfProduct(product: StorefrontStockProduct): number {
+  if (product.manual_sold_out) return 0;
   if (!product.is_available) return 0;
 
   if (product.has_variants) {
@@ -31,6 +33,7 @@ export function stockOfProduct(product: StorefrontStockProduct): number {
 }
 
 export function getStorefrontStockStatus(product: StorefrontStockProduct): StorefrontStockStatus {
+  if (product.manual_sold_out) return "sold_out";
   if (!product.is_available) return "unavailable";
   if (product.has_variants && !(product.variants ?? []).some((v) => v.is_available !== false)) {
     return "unavailable";

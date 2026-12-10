@@ -83,7 +83,10 @@ import {
   getFashionStorefrontFilterOptions,
 } from "@/lib/fashion-storefront-filters";
 import { isJewelryOfferCurrent } from "@/lib/jewelry";
-import { getStorefrontDiscount } from "@/lib/storefront-discount";
+import {
+  filterStorefrontProductsOnOffer,
+  getStorefrontDiscount,
+} from "@/lib/storefront-discount";
 import {
   findVariantForChoices,
   missingOptionsMessage,
@@ -280,6 +283,7 @@ function stockInput(product: StorefrontProduct) {
     stock: product.stock,
     track_stock: product.track_stock,
     is_available: product.is_available,
+    manual_sold_out: product.manual_sold_out,
     has_variants: product.has_variants,
     order_enabled: product.orderEnabled,
     variants: product.variants.map((variant) => ({
@@ -334,6 +338,7 @@ export function StorePage() {
   const cardCheckoutKey = useRef<string | null>(null);
 
   const [activeCategory, setActiveCategory] = useState<string>("all");
+  const [onlyOffers, setOnlyOffers] = useState(false);
   const [moduleFilter, setModuleFilter] = useState<string>("all");
   const [mealFilter, setMealFilter] = useState<"all" | "lunch" | "dinner">("all");
   const [activeSportsNode, setActiveSportsNode] = useState<string>("all");
@@ -675,15 +680,9 @@ export function StorePage() {
             ? mealProducts.filter((p) =>
                 p.module === "joias" ? p.jewelryIsNewRelease : p.sportsIsNewRelease,
               )
-            : activeCategory === "offers"
-              ? mealProducts.filter((p) =>
-                  p.module === "joias"
-                    ? isJewelryOfferCurrent(p.jewelryOfferActive, p.jewelryOfferExpiresAt)
-                    : p.sportsOfferActive,
-                )
-              : activeCategory === "retro"
-                ? mealProducts.filter((p) => p.sportsIsRetro)
-                : mealProducts.filter((p) => selectedCategoryIds.includes(p.category_id ?? ""));
+            : activeCategory === "retro"
+              ? mealProducts.filter((p) => p.sportsIsRetro)
+              : mealProducts.filter((p) => selectedCategoryIds.includes(p.category_id ?? ""));
     const sportsFiltered =
       activeSportsNode === "all"
         ? filtered
@@ -735,32 +734,32 @@ export function StorePage() {
     mealFilter,
   ]);
 
-  const visibleProducts = useMemo(
-    () =>
-      isFashionStorefront
-        ? filterFashionStorefrontProducts(
-            products,
-            {
-              size: fashionSizeFilter,
-              color: fashionColorFilter,
-              minPrice: fashionMinPrice,
-              maxPrice: fashionMaxPrice,
-              availability: fashionAvailabilityFilter,
-            },
-            Boolean(data?.store.is_premium),
-          )
-        : products,
-    [
-      data?.store.is_premium,
-      fashionAvailabilityFilter,
-      fashionColorFilter,
-      fashionMaxPrice,
-      fashionMinPrice,
-      fashionSizeFilter,
-      isFashionStorefront,
-      products,
-    ],
-  );
+  const visibleProducts = useMemo(() => {
+    const fashionFiltered = isFashionStorefront
+      ? filterFashionStorefrontProducts(
+          products,
+          {
+            size: fashionSizeFilter,
+            color: fashionColorFilter,
+            minPrice: fashionMinPrice,
+            maxPrice: fashionMaxPrice,
+            availability: fashionAvailabilityFilter,
+          },
+          Boolean(data?.store.is_premium),
+        )
+      : products;
+    return filterStorefrontProductsOnOffer(fashionFiltered, onlyOffers);
+  }, [
+    data?.store.is_premium,
+    fashionAvailabilityFilter,
+    fashionColorFilter,
+    fashionMaxPrice,
+    fashionMinPrice,
+    fashionSizeFilter,
+    isFashionStorefront,
+    onlyOffers,
+    products,
+  ]);
 
   const availableSportsNodes = useMemo(() => {
     if (!data) return [];
@@ -2008,15 +2007,14 @@ export function StorePage() {
               color={store.primary_color}
             />
           ) : null}
-          {data.products.some((p) =>
-            p.module === "joias"
-              ? isJewelryOfferCurrent(p.jewelryOfferActive, p.jewelryOfferExpiresAt)
-              : p.sportsOfferActive,
+          {data.products.some(
+            (product) =>
+              product.priceVisible && getStorefrontDiscount(product) !== null,
           ) ? (
             <CategoryChip
-              label="Ofertas"
-              active={activeCategory === "offers"}
-              onClick={() => setActiveCategory("offers")}
+              label="Em oferta"
+              active={onlyOffers}
+              onClick={() => setOnlyOffers((current) => !current)}
               color={store.primary_color}
             />
           ) : null}
