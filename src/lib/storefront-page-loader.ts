@@ -27,10 +27,16 @@ export function createPublicStorefrontLoader(dependencies: PublicStorefrontLoade
       }
     }
 
-    const premiumSections =
-      storefront.store.is_premium && dependencies.getPremiumSections
-        ? await dependencies.getPremiumSections(slug)
-        : [];
+    let premiumSections: PublicStorefrontPageData["premiumSections"] = [];
+    if (storefront.store.is_premium && dependencies.getPremiumSections) {
+      try {
+        premiumSections = await dependencies.getPremiumSections(slug);
+      } catch (error) {
+        console.error("Não foi possível carregar as seções Premium da vitrine.", {
+          name: error instanceof Error ? error.name : "unknown",
+        });
+      }
+    }
 
     return { ...storefront, digitalProducts, premiumSections };
   };

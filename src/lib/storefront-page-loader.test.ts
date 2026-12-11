@@ -78,6 +78,27 @@ test("carrega seções públicas em uma vitrine Premium", async () => {
   assert.deepEqual(result?.premiumSections, sections);
 });
 
+test("mantém a vitrine Premium acessível se a consulta de seções falhar", async () => {
+  const originalConsoleError = console.error;
+  console.error = () => undefined;
+  try {
+    const loadStorefront = createPublicStorefrontLoader({
+      getStorefront: async () => storefront("doces-ti", true),
+      listPublicDigitalProducts: async () => [],
+      getPremiumSections: async () => {
+        throw new Error("optional sections unavailable");
+      },
+    });
+
+    const result = await loadStorefront("doces-ti");
+
+    assert.equal(result?.store.slug, "doces-ti");
+    assert.deepEqual(result?.premiumSections, []);
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
+
 test("não consulta seções Premium em uma vitrine Básica", async () => {
   let sectionRequests = 0;
   const loadStorefront = createPublicStorefrontLoader({
