@@ -55,6 +55,7 @@ import {
   readStorefrontProductDetailHistoryEntry,
 } from "@/lib/storefront-detail-history";
 import { getFashionBannerAction } from "@/lib/fashion-banner-action";
+import { validateConfectioneryCustomerContact } from "@/lib/confectionery-checkout";
 import {
   brl,
   storefrontPrice,
@@ -76,6 +77,7 @@ import {
   getFashionStoreDefaultBanner,
   getStoreModuleLabel,
   isFashionStoreCategory,
+  isConfectioneryStoreCategory,
   isPizzeriaStoreCategory,
 } from "@/lib/store-niche";
 import {
@@ -83,10 +85,7 @@ import {
   getFashionStorefrontFilterOptions,
 } from "@/lib/fashion-storefront-filters";
 import { isJewelryOfferCurrent } from "@/lib/jewelry";
-import {
-  filterStorefrontProductsOnOffer,
-  getStorefrontDiscount,
-} from "@/lib/storefront-discount";
+import { filterStorefrontProductsOnOffer, getStorefrontDiscount } from "@/lib/storefront-discount";
 import {
   findVariantForChoices,
   missingOptionsMessage,
@@ -558,6 +557,8 @@ export function StorePage() {
     .toLowerCase()
     .includes("marmit");
   const isPremiumStorefront = Boolean(data?.store.is_premium);
+  const isPremiumConfectioneryStorefront =
+    isPremiumStorefront && isConfectioneryStoreCategory(data?.store.category);
   const cartItemIsCouponEligible = (
     item: CartItem,
     appliesToAllProducts = appliedCoupon?.appliesToAllProducts ?? false,
@@ -568,7 +569,7 @@ export function StorePage() {
       { appliesToAllProducts },
       {
         couponEnabled: product.couponEligible,
-        excludeFromStorewideCoupons: product.couponExcludedFromStorewide,
+        excludeFromStorewideCoupons: product.couponExcludedFromStorewide ?? false,
       },
     );
   };
@@ -1141,6 +1142,13 @@ export function StorePage() {
 
   async function handleSend() {
     if (!cart.items.length) return;
+    if (isPremiumConfectioneryStorefront) {
+      const contactError = validateConfectioneryCustomerContact(customer.name, customer.whatsapp);
+      if (contactError) {
+        toast.error(contactError);
+        return;
+      }
+    }
     if (appliedCoupon && couponDiscount <= 0) {
       toast.error(
         "O cupom não tem produtos elegíveis no carrinho. Remova-o ou altere os produtos.",
@@ -1741,7 +1749,7 @@ export function StorePage() {
           <StorefrontShelf
             title="Destaques"
             products={data.products.filter((product) => product.is_featured).slice(0, 6)}
-            onSelect={setSelected}
+            onSelect={openSelectedProduct}
           />
         ) : null}
         {!isPremium &&
@@ -1757,7 +1765,7 @@ export function StorePage() {
                   : product.sportsIsNewRelease,
               )
               .slice(0, 6)}
-            onSelect={setSelected}
+            onSelect={openSelectedProduct}
           />
         ) : null}
         {!isPremium &&
@@ -1775,7 +1783,7 @@ export function StorePage() {
                   : product.sportsOfferActive,
               )
               .slice(0, 6)}
-            onSelect={setSelected}
+            onSelect={openSelectedProduct}
           />
         ) : null}
         {data.categories.length > 0 && !isTechnology ? (
@@ -2032,8 +2040,7 @@ export function StorePage() {
             />
           ) : null}
           {data.products.some(
-            (product) =>
-              product.priceVisible && getStorefrontDiscount(product) !== null,
+            (product) => product.priceVisible && getStorefrontDiscount(product) !== null,
           ) ? (
             <CategoryChip
               label="Em oferta"
@@ -3632,18 +3639,29 @@ export function StorePage() {
                 ) : null}
                 <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="cname">Seu nome (opcional)</Label>
+                    <Label htmlFor="cname">
+                      {isPremiumConfectioneryStorefront ? "Seu nome *" : "Seu nome (opcional)"}
+                    </Label>
                     <Input
                       id="cname"
+                      required={isPremiumConfectioneryStorefront}
                       value={customer.name}
                       onChange={(e) => setCustomer((c) => ({ ...c, name: e.target.value }))}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="cwhats">Seu WhatsApp (opcional)</Label>
+                    <Label htmlFor="cwhats">
+                      {isPremiumConfectioneryStorefront
+                        ? "Seu WhatsApp *"
+                        : "Seu WhatsApp (opcional)"}
+                    </Label>
                     <Input
                       id="cwhats"
                       inputMode="tel"
+                      required={isPremiumConfectioneryStorefront}
+                      placeholder={
+                        isPremiumConfectioneryStorefront ? "(DDD) 9XXXX-XXXX" : undefined
+                      }
                       value={customer.whatsapp}
                       onChange={(e) => setCustomer((c) => ({ ...c, whatsapp: e.target.value }))}
                     />

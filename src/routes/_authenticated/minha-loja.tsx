@@ -14,9 +14,11 @@ import { hasCouponPremiumAccess } from "@/lib/coupons";
 import { PIX_KEY_TYPES, STORE_CATEGORIES, slugify, stripEmoji } from "@/lib/format";
 import { getDefaultClothingCategories } from "@/lib/clothing-categories";
 import { getAccountTrialEnd, getRemainingTrialDays } from "@/lib/pro-trial-policy";
+import { DEFAULT_CONFECTIONERY_BANNERS } from "@/lib/confectionery-banners";
 import {
   getFashionStoreDefaultBanner,
   getStoreNicheModule,
+  isConfectioneryStoreCategory,
   isFashionStoreCategory,
   isNeutralCategoryName,
 } from "@/lib/store-niche";
@@ -58,14 +60,22 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/minha-loja")({
-  head: () => ({ meta: [
-    { title: "Minha loja | Vitrini" },
-    { name: "description", content: "Configure sua loja Vitrini, aparência, formas de pagamento e conta Mercado Pago." },
-    { property: "og:title", content: "Minha loja | Vitrini" },
-    { property: "og:description", content: "Gerencie a configuração e os pagamentos da sua loja no Vitrini." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary" },
-  ] }),
+  head: () => ({
+    meta: [
+      { title: "Minha loja | Vitrini" },
+      {
+        name: "description",
+        content: "Configure sua loja Vitrini, aparência, formas de pagamento e conta Mercado Pago.",
+      },
+      { property: "og:title", content: "Minha loja | Vitrini" },
+      {
+        property: "og:description",
+        content: "Gerencie a configuração e os pagamentos da sua loja no Vitrini.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: MyStore,
 });
 
@@ -264,7 +274,17 @@ type EditableBanner = {
   duration_seconds: number;
 };
 
-const BANNER_SUGGESTIONS = [
+type BannerSuggestion = {
+  key: string;
+  niche: string;
+  title: string;
+  subtitle: string;
+  cta: string;
+  gradient: string;
+  imageUrl?: string;
+};
+
+const BANNER_SUGGESTIONS: BannerSuggestion[] = [
   {
     key: "clothing-new",
     niche: "Roupas",
@@ -321,6 +341,15 @@ const BANNER_SUGGESTIONS = [
     cta: "Conhecer cardápio",
     gradient: "linear-gradient(120deg,#92400e,#f59e0b)",
   },
+  ...DEFAULT_CONFECTIONERY_BANNERS.map((banner) => ({
+    key: banner.key,
+    niche: "Bolos no Pote & Doces",
+    title: banner.title,
+    subtitle: banner.subtitle,
+    cta: banner.ctaLabel,
+    gradient: banner.gradient,
+    imageUrl: banner.imageUrl,
+  })),
   {
     key: "jewelry-details",
     niche: "Joias e Semijoias",
@@ -376,6 +405,7 @@ function MyStore() {
   const [customNiche, setCustomNiche] = useState("");
   const isPro = store?.plan === "pro";
   const isFashionPremiumStore = isPro && isFashionStoreCategory(store?.category);
+  const isPremiumConfectioneryStore = isPro && isConfectioneryStoreCategory(store?.category);
   const [form, setForm] = useState(createEmptyStoreForm);
   const defaultFashionStoreBanner = getFashionStoreDefaultBanner(form.category);
   const [technologyCatalogVisible, setTechnologyCatalogVisible] = useState(true);
@@ -625,6 +655,7 @@ function MyStore() {
       subtitle: stripEmoji(suggestion.subtitle),
       cta_label: suggestion.cta,
       cta_href: isFashionPremiumStore ? "#catalogo" : "#produtos",
+      image_url: suggestion.imageUrl ?? null,
       cta_visible: false,
       template_key: suggestion.key,
       is_active: true,
@@ -1868,11 +1899,18 @@ function MyStore() {
             cria uma cópia editável e não altera o modelo original.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            {BANNER_SUGGESTIONS.map((suggestion) => (
+            {BANNER_SUGGESTIONS.filter(
+              (suggestion) =>
+                suggestion.niche !== "Bolos no Pote & Doces" || isPremiumConfectioneryStore,
+            ).map((suggestion) => (
               <article key={suggestion.key} className="overflow-hidden rounded-xl border">
                 <div
                   className="flex min-h-28 flex-col justify-end p-4 text-white"
-                  style={{ background: suggestion.gradient }}
+                  style={{
+                    background: suggestion.imageUrl
+                      ? `linear-gradient(0deg,rgba(15,23,42,.72),rgba(15,23,42,.16)),url(${suggestion.imageUrl}) center/cover`
+                      : suggestion.gradient,
+                  }}
                 >
                   <p className="text-lg font-bold uppercase">{stripEmoji(suggestion.title)}</p>
                   <p className="text-xs opacity-90">{stripEmoji(suggestion.subtitle)}</p>
@@ -2281,7 +2319,6 @@ function MyStore() {
               </div>
             </div>
           ) : null}
-
         </div>
 
         {store ? <StoreMercadoPagoSettings key={store.id} storeId={store.id} /> : null}
