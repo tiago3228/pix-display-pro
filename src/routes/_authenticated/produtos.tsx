@@ -49,6 +49,7 @@ import { canOwnerEnableProductDelivery } from "@/lib/fashion-delivery";
 import { getMissingClothingCategories } from "@/lib/clothing-categories";
 import { hasCouponPremiumAccess, isMissingStorewideCouponColumn } from "@/lib/coupons";
 import { getStorefrontStockStatus, stockOfProduct } from "@/lib/storefront-stock";
+import { filterAndSortProductsByStock, type ProductStockFilter } from "@/lib/product-stock-filter";
 import {
   FASHION_BRAND_SUGGESTIONS,
   FASHION_COLOR_PRESETS,
@@ -556,6 +557,8 @@ function Products() {
   const [jewelryOnly, setJewelryOnly] = useState(false);
   const [informaticaOnly, setInformaticaOnly] = useState(false);
   const [sportsOnly, setSportsOnly] = useState(false);
+  const [confectioneryStockFilter, setConfectioneryStockFilter] =
+    useState<ProductStockFilter>("all");
   const [routeModule, setRouteModule] = useState<StoreModule | null>(null);
   const [guidedProductOpen, setGuidedProductOpen] = useState(false);
   const [guidedModule, setGuidedModule] = useState<StoreModule>("roupas");
@@ -813,10 +816,12 @@ function Products() {
       if (isMissingStorewideCouponColumn(initialResult.error)) {
         setStorewideCouponColumnsAvailable(false);
         const legacyResult = await loadProducts(legacyProductSelect);
-        rows = (legacyResult.data as unknown as Record<string, unknown>[] | null)?.map((product) => ({
-          ...product,
-          exclude_from_storewide_coupons: false,
-        }));
+        rows = (legacyResult.data as unknown as Record<string, unknown>[] | null)?.map(
+          (product) => ({
+            ...product,
+            exclude_from_storewide_coupons: false,
+          }),
+        );
         queryError = legacyResult.error;
       } else if (!initialResult.error) {
         setStorewideCouponColumnsAvailable(true);
@@ -825,6 +830,9 @@ function Products() {
       return rows as ProductRow[];
     },
   });
+  const displayedProducts = isPremiumConfectioneryStore
+    ? filterAndSortProductsByStock(products ?? [], confectioneryStockFilter)
+    : (products ?? []);
 
   const guidedCategories = (categories ?? []).filter(
     (category) =>
@@ -2494,8 +2502,31 @@ function Products() {
         </div>
       ) : null}
 
+      {isPremiumConfectioneryStore ? (
+        <div className="surface mb-3 flex flex-wrap items-center gap-3 p-3">
+          <Label htmlFor="confectionery-product-stock-filter">Filtrar produtos</Label>
+          <Select
+            value={confectioneryStockFilter}
+            onValueChange={(value) => setConfectioneryStockFilter(value as ProductStockFilter)}
+          >
+            <SelectTrigger id="confectionery-product-stock-filter" className="w-full sm:w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos</SelectItem>
+              <SelectItem value="available">Disponíveis</SelectItem>
+              <SelectItem value="unavailable">Indisponíveis</SelectItem>
+              <SelectItem value="sold_out">Sem estoque</SelectItem>
+            </SelectContent>
+          </Select>
+          <span className="text-xs text-muted-foreground">
+            Produtos com estoque aparecem antes dos esgotados.
+          </span>
+        </div>
+      ) : null}
+
       <div className="space-y-3">
-        {(products ?? []).map((product) => (
+        {displayedProducts.map((product) => (
           <ProductCard
             key={product.id}
             product={product}
@@ -2507,6 +2538,10 @@ function Products() {
         {!products?.length ? (
           <div className="surface p-10 text-center text-sm text-muted-foreground">
             Você ainda não cadastrou produtos.
+          </div>
+        ) : isPremiumConfectioneryStore && !displayedProducts.length ? (
+          <div className="surface p-6 text-center text-sm text-muted-foreground">
+            Nenhum produto corresponde a este filtro.
           </div>
         ) : null}
       </div>

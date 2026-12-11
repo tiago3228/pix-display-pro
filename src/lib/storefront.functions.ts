@@ -4,11 +4,14 @@ import {
   getStoreNicheModule,
   isNeutralCategoryName,
   isFashionStoreCategory,
+  isConfectioneryStoreCategory,
   isPizzeriaStoreCategory,
 } from "@/lib/store-niche";
+import { validateConfectioneryCustomerContact } from "@/lib/confectionery-checkout";
 import { createPublicClient } from "./supabase-public.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { brl, normalizePhone } from "@/lib/format";
+import { getDefaultConfectioneryBanners } from "@/lib/confectionery-banners";
 import {
   applyCouponToUnitPrice,
   applyGenericOfferToVariantPrice,
@@ -395,10 +398,12 @@ export const getStorefront = createServerFn({ method: "GET" })
     let productsError = initialProducts.error;
     if (isMissingStorewideCouponColumn(productsError)) {
       const legacyProducts = await loadStorefrontProducts(legacyProductSelect);
-      productsRaw = (legacyProducts.data as unknown as Record<string, unknown>[] | null)?.map((product) => ({
-        ...product,
-        exclude_from_storewide_coupons: false,
-      })) as unknown as typeof productsRaw;
+      productsRaw = (legacyProducts.data as unknown as Record<string, unknown>[] | null)?.map(
+        (product) => ({
+          ...product,
+          exclude_from_storewide_coupons: false,
+        }),
+      ) as unknown as typeof productsRaw;
       productsError = legacyProducts.error;
     }
     if (productsError) throw new Error("Não foi possível carregar os produtos da loja.");
@@ -513,7 +518,24 @@ export const getStorefront = createServerFn({ method: "GET" })
       cta_visible: banner.cta_visible === true,
       duration_seconds: banner.duration_seconds ?? 5,
     }));
-    const promoBanner = promoBanners[0] ?? null;
+    const defaultConfectioneryBanners = getDefaultConfectioneryBanners({
+      isPremium: isPremiumStore,
+      category: store.category,
+      hasConfiguredBanners: Boolean(bannersError || promoBanners.length || store.banner_url),
+    });
+    const storefrontPromoBanners = promoBanners.length
+      ? promoBanners
+      : defaultConfectioneryBanners.map((banner) => ({
+          title: banner.title,
+          subtitle: banner.subtitle,
+          cta_label: banner.ctaLabel,
+          cta_href: banner.ctaHref,
+          content_visible: banner.contentVisible,
+          cta_visible: banner.ctaVisible,
+          image_url: banner.imageUrl,
+          duration_seconds: banner.durationSeconds,
+        }));
+    const promoBanner = storefrontPromoBanners[0] ?? null;
     const productIds = storefrontProducts.map((p) => p.id);
     // These tables are introduced by the migrations in this change; generated
     // Supabase types are refreshed by Lovable when the SQL is published.
@@ -677,7 +699,7 @@ export const getStorefront = createServerFn({ method: "GET" })
         text_color: store.text_color ?? "#111827",
         button_color: store.button_color ?? store.primary_color,
         theme_palette: (store.theme_palette as Record<string, string> | null | undefined) ?? {},
-        promo_banners: (promoBanners ?? []).map((banner) => ({
+        promo_banners: storefrontPromoBanners.map((banner) => ({
           title: banner.title,
           subtitle: banner.subtitle,
           cta_label: banner.cta_label,
@@ -1089,6 +1111,13 @@ export const submitOrder = createServerFn({ method: "POST" })
     if (!store || !store.is_active) throw new Error("Loja indisponível");
     const admin = supabaseAdmin as unknown as AdminDb & LooseDb;
     const hasProAccess = await hasStoreProAccess(admin, store.id);
+    if (hasProAccess && isConfectioneryStoreCategory(store.category)) {
+      const contactError = validateConfectioneryCustomerContact(
+        data.customerName,
+        data.customerWhatsapp,
+      );
+      if (contactError) throw new Error(contactError);
+    }
     const cardCheckout = data.cardCheckout === true;
     if (cardCheckout) {
       const { isMarketplaceCardEligible, marketplaceActivationEnabled } =
@@ -1394,9 +1423,7 @@ export const submitOrder = createServerFn({ method: "POST" })
       const product = products.find((row) => row.id === item.productId);
       if (!product) throw new Error("Produto indisponível para pedido");
       const variant = item.variantId
-        ? (variants ?? []).find(
-            (row) => row.id === item.variantId && row.product_id === product.id,
-          )
+        ? (variants ?? []).find((row) => row.id === item.variantId && row.product_id === product.id)
         : null;
       return {
         productId: product.id,
