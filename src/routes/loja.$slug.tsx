@@ -1496,8 +1496,15 @@ export function StorePage() {
                 </p>
                 <a
                   href={heroContent.cta_href || "#produtos"}
-                  className="mt-3 inline-flex rounded-full px-4 py-2 text-xs font-bold"
-                  style={{ backgroundColor: store.button_color }}
+                  className={cn(
+                    "mt-3 inline-flex rounded-full px-4 py-2 text-xs font-bold",
+                    isPremiumConfectioneryStore &&
+                      "min-h-11 items-center justify-center border border-white/70 px-5 text-sm text-white transition hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+                  )}
+                  style={{
+                    backgroundColor: store.button_color,
+                    ...(isPremiumConfectioneryStore ? { color: "#fff" } : {}),
+                  }}
                 >
                   {stripEmoji(heroContent.cta_label)}
                 </a>
