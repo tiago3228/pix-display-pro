@@ -154,15 +154,22 @@ async function marketplaceFetch<T>(
     body = {};
   }
   if (!response.ok) {
-    const details = body && typeof body === "object" ? body as Record<string, unknown> : {};
+    const details = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
     // Only log provider error codes, never credentials or the raw OAuth response.
     console.error("[mercadopago-marketplace] request failed", {
       path,
       status: response.status,
-      error: typeof details["error"] === "string" ? details["error"].replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80) : "unknown",
+      error:
+        typeof details["error"] === "string"
+          ? details["error"].replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80)
+          : "unknown",
     });
-    if (response.status === 401) throw new Error("Access Token inválido ou revogado. Confira a chave no Mercado Pago.");
-    if (response.status === 403) throw new Error("Mercado Pago recusou o acesso. Confira a verificação da conta e a ativação das credenciais.");
+    if (response.status === 401)
+      throw new Error("Access Token inválido ou revogado. Confira a chave no Mercado Pago.");
+    if (response.status === 403)
+      throw new Error(
+        "Mercado Pago recusou o acesso. Confira a verificação da conta e a ativação das credenciais.",
+      );
     throw new Error(`MERCADOPAGO_MARKETPLACE_${response.status}`);
   }
   return body as T;
@@ -205,7 +212,12 @@ export function isMarketplaceTokenStale(
 export async function fetchMarketplaceUser(
   accessToken: string,
 ): Promise<{ id: string; nickname?: string; siteId?: string; isTestUser: boolean }> {
-  const user = await marketplaceFetch<{ id?: number | string; nickname?: string; site_id?: string; tags?: string[] }>("/users/me", {
+  const user = await marketplaceFetch<{
+    id?: number | string;
+    nickname?: string;
+    site_id?: string;
+    tags?: string[];
+  }>("/users/me", {
     accessToken,
   });
   if (user.id === undefined) throw new Error("MERCADOPAGO_MARKETPLACE_USER_MISSING");

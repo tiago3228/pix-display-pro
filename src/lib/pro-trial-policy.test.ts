@@ -25,10 +25,7 @@ test("define as constantes da política PRO", () => {
 });
 
 test("calcula o fim do trial exatamente 30 dias após a criação", () => {
-  assert.equal(
-    getAccountTrialEnd("2026-12-01T10:15:30.000Z"),
-    "2026-12-31T10:15:30.000Z",
-  );
+  assert.equal(getAccountTrialEnd("2026-12-01T10:15:30.000Z"), "2026-12-31T10:15:30.000Z");
   assert.equal(
     getAccountTrialEnd(new Date("2026-01-31T12:00:00.000Z")),
     "2026-03-02T12:00:00.000Z",
@@ -118,7 +115,10 @@ test("sem limites explícitos, exige campanha ativa e preço promocional exato",
 });
 
 test("retorna preço base para datas inválidas ou janela explícita incompleta/inválida", () => {
-  assert.equal(getAccountLockedProPrice("inválida", pricingWithWindow), pricingWithWindow.basePrice);
+  assert.equal(
+    getAccountLockedProPrice("inválida", pricingWithWindow),
+    pricingWithWindow.basePrice,
+  );
   assert.equal(
     getAccountLockedProPrice("2026-12-05T12:00:00.000Z", {
       ...pricingWithWindow,

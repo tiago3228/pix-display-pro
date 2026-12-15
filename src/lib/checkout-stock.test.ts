@@ -15,7 +15,10 @@ const line = (overrides: Partial<CheckoutStockLine> = {}): CheckoutStockLine => 
 });
 
 test("rejeita checkout acima do estoque de um produto simples", () => {
-  assert.throws(() => buildCheckoutStockAdjustments([line({ quantity: 2 })]), /Estoque insuficiente/);
+  assert.throws(
+    () => buildCheckoutStockAdjustments([line({ quantity: 2 })]),
+    /Estoque insuficiente/,
+  );
 });
 
 test("permite comprar exatamente a unidade disponível", () => {
@@ -43,10 +46,7 @@ test("mantém estoques separados por variação", () => {
 });
 
 test("não limita compras quando o controle de estoque está desativado", () => {
-  assert.deepEqual(
-    buildCheckoutStockAdjustments([line({ trackStock: false, quantity: 4 })]),
-    [],
-  );
+  assert.deepEqual(buildCheckoutStockAdjustments([line({ trackStock: false, quantity: 4 })]), []);
 });
 
 test("exige escolha de variação para produto com controle de estoque por variação", () => {

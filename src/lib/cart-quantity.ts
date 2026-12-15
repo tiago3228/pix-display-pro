@@ -1,7 +1,4 @@
-export function capCartQuantity(
-  quantity: number,
-  maxQuantity: number | null | undefined,
-): number {
+export function capCartQuantity(quantity: number, maxQuantity: number | null | undefined): number {
   const normalizedQuantity = Number.isFinite(quantity) ? Math.max(0, Math.floor(quantity)) : 0;
   if (maxQuantity == null || !Number.isFinite(maxQuantity)) return normalizedQuantity;
 

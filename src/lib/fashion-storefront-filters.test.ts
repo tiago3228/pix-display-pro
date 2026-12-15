@@ -110,10 +110,9 @@ test("deriva e filtra opções legadas com ordem e separadores aceitos pelo deta
   const options = getFashionStorefrontFilterOptions([item], false);
   assert.deepEqual(options.sizes, ["G", "M", "P"]);
   assert.deepEqual(options.colors, ["Azul", "Preto", "Verde"]);
-  assert.deepEqual(
-    filterFashionStorefrontProducts([item], { size: "M", color: "Preto" }, false),
-    [item],
-  );
+  assert.deepEqual(filterFashionStorefrontProducts([item], { size: "M", color: "Preto" }, false), [
+    item,
+  ]);
   assert.deepEqual(
     filterFashionStorefrontProducts([item], { size: "M", color: "Azul" }, false),
     [],

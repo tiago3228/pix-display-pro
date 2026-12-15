@@ -303,7 +303,9 @@ export const startProSubscription = createServerFn({ method: "POST" })
       },
     });
     if (!consentAuditSaved) {
-      throw new Error("Não foi possível registrar o consentimento. Nenhuma assinatura foi iniciada.");
+      throw new Error(
+        "Não foi possível registrar o consentimento. Nenhuma assinatura foi iniciada.",
+      );
     }
     const preapproval = await createPreapproval({
       externalReference: store.id,

@@ -153,19 +153,39 @@ export function getFashionEditOptionGroups(
     if (kind === "size") {
       return [
         { name: "Cor", values: [] },
-        { name: "Tamanho", values: [...new Set(validVariants.map((variant) => variant.size))].filter((v): v is NonNullable<typeof v> => v != null) },
+        {
+          name: "Tamanho",
+          values: [...new Set(validVariants.map((variant) => variant.size))].filter(
+            (v): v is NonNullable<typeof v> => v != null,
+          ),
+        },
       ];
     }
     if (kind === "color") {
       return [
-        { name: "Cor", values: [...new Set(validVariants.map((variant) => variant.color))].filter((v): v is NonNullable<typeof v> => v != null) },
+        {
+          name: "Cor",
+          values: [...new Set(validVariants.map((variant) => variant.color))].filter(
+            (v): v is NonNullable<typeof v> => v != null,
+          ),
+        },
         { name: "Tamanho", values: [] },
       ];
     }
     if (kind === "combination") {
       return [
-        { name: "Cor", values: [...new Set(validVariants.map((variant) => variant.color))].filter((v): v is NonNullable<typeof v> => v != null) },
-        { name: "Tamanho", values: [...new Set(validVariants.map((variant) => variant.size))].filter((v): v is NonNullable<typeof v> => v != null) },
+        {
+          name: "Cor",
+          values: [...new Set(validVariants.map((variant) => variant.color))].filter(
+            (v): v is NonNullable<typeof v> => v != null,
+          ),
+        },
+        {
+          name: "Tamanho",
+          values: [...new Set(validVariants.map((variant) => variant.size))].filter(
+            (v): v is NonNullable<typeof v> => v != null,
+          ),
+        },
       ];
     }
   }

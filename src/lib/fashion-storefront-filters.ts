@@ -50,10 +50,7 @@ function optionKind(name: string): "size" | "color" | null {
   return hasSize ? "size" : "color";
 }
 
-function variantOptionValues(
-  product: FashionFilterProduct,
-  label: string,
-): (string | null)[] {
+function variantOptionValues(product: FashionFilterProduct, label: string): (string | null)[] {
   const parts = label
     .split(/\s*(?:\/|·|\|)\s*/u)
     .map((part) => part.trim())
@@ -70,9 +67,7 @@ function variantOptionValues(
 
     if (optionIndex === undefined || assigned.has(optionIndex)) {
       const positionalOption = product.options[partIndex];
-      const matchesPosition = positionalOption?.values.some(
-        (value) => normalized(value) === key,
-      );
+      const matchesPosition = positionalOption?.values.some((value) => normalized(value) === key);
       if (!matchesPosition || assigned.has(partIndex)) continue;
       optionIndex = partIndex;
     }

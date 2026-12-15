@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { stripEmoji } from "./format.ts";
-import {
-  capCartQuantity,
-  mergeCartQuantity,
-  reconcileCartStockLimits,
-} from "./cart-quantity.ts";
+import { capCartQuantity, mergeCartQuantity, reconcileCartStockLimits } from "./cart-quantity.ts";
 
 export type CartItem = {
   key: string;
@@ -73,9 +69,7 @@ export function useCart(slug: string) {
       }
       if (existing) {
         next = current.map((i) =>
-          i.key === item.key
-            ? { ...i, maxQuantity, quantity: nextQuantity }
-            : i,
+          i.key === item.key ? { ...i, maxQuantity, quantity: nextQuantity } : i,
         );
       } else {
         next = [...current, { ...item, maxQuantity, quantity: nextQuantity }];
@@ -89,9 +83,7 @@ export function useCart(slug: string) {
     (key: string, quantity: number) => {
       const next = read(slug)
         .map((i) =>
-          i.key === key
-            ? { ...i, quantity: capCartQuantity(quantity, i.maxQuantity) }
-            : i,
+          i.key === key ? { ...i, quantity: capCartQuantity(quantity, i.maxQuantity) } : i,
         )
         .filter((i) => i.quantity > 0);
       persist(next);
