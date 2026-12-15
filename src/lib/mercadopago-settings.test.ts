@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assertMercadoPagoStoreOwner, assertRealBrazilianMercadoPagoAccount, canEnableStoreMercadoPago, mercadoPagoEnabledUpdate, mercadoPagoSetupStep } from "./mercadopago-settings.ts";
-import { encryptMarketplaceSecret, decryptMarketplaceSecret } from "./mercadopago-marketplace.server.ts";
+import {
+  assertMercadoPagoStoreOwner,
+  assertRealBrazilianMercadoPagoAccount,
+  canEnableStoreMercadoPago,
+  mercadoPagoEnabledUpdate,
+  mercadoPagoSetupStep,
+} from "./mercadopago-settings.ts";
+import {
+  encryptMarketplaceSecret,
+  decryptMarketplaceSecret,
+} from "./mercadopago-marketplace.server.ts";
 
 test("somente o proprietário pode configurar a conta da própria loja", () => {
   assert.doesNotThrow(() => assertMercadoPagoStoreOwner("owner-a", "owner-a"));
@@ -10,14 +19,21 @@ test("somente o proprietário pode configurar a conta da própria loja", () => {
 });
 
 test("configuração de vendas aceita somente uma conta real do Brasil", () => {
-  assert.doesNotThrow(() => assertRealBrazilianMercadoPagoAccount({ isTestUser: false, siteId: "MLB" }));
+  assert.doesNotThrow(() =>
+    assertRealBrazilianMercadoPagoAccount({ isTestUser: false, siteId: "MLB" }),
+  );
   assert.throws(() => assertRealBrazilianMercadoPagoAccount({ isTestUser: true, siteId: "MLB" }));
   assert.throws(() => assertRealBrazilianMercadoPagoAccount({ isTestUser: false, siteId: "MLA" }));
   assert.throws(() => assertRealBrazilianMercadoPagoAccount({ isTestUser: false }));
 });
 
 test("desativar e reativar não apaga as credenciais salvas", () => {
-  const saved = { payments_enabled: true, access_token_ciphertext: "encrypted-token-fixture", webhook_secret_ciphertext: "encrypted-webhook-fixture", setup_complete: true };
+  const saved = {
+    payments_enabled: true,
+    access_token_ciphertext: "encrypted-token-fixture",
+    webhook_secret_ciphertext: "encrypted-webhook-fixture",
+    setup_complete: true,
+  };
   const disabled = { ...saved, ...mercadoPagoEnabledUpdate(false) };
   assert.equal(disabled.payments_enabled, false);
   assert.equal(disabled.access_token_ciphertext, "encrypted-token-fixture");
@@ -27,11 +43,27 @@ test("desativar e reativar não apaga as credenciais salvas", () => {
 });
 
 test("assistente avança somente após cada chave ser salva e permite retomar", () => {
-  const initial = { method: "credentials" as const, hasAccessToken: false, hasWebhookSecret: false, setupComplete: false };
+  const initial = {
+    method: "credentials" as const,
+    hasAccessToken: false,
+    hasWebhookSecret: false,
+    setupComplete: false,
+  };
   assert.equal(mercadoPagoSetupStep(initial), "access-token");
   assert.equal(mercadoPagoSetupStep({ ...initial, hasAccessToken: true }), "webhook");
-  assert.equal(mercadoPagoSetupStep({ ...initial, hasAccessToken: true, hasWebhookSecret: true }), "review");
-  assert.equal(mercadoPagoSetupStep({ ...initial, hasAccessToken: true, hasWebhookSecret: true, setupComplete: true }), "complete");
+  assert.equal(
+    mercadoPagoSetupStep({ ...initial, hasAccessToken: true, hasWebhookSecret: true }),
+    "review",
+  );
+  assert.equal(
+    mercadoPagoSetupStep({
+      ...initial,
+      hasAccessToken: true,
+      hasWebhookSecret: true,
+      setupComplete: true,
+    }),
+    "complete",
+  );
 });
 
 test("ativação exige conta conectada, conclusão, elegibilidade e liberação do checkout", () => {
@@ -46,7 +78,8 @@ test("ativação exige conta conectada, conclusão, elegibilidade e liberação 
 test("criptografia de credenciais não depende de Client ID/Secret e detecta adulteração", () => {
   const prior = process.env["MERCADOPAGO_MARKETPLACE_ENCRYPTION_KEY"];
   // Fixed test fixture, never saved as an app/provider credential.
-  process.env["MERCADOPAGO_MARKETPLACE_ENCRYPTION_KEY"] = "test-only-encryption-fixture-not-a-provider-key";
+  process.env["MERCADOPAGO_MARKETPLACE_ENCRYPTION_KEY"] =
+    "test-only-encryption-fixture-not-a-provider-key";
   try {
     const value = "test-only-seller-credential";
     const ciphertext = encryptMarketplaceSecret(value);

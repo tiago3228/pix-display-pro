@@ -187,7 +187,13 @@ async function readPublicMarketplaceAvailability(storeId: string) {
     .select("status, payments_enabled, setup_complete, access_token_ciphertext")
     .eq("store_id", storeId)
     .maybeSingle();
-  return { enabled: connection?.status === "connected" && connection.payments_enabled && connection.setup_complete && Boolean(connection.access_token_ciphertext) };
+  return {
+    enabled:
+      connection?.status === "connected" &&
+      connection.payments_enabled &&
+      connection.setup_complete &&
+      Boolean(connection.access_token_ciphertext),
+  };
 }
 
 export const getPublicMarketplaceAvailability = createServerFn({ method: "GET" })
@@ -259,7 +265,9 @@ export async function accessTokenForStore(
 ): Promise<string> {
   const { data: connection, error } = await db
     .from("mercadopago_store_connections")
-    .select("access_token_ciphertext, refresh_token_ciphertext, expires_at, status, connection_method, payments_enabled, setup_complete")
+    .select(
+      "access_token_ciphertext, refresh_token_ciphertext, expires_at, status, connection_method, payments_enabled, setup_complete",
+    )
     .eq("store_id", storeId)
     .maybeSingle();
   if (error || !connection || connection.status !== "connected") {

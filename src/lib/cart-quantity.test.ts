@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  capCartQuantity,
-  mergeCartQuantity,
-  reconcileCartStockLimits,
-} from "./cart-quantity.ts";
+import { capCartQuantity, mergeCartQuantity, reconcileCartStockLimits } from "./cart-quantity.ts";
 
 test("limita a quantidade inicial ao estoque disponível", () => {
   assert.equal(capCartQuantity(4, 1), 1);
@@ -38,8 +34,5 @@ test("reconcilia itens persistidos com o estoque atual", () => {
 
 test("remove do carrinho sincronizado um item sem estoque", () => {
   const items = [{ key: "product-1", quantity: 1, maxQuantity: 1 }];
-  assert.deepEqual(
-    reconcileCartStockLimits(items, new Map([["product-1", 0]])),
-    [],
-  );
+  assert.deepEqual(reconcileCartStockLimits(items, new Map([["product-1", 0]])), []);
 });

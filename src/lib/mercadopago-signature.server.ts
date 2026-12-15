@@ -12,10 +12,12 @@ export function verifyMercadoPagoSignature(input: {
 }): MercadoPagoSignatureResult {
   if (!input.secret) return "missing-secret";
   if (!input.signature) return "invalid";
-  const parts = Object.fromEntries(input.signature.split(",").map((chunk) => {
-    const [key, ...rest] = chunk.split("=");
-    return [(key ?? "").trim(), rest.join("=").trim()];
-  })) as { ts?: string; v1?: string };
+  const parts = Object.fromEntries(
+    input.signature.split(",").map((chunk) => {
+      const [key, ...rest] = chunk.split("=");
+      return [(key ?? "").trim(), rest.join("=").trim()];
+    }),
+  ) as { ts?: string; v1?: string };
   if (!parts.ts || !parts.v1) return "invalid";
   const manifest = `id:${(input.dataId ?? "").toLowerCase()};request-id:${input.requestId};ts:${parts.ts};`;
   const expected = createHmac("sha256", input.secret).update(manifest).digest("hex");

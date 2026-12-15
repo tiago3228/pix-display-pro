@@ -48,8 +48,7 @@ export function getAccountLockedProPrice(
   const accountCreatedAt = toValidDate(createdAt);
   if (!accountCreatedAt) return pricing.basePrice;
 
-  const hasExplicitWindow =
-    pricing.promoStartsAt !== null || pricing.promoEndsAt !== null;
+  const hasExplicitWindow = pricing.promoStartsAt !== null || pricing.promoEndsAt !== null;
 
   if (hasExplicitWindow) {
     if (pricing.promoStartsAt === null || pricing.promoEndsAt === null) {
@@ -61,10 +60,7 @@ export function getAccountLockedProPrice(
     if (!promoStartsAt || !promoEndsAt) return pricing.basePrice;
 
     const createdAtTime = accountCreatedAt.getTime();
-    if (
-      createdAtTime >= promoStartsAt.getTime() &&
-      createdAtTime <= promoEndsAt.getTime()
-    ) {
+    if (createdAtTime >= promoStartsAt.getTime() && createdAtTime <= promoEndsAt.getTime()) {
       return DEFAULT_PROMO_PRO_PRICE;
     }
 

@@ -6,9 +6,7 @@ import {
   type StorefrontDiscountProduct,
 } from "./storefront-discount.ts";
 
-function product(
-  overrides: Partial<StorefrontDiscountProduct> = {},
-): StorefrontDiscountProduct {
+function product(overrides: Partial<StorefrontDiscountProduct> = {}): StorefrontDiscountProduct {
   return {
     module: "roupas",
     price: 200,
@@ -25,10 +23,11 @@ function product(
 }
 
 test("calcula o percentual para uma oferta genérica usando os preços cadastrados", () => {
-  assert.deepEqual(
-    getStorefrontDiscount(product({ price: 200, originalPrice: 250 })),
-    { originalPrice: 250, salePrice: 200, percentOff: 20 },
-  );
+  assert.deepEqual(getStorefrontDiscount(product({ price: 200, originalPrice: 250 })), {
+    originalPrice: 250,
+    salePrice: 200,
+    percentOff: 20,
+  });
 });
 
 test("calcula oferta esportiva a partir do preço original e do preço promocional", () => {
@@ -77,10 +76,11 @@ test("não cria desconto para preços iguais, superiores ou inválidos", () => {
 });
 
 test("mantém o desconto real mesmo quando o percentual arredondado é zero", () => {
-  assert.deepEqual(
-    getStorefrontDiscount(product({ price: 999.5, originalPrice: 1000 })),
-    { originalPrice: 1000, salePrice: 999.5, percentOff: 0 },
-  );
+  assert.deepEqual(getStorefrontDiscount(product({ price: 999.5, originalPrice: 1000 })), {
+    originalPrice: 1000,
+    salePrice: 999.5,
+    percentOff: 0,
+  });
 });
 
 test("preserva a lista original quando o filtro de ofertas está desligado", () => {

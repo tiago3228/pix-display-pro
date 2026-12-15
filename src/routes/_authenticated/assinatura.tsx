@@ -179,10 +179,7 @@ function Subscription() {
   const recurringConsentAmount =
     consentAmount ?? (consentPlan === "pro" ? accountLockedProPrice : plans.basicPrice);
 
-  function requestRecurringConsent(
-    plan: "basica" | "pro",
-    amount: number | null = null,
-  ) {
+  function requestRecurringConsent(plan: "basica" | "pro", amount: number | null = null) {
     setConsentPlan(plan);
     setConsentAmount(amount);
     setRecurringConsentChecked(false);
@@ -269,9 +266,7 @@ function Subscription() {
             {subscription.status === "pending" && subscription.initPoint ? (
               <Button
                 className="h-11 flex-1"
-                onClick={() =>
-                  requestRecurringConsent("pro", subscription.amount)
-                }
+                onClick={() => requestRecurringConsent("pro", subscription.amount)}
               >
                 <ExternalLink className="mr-2 size-4" /> Confirmar e concluir checkout
               </Button>
@@ -313,8 +308,8 @@ function Subscription() {
                 </Button>
               ) : (
                 <p className="mt-5 rounded-lg border p-3 text-sm text-muted-foreground">
-                  Sua assinatura Básica existente permanece ativa. Novas assinaturas Básicas não
-                  são oferecidas.
+                  Sua assinatura Básica existente permanece ativa. Novas assinaturas Básicas não são
+                  oferecidas.
                 </p>
               )
             }
