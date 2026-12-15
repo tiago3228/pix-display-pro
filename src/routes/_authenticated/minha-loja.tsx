@@ -23,6 +23,7 @@ import {
   isNeutralCategoryName,
 } from "@/lib/store-niche";
 import { deleteMyStore } from "@/lib/store.functions";
+import { matchesStoreDeletionSlugConfirmation } from "@/lib/store-deletion-confirmation";
 import {
   isTechnologyCatalogVisible,
   isTechnologyStorefront,
@@ -383,6 +384,7 @@ function MyStore() {
   const [saving, setSaving] = useState(false);
   const [deletingStore, setDeletingStore] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteStoreSlugConfirmation, setDeleteStoreSlugConfirmation] = useState("");
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null,
   );
@@ -563,11 +565,18 @@ function MyStore() {
   }
 
   async function confirmDeleteStore() {
-    if (!store || deletingStore) return;
+    if (
+      !store ||
+      deletingStore ||
+      !matchesStoreDeletionSlugConfirmation(deleteStoreSlugConfirmation, store.slug)
+    ) {
+      return;
+    }
     setDeletingStore(true);
     try {
       await deleteStoreRequest({ data: { storeId: store.id } });
       setDeleteDialogOpen(false);
+      setDeleteStoreSlugConfirmation("");
       setActiveStoreId(null);
       setForm(createEmptyStoreForm());
       await queryClient.invalidateQueries({ queryKey: ["my-stores"] });
@@ -2349,40 +2358,78 @@ function MyStore() {
                 Excluir sua loja remove permanentemente a vitrine e dados vinculados, como produtos,
                 categorias, pedidos, vendas e registros de histórico relacionados.
               </p>
+              <p className="mt-2 text-sm text-foreground">
+                Loja selecionada: <strong>{store.name}</strong> — <code>/s/{store.slug}</code>
+              </p>
             </div>
             <Button
               type="button"
               variant="destructive"
               disabled={deletingStore}
-              onClick={() => setDeleteDialogOpen(true)}
+              onClick={() => {
+                setDeleteStoreSlugConfirmation("");
+                setDeleteDialogOpen(true);
+              }}
             >
               Excluir loja
             </Button>
           </div>
           <AlertDialog
             open={deleteDialogOpen}
-            onOpenChange={(open) => !deletingStore && setDeleteDialogOpen(open)}
+            onOpenChange={(open) => {
+              if (deletingStore) return;
+              setDeleteDialogOpen(open);
+              if (!open) setDeleteStoreSlugConfirmation("");
+            }}
           >
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Tem certeza que deseja excluir sua loja?</AlertDialogTitle>
+                <AlertDialogTitle>Excluir a loja “{store.name}”?</AlertDialogTitle>
                 <AlertDialogDescription>
                   Esta ação é permanente e pode apagar pedidos, vendas, histórico financeiro e logs
                   relacionados. Assinaturas PRO pendentes ou em andamento precisam estar canceladas;
                   o sistema não as cancela automaticamente.
                 </AlertDialogDescription>
               </AlertDialogHeader>
+              <div className="space-y-3">
+                <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3">
+                  <p className="text-sm font-semibold">Esta é a loja que será excluída:</p>
+                  <p className="mt-1 break-words text-sm">{store.name}</p>
+                  <p className="mt-1 break-all text-xs text-muted-foreground">
+                    {getStorePublicUrl(store.slug)}
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="delete-store-slug-confirmation">
+                    Para confirmar, digite o identificador exclusivo da loja:{" "}
+                    <code>{store.slug}</code>
+                  </Label>
+                  <Input
+                    id="delete-store-slug-confirmation"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={deleteStoreSlugConfirmation}
+                    onChange={(event) => setDeleteStoreSlugConfirmation(event.target.value)}
+                    placeholder={store.slug}
+                    disabled={deletingStore}
+                  />
+                </div>
+              </div>
               <AlertDialogFooter>
                 <AlertDialogCancel disabled={deletingStore}>Não</AlertDialogCancel>
                 <AlertDialogAction
-                  disabled={deletingStore}
+                  disabled={
+                    deletingStore ||
+                    !matchesStoreDeletionSlugConfirmation(deleteStoreSlugConfirmation, store.slug)
+                  }
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                   onClick={(event) => {
                     event.preventDefault();
                     void confirmDeleteStore();
                   }}
                 >
-                  {deletingStore ? "Excluindo..." : "Sim"}
+                  {deletingStore ? "Excluindo..." : "Excluir loja permanentemente"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
