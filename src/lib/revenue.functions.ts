@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { RevenueEntry } from "./periods";
+import { normalizeExpenseAmounts, todayInSaoPaulo } from "./store-expenses";
 
 const rangeSchema = z.object({ from: z.string(), to: z.string() });
 const sellerRangeSchema = rangeSchema.extend({ storeId: z.string().uuid() });
@@ -17,6 +18,31 @@ const saleSchema = z.object({
   customerName: z.string().max(120).optional().default(""),
 });
 const sellerSaleSchema = saleSchema.extend({ storeId: z.string().uuid() });
+const dateOnlySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const year = Number(value.slice(0, 4));
+    const month = Number(value.slice(5, 7));
+    const day = Number(value.slice(8, 10));
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day
+    );
+  }, "Informe uma data válida.");
+const storeExpenseSchema = z.object({
+  storeId: z.string().uuid(),
+  itemName: z.string().max(160).optional().default(""),
+  quantity: z.number().int().min(1).max(10_000).nullable().optional(),
+  color: z.string().max(100).optional().default(""),
+  size: z.string().max(100).optional().default(""),
+  unitAmount: z.number().positive().max(9_999_999_999.99).nullable().optional(),
+  totalAmount: z.number().positive().max(90_071_992_547_400).nullable().optional(),
+  purchasedAt: dateOnlySchema.optional(),
+  note: z.string().max(1000).optional().default(""),
+});
 
 /** Faturamento da plataforma: assinaturas por cartão, PRO via Pix e lançamentos manuais. */
 export const getAdminRevenue = createServerFn({ method: "POST" })
@@ -309,6 +335,71 @@ export const deleteManualSale = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("store_id", store.id);
     if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Despesas do período atual, sem misturá-las com receitas ou pedidos. */
+export const getSellerExpenses = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => sellerRangeSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const store = await ownStore(context as never, data.storeId);
+    if (!(await hasStoreProAccess(context.supabase, store.id))) {
+      throw new Error("Recurso disponível no plano PRO.");
+    }
+
+    const { data: rows, error } = await context.supabase
+      .from("store_expenses")
+      .select("id, item_name, quantity, color, size, unit_amount, total_amount, purchased_at, note")
+      .eq("store_id", store.id)
+      .gte("purchased_at", data.from)
+      .lte("purchased_at", data.to)
+      .order("purchased_at", { ascending: false });
+    if (error) throw new Error("Não foi possível carregar os gastos da loja.");
+
+    const expenses = (rows ?? []).map((row) => ({
+      ...row,
+      unit_amount: Number(row.unit_amount),
+      total_amount: Number(row.total_amount),
+    }));
+    const totalCents = expenses.reduce(
+      (sum, expense) => sum + Math.round(expense.total_amount * 100),
+      0,
+    );
+    return { expenses, totalAmount: totalCents / 100 };
+  });
+
+/** Registra uma despesa após recalcular os valores e validar loja, proprietário e plano PRO. */
+export const addStoreExpense = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => storeExpenseSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const store = await ownStore(context as never, data.storeId);
+    if (!(await hasStoreProAccess(context.supabase, store.id))) {
+      throw new Error("Recurso disponível no plano PRO.");
+    }
+
+    const amounts = normalizeExpenseAmounts({
+      quantity: data.quantity ?? null,
+      unitAmount: data.unitAmount ?? null,
+      totalAmount: data.totalAmount ?? null,
+    });
+    const purchasedAt = data.purchasedAt ?? todayInSaoPaulo();
+    const purchasedAtTimestamp = new Date(`${purchasedAt}T12:00:00-03:00`).toISOString();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("store_expenses").insert({
+      store_id: store.id,
+      item_name: data.itemName.trim() || null,
+      quantity: amounts.quantity,
+      color: data.color.trim() || null,
+      size: data.size.trim() || null,
+      unit_amount: amounts.unitAmount,
+      total_amount: amounts.totalAmount,
+      purchased_at: purchasedAtTimestamp,
+      note: data.note.trim() || null,
+      created_by: context.userId,
+    });
+    if (error) throw new Error("Não foi possível registrar o gasto.");
     return { ok: true };
   });
 
