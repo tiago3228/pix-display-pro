@@ -6,6 +6,7 @@ import {
   BarChart3,
   Bell,
   BellRing,
+  Boxes,
   Calculator,
   ChevronDown,
   ChevronUp,
@@ -63,6 +64,7 @@ import { isFashionStoreCategory } from "@/lib/store-niche";
 const NAV = [
   { to: "/dashboard", label: "Dashboard", short: "Início", icon: LayoutDashboard, featured: false },
   { to: "/produtos", label: "Produtos", short: "Produtos", icon: Package, featured: false },
+  { to: "/estoque", label: "Estoque", short: "Estoque", icon: Boxes, featured: false },
   {
     to: "/produtos-ia",
     label: "Cadastro por foto (IA)",
@@ -210,10 +212,17 @@ export function AppShell({
   const { data: ownedStores = [] } = useMyStores();
   const { price: proPrice } = useProPricing();
   const visibleNavItems = NAV.filter(
-    (item) => item.to !== "/entrega" || isFashionStoreCategory(store?.category),
+    (item) =>
+      (item.to !== "/entrega" || isFashionStoreCategory(store?.category)) &&
+      (item.to !== "/estoque" || store?.plan === "pro"),
   );
-  const mobileNavItems = visibleNavItems.slice(0, 4);
-  const mobileMoreItems = visibleNavItems.slice(4);
+  const mobilePriorityPaths = ["/dashboard", "/produtos", "/pedidos", "/estoque"];
+  const prioritizedMobileItems = [
+    ...visibleNavItems.filter((item) => mobilePriorityPaths.includes(item.to)),
+    ...visibleNavItems.filter((item) => !mobilePriorityPaths.includes(item.to)),
+  ];
+  const mobileNavItems = prioritizedMobileItems.slice(0, 4);
+  const mobileMoreItems = prioritizedMobileItems.slice(4);
   const [moreOpen, setMoreOpen] = useState(false);
   const [appInstalled, setAppInstalled] = useState(false);
   const sidebarAreaRef = useRef<HTMLDivElement | null>(null);
