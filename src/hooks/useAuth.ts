@@ -38,6 +38,7 @@ export type MyStore = {
   primary_color: string;
   welcome_message: string;
   share_message: string | null;
+  stock_low_threshold: number;
   pix_key_type: string;
   pix_key: string;
   plan: string;

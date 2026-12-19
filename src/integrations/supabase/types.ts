@@ -3577,6 +3577,7 @@ export type Database = {
           secondary_color: string
           seller_name: string
           share_message: string | null
+          stock_low_threshold: number
           slug: string
           text_color: string
           theme_palette: NonNullable<Json>
@@ -3615,6 +3616,7 @@ export type Database = {
           secondary_color?: string
           seller_name?: string
           share_message?: string | null
+          stock_low_threshold?: number
           slug: string
           text_color?: string
           theme_palette?: NonNullable<Json>
@@ -3652,6 +3654,7 @@ export type Database = {
           secondary_color?: string
           seller_name?: string
           share_message?: string | null
+          stock_low_threshold?: number
           slug?: string
           text_color?: string
           theme_palette?: NonNullable<Json>
