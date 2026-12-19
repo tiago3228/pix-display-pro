@@ -93,12 +93,15 @@ export function matchesInventorySearch(product: InventoryProduct, search: string
 export function filterInventoryProducts(
   products: readonly InventoryProduct[],
   filter: InventoryFilter,
+  lowStockThreshold = 5,
 ) {
   if (filter === "all") return [...products];
   return products.filter((product) => {
     const units = totalInventoryUnits(product);
     if (filter === "available") return inventorySaleStatus(product) === "available";
-    if (filter === "low_stock") return product.track_stock && units > 0 && units <= 5;
+    if (filter === "low_stock") {
+      return product.track_stock && units > 0 && units <= lowStockThreshold;
+    }
     if (filter === "out_of_stock") return product.track_stock && units === 0;
     return inventorySaleStatus(product) === "unavailable";
   });
@@ -108,8 +111,9 @@ export function searchAndFilterInventory(
   products: readonly InventoryProduct[],
   search: string,
   filter: InventoryFilter,
+  lowStockThreshold = 5,
 ) {
-  return filterInventoryProducts(products, filter).filter((product) =>
+  return filterInventoryProducts(products, filter, lowStockThreshold).filter((product) =>
     matchesInventorySearch(product, search),
   );
 }

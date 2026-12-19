@@ -109,8 +109,18 @@ export const Route = createFileRoute("/_authenticated/produtos")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Products,
+  component: ProductsRoute,
 });
+
+type ProductRouteSearch = { productId?: string; source?: "estoque" };
+
+function ProductsRoute() {
+  return <Products search={Route.useSearch()} />;
+}
+
+export function ProductCreationModal({ onClose }: { onClose: () => void }) {
+  return <Products search={{ productId: "novo", source: "estoque" }} embedded onClose={onClose} />;
+}
 
 type VariantDraft = {
   id?: string;
@@ -521,8 +531,16 @@ function CategoryImagePreview({ path }: { path: string | null | undefined }) {
   );
 }
 
-function Products() {
-  const { productId, source } = Route.useSearch();
+function Products({
+  search,
+  embedded = false,
+  onClose,
+}: {
+  search: ProductRouteSearch;
+  embedded?: boolean;
+  onClose?: () => void;
+}) {
+  const { productId, source } = search;
   const navigate = useNavigate();
   const { data: store } = useMyStore();
   const canManageCoupons = hasCouponPremiumAccess(store?.plan, store?.pro_trial_ends_at);
@@ -2098,7 +2116,12 @@ function Products() {
     queryClient.invalidateQueries({ queryKey: ["dashboard", store.id] });
     queryClient.invalidateQueries({ queryKey: ["shoe-brands", store.id] });
     queryClient.invalidateQueries({ queryKey: ["shoe-models", store.id] });
-    if (source === "estoque") void navigate({ to: "/estoque" });
+    if (embedded) {
+      queryClient.invalidateQueries({ queryKey: ["inventory-products", store.id] });
+      onClose?.();
+    } else if (source === "estoque") {
+      void navigate({ to: "/estoque" });
+    }
   }
 
   async function remove(product: ProductRow) {
@@ -2286,856 +2309,15 @@ function Products() {
     toast.success(`${stripEmoji(category.name)} ${next ? "ativada" : "desativada"}.`);
   }
 
-  if ((jewelryOnly || currentCategoryModule() === "joias") && store && store.plan !== "pro") {
+  function renderProductDialog() {
     return (
-      <AppShell title="Joias e Semijoias" description="Loja especializada do catálogo Premium">
-        <div className="surface mx-auto mt-8 max-w-xl p-8 text-center">
-          <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-amber-500/10 text-3xl">
-            🔒
-          </div>
-          <h2 className="mt-4 text-2xl font-bold">Recurso exclusivo PRO</h2>
-          <p className="mx-auto mt-2 max-w-md text-muted-foreground">
-            Crie uma loja especializada em joias e semijoias com categorias prontas, personalização
-            completa e uma vitrine profissional.
-          </p>
-          <Button className="mt-5" asChild>
-            <Link to="/assinatura">Conhecer o Vitrini PRO</Link>
-          </Button>
-        </div>
-      </AppShell>
-    );
-  }
-
-  return (
-    <AppShell
-      title="Produtos"
-      description={`${products?.length ?? 0} produto(s) na sua vitrine`}
-      action={
-        <div className="flex min-w-0 shrink-0 flex-wrap justify-end gap-1.5">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setSmartText("");
-              setSmartSuggestion(null);
-              setSmartOpen(true);
-            }}
-            aria-label="Cadastro inteligente"
-          >
-            <Sparkles className="size-4 sm:mr-1.5" />
-            <span className="hidden sm:inline">Cadastro rápido</span>
-          </Button>
-          <Button size="sm" variant="outline" asChild>
-            <Link to="/produtos-ia" aria-label="Cadastrar com IA">
-              <Camera className="size-4 sm:mr-1.5" />
-              <span className="hidden sm:inline">Cadastrar com IA</span>
-            </Link>
-          </Button>
-          <Button
-            size="sm"
-            onClick={startProductCreation}
-            aria-label={
-              guidedProductFlowEligible ? "Adicionar produto" : "Cadastrar produto manualmente"
-            }
-          >
-            <Plus className="size-4 sm:mr-1.5" />
-            <span className="whitespace-nowrap">
-              {guidedProductFlowEligible ? (
-                "Adicionar produto"
-              ) : (
-                <span className="hidden sm:inline">Manual</span>
-              )}
-            </span>
-          </Button>
-        </div>
-      }
-    >
-      {limitReached ? (
-        <div className="surface mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
-          <p className="text-sm">
-            Você atingiu o limite de {FREE_PLAN_PRODUCT_LIMIT} produtos do plano Básica.
-          </p>
-          <Button size="sm" asChild>
-            <Link to="/assinatura">Assinar o Pro</Link>
-          </Button>
-        </div>
-      ) : null}
-
-      <CollapsibleSection
-        title="Categorias"
-        description={`${categories?.length ?? 0} ${(categories?.length ?? 0) === 1 ? "categoria" : "categorias"}`}
-        className="mb-4"
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen);
+          if (!nextOpen && embedded) onClose?.();
+        }}
       >
-        <div className="space-y-2">
-          {(categories ?? []).map((category, index) => {
-            const active = category.is_active !== false;
-            const siblings = (categories ?? []).filter(
-              (item) => item.module === category.module && item.is_active !== false,
-            );
-            return (
-              <div
-                key={category.id}
-                className={`flex flex-wrap items-center gap-2 rounded-xl border p-2 ${active ? "" : "opacity-60"}`}
-              >
-                <CategoryImagePreview path={category.image_url} />
-                {editingCategoryId === category.id ? (
-                  <Input
-                    className="min-w-36 flex-1"
-                    autoFocus
-                    value={editingCategoryName}
-                    onChange={(event) => setEditingCategoryName(event.target.value)}
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    className={`min-w-36 flex-1 text-left text-sm font-medium ${active ? "" : "line-through"}`}
-                    onClick={() => void toggleCategory(category)}
-                  >
-                    {stripEmoji(category.name)}
-                    {active ? " ✓" : " · desativada"}
-                  </button>
-                )}
-                <div className="flex items-center gap-1">
-                  {editingCategoryId === category.id ? (
-                    <>
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => void saveCategoryName(category.id)}
-                      >
-                        Salvar
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setEditingCategoryId(null)}
-                      >
-                        Cancelar
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        title="Renomear"
-                        onClick={() => {
-                          setEditingCategoryId(category.id);
-                          setEditingCategoryName(category.name);
-                        }}
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
-                      <label
-                        className="inline-flex size-9 cursor-pointer items-center justify-center rounded-md hover:bg-muted"
-                        title="Alterar imagem"
-                      >
-                        <ImageIcon className="size-4" />
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="sr-only"
-                          disabled={categoryImageUploading === category.id}
-                          onChange={(event) => {
-                            const file = event.target.files?.[0];
-                            if (file) void uploadCategoryImage(category.id, file);
-                            event.currentTarget.value = "";
-                          }}
-                        />
-                      </label>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        title="Mover para cima"
-                        disabled={!active || index === 0}
-                        onClick={() => void moveCategory(category, -1)}
-                      >
-                        ↑
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        title="Mover para baixo"
-                        disabled={!active || index >= siblings.length - 1}
-                        onClick={() => void moveCategory(category, 1)}
-                      >
-                        ↓
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        title="Excluir categoria"
-                        onClick={() => void removeCategory(category)}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-          {!categories?.length ? (
-            <p className="text-xs text-muted-foreground">Nenhuma categoria criada.</p>
-          ) : null}
-        </div>
-        <div className="mt-3 flex gap-2">
-          <Input
-            placeholder="Nova categoria"
-            value={newCategory}
-            onChange={(e) => setNewCategory(e.target.value)}
-          />
-          <Button variant="outline" onClick={addCategory}>
-            Adicionar
-          </Button>
-        </div>
-      </CollapsibleSection>
-
-      {isConfectioneryStore &&
-      (missingConfectioneryProductCount > 0 ||
-        missingConfectioneryCategoryCount > 0 ||
-        failedConfectioneryStoreId === store?.id ||
-        seedingConfectioneryCatalog) ? (
-        <div className="surface mb-3 flex flex-wrap items-center justify-between gap-3 p-4">
-          <div>
-            <p className="text-sm font-semibold">Catálogo inicial incompleto</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {missingConfectioneryProductCount > 0
-                ? `Faltam ${missingConfectioneryProductCount} sabores pré-cadastrados nesta loja. Eles serão adicionados como rascunhos ocultos, sem preço definido.`
-                : missingConfectioneryCategoryCount > 0
-                  ? `Faltam ${missingConfectioneryCategoryCount} categorias do catálogo nesta loja.`
-                  : "A preparação do catálogo não foi concluída. Tente novamente."}
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={seedingConfectioneryCatalog}
-            onClick={() => {
-              if (store) void ensureConfectioneryCatalog(store.id);
-            }}
-          >
-            {seedingConfectioneryCatalog
-              ? "Preparando catálogo..."
-              : failedConfectioneryStoreId === store?.id
-                ? "Tentar novamente"
-                : "Completar catálogo"}
-          </Button>
-        </div>
-      ) : null}
-
-      {isPremiumConfectioneryStore ? (
-        <div className="surface mb-3 flex flex-wrap items-center gap-3 p-3">
-          <Label htmlFor="confectionery-product-stock-filter">Filtrar produtos</Label>
-          <Select
-            value={confectioneryStockFilter}
-            onValueChange={(value) => setConfectioneryStockFilter(value as ProductStockFilter)}
-          >
-            <SelectTrigger id="confectionery-product-stock-filter" className="w-full sm:w-56">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              <SelectItem value="available">Disponíveis</SelectItem>
-              <SelectItem value="unavailable">Indisponíveis</SelectItem>
-              <SelectItem value="sold_out">Sem estoque</SelectItem>
-            </SelectContent>
-          </Select>
-          <span className="text-xs text-muted-foreground">
-            Produtos com estoque aparecem antes dos esgotados.
-          </span>
-        </div>
-      ) : null}
-
-      <div className="space-y-3">
-        {displayedProducts.map((product) => (
-          <ProductCard
-            key={product.id}
-            product={product}
-            onEdit={() => openEdit(product)}
-            onRemove={() => remove(product)}
-            onToggle={(field) => toggle(product, field)}
-          />
-        ))}
-        {!products?.length ? (
-          <div className="surface p-10 text-center text-sm text-muted-foreground">
-            Você ainda não cadastrou produtos.
-          </div>
-        ) : isPremiumConfectioneryStore && !displayedProducts.length ? (
-          <div className="surface p-6 text-center text-sm text-muted-foreground">
-            Nenhum produto corresponde a este filtro.
-          </div>
-        ) : null}
-      </div>
-
-      <Dialog open={guidedOpen} onOpenChange={setGuidedOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>O que você deseja cadastrar?</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Escolha o tipo e mostraremos somente as informações relevantes para esta loja.
-          </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {(jewelryOnly || getStoreNicheModule(store?.category) === "joias"
-              ? [
-                  ["💍", "Anel"],
-                  ["💎", "Aliança"],
-                  ["📿", "Colar"],
-                  ["⛓️", "Corrente"],
-                  ["✨", "Brinco"],
-                  ["🔗", "Pulseira"],
-                  ["💎", "Pingente"],
-                  ["👑", "Conjunto"],
-                  ["🎁", "Outro"],
-                ]
-              : shoesOnly
-                ? [
-                    ["👟", "Tênis"],
-                    ["👢", "Botas"],
-                    ["👞", "Sapatos"],
-                    ["🩴", "Sandálias"],
-                    ["🥿", "Sapatilhas"],
-                    ["🧒", "Infantil"],
-                    ["⚽", "Esportivos"],
-                    ["🎯", "Personalizados"],
-                  ]
-                : cafeteriaOnly
-                  ? [
-                      ["☕", "Café"],
-                      ["🥛", "Cappuccino"],
-                      ["🥟", "Empada"],
-                      ["🥐", "Pastel Assado"],
-                      ["🥧", "Tortinha"],
-                      ["🍰", "Bolo"],
-                      ["🍪", "Doce"],
-                      ["🥤", "Bebida"],
-                      ["⭐", "Combo"],
-                    ]
-                  : informaticaOnly
-                    ? [
-                        ["🛠️", "Formatação"],
-                        ["💾", "Backup"],
-                        ["📦", "Instalação de programas"],
-                        ["⚡", "Upgrade para SSD"],
-                        ["🧰", "Montagem e manutenção"],
-                        ["🌐", "Redes e Wi-Fi"],
-                        ["🖥️", "Criação de sites"],
-                        ["🚀", "SaaS sob medida"],
-                        ["📊", "Planilha inteligente"],
-                        ["🧩", "Peças e acessórios"],
-                        ["🎧", "Suporte técnico"],
-                        ["✨", "Outro serviço"],
-                      ]
-                    : trainingOnly
-                      ? [
-                          ["👕", "Camiseta de treino"],
-                          ["💨", "Camiseta Dry Fit"],
-                          ["🏃", "Regata"],
-                          ["👚", "Top"],
-                          ["🩳", "Shorts"],
-                          ["🦵", "Legging"],
-                          ["🏋️", "Conjunto Fitness"],
-                          ["🎯", "Personalizado"],
-                        ]
-                      : [
-                          ["👕", "Camisa"],
-                          ["👚", "Blusa"],
-                          ["👗", "Vestido"],
-                          ["👖", "Calça"],
-                          ["🩳", "Shorts"],
-                          ["🧥", "Jaqueta"],
-                          ["🧶", "Moletom"],
-                          ["✨", "Personalizado"],
-                        ]
-            )
-              .map(([icon, label]) => [icon ?? "", label ?? ""] as const)
-              .map(([icon, label]) => (
-                <button
-                  key={label}
-                  type="button"
-                  className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border p-2 text-center text-sm transition hover:border-primary hover:bg-primary/5"
-                  onClick={() => {
-                    setGuidedType(label);
-                    const module =
-                      jewelryOnly || getStoreNicheModule(store?.category) === "joias"
-                        ? "joias"
-                        : cafeteriaOnly
-                          ? "cafeteria"
-                          : marmitariaOnly
-                            ? "marmitaria"
-                            : informaticaOnly
-                              ? "informatica"
-                              : shoesOnly
-                                ? "calcados"
-                                : sportsOnly
-                                  ? "roupas_esportivas"
-                                  : trainingOnly
-                                    ? "roupas_treino"
-                                    : currentCategoryModule();
-                    const jewelryCategoryByType: Record<string, string> = {
-                      Anel: "aneis",
-                      Aliança: "aliancas",
-                      Colar: "colares",
-                      Corrente: "correntes",
-                      Brinco: "brincos",
-                      Pulseira: "pulseiras",
-                      Pingente: "pingentes",
-                      Conjunto: "conjuntos",
-                    };
-                    const normalizeCategory = (value: string) =>
-                      value
-                        .normalize("NFD")
-                        .replace(/[\u0300-\u036f]/g, "")
-                        .toLocaleLowerCase("pt-BR");
-                    const matchingCategory = categories?.find((category) => {
-                      const target = module === "joias" ? jewelryCategoryByType[label] : label;
-                      return Boolean(
-                        target &&
-                        normalizeCategory(category.name).includes(normalizeCategory(target)),
-                      );
-                    });
-                    const serviceDefaults = getGuidedServiceDefaults(module, label);
-                    setForm({
-                      ...emptyForm,
-                      module,
-                      name: module === "joias" || module === "informatica" ? label : "",
-                      description: getGuidedDescription(module, label),
-                      price: serviceDefaults.price,
-                      service_estimated_time: serviceDefaults.time,
-                      category_id: matchingCategory?.id ?? "none",
-                      sports_product_type:
-                        module === "joias" || module === "informatica" ? "none" : label,
-                    });
-                    setEditing(null);
-                    setVariants([]);
-                    setOrderTiers([]);
-                    setPhotos([]);
-                    setGuidedOpen(false);
-                    setOpen(true);
-                  }}
-                >
-                  {icon}
-                  <span>{label}</span>
-                </button>
-              ))}
-          </div>
-          <div className="flex justify-end">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setGuidedOpen(false);
-                openNew();
-              }}
-            >
-              Cadastrar manualmente
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={guidedProductOpen} onOpenChange={setGuidedProductOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Adicionar produto à loja</DialogTitle>
-          </DialogHeader>
-          <ol className="grid grid-cols-3 gap-2 text-center text-xs">
-            {[
-              ["1", "Módulo"],
-              ["2", "Categoria"],
-              ["3", "Produto"],
-            ].map(([step, label]) => (
-              <li key={step} className="rounded-lg border bg-muted/40 px-2 py-2">
-                <span className="font-semibold">
-                  {step}. {label}
-                </span>
-              </li>
-            ))}
-          </ol>
-
-          <div className="space-y-1.5 rounded-lg border border-primary/20 bg-primary/5 p-3">
-            <Label>Módulo da loja</Label>
-            <div className="rounded-md border bg-background px-3 py-2 text-sm font-medium">
-              {getStoreModuleLabel(store?.category, guidedModule)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Definido pela loja/módulo que você acessou. Para outro módulo, volte a Lojas Premium e
-              acesse-o primeiro.
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label>2. Escolha uma categoria existente</Label>
-            <Select
-              value={guidedCategoryId}
-              onValueChange={(value) => {
-                setGuidedCategoryId(value);
-                setGuidedProductId("");
-                setGuidedManualName("");
-              }}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Selecione a categoria" />
-              </SelectTrigger>
-              <SelectContent>
-                {guidedCategories.map((category) => (
-                  <SelectItem key={category.id} value={category.id}>
-                    {stripEmoji(category.name)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {!guidedCategories.length ? (
-              <p className="text-xs text-muted-foreground">
-                Não há categorias ativas neste módulo. Crie uma na seção Categorias e tente
-                novamente.
-              </p>
-            ) : null}
-          </div>
-
-          <div className="space-y-3 rounded-lg border p-3">
-            <div>
-              <Label>3. Escolha um produto ou digite o nome</Label>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Primeiro aparecem os produtos já cadastrados nesta categoria e loja. Para
-                confeitaria e cafeteria, também há sugestões iniciais do catálogo; você pode digitar
-                outro nome.
-              </p>
-            </div>
-            <Select
-              value={guidedProductId}
-              disabled={!guidedCategoryId}
-              onValueChange={(value) => {
-                setGuidedProductId(value);
-                setGuidedManualName("");
-              }}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Selecione um produto cadastrado ou sugestão (opcional)" />
-              </SelectTrigger>
-              <SelectContent>
-                {guidedCategoryProducts.map((product) => (
-                  <SelectItem key={product.id} value={product.id}>
-                    {product.name}
-                    {product.is_hidden ? " · rascunho/oculto" : ""}
-                  </SelectItem>
-                ))}
-                {guidedCatalogSuggestions.map((item) => (
-                  <SelectItem
-                    key={guidedCatalogOptionValue(item)}
-                    value={guidedCatalogOptionValue(item)}
-                  >
-                    {item.name} · sugestão do catálogo
-                  </SelectItem>
-                ))}
-                {guidedCategoryId &&
-                !guidedCategoryProducts.length &&
-                !guidedCatalogSuggestions.length ? (
-                  <SelectItem value="__guided_no_products" disabled>
-                    Sem opções cadastradas nesta categoria
-                  </SelectItem>
-                ) : null}
-              </SelectContent>
-            </Select>
-            {guidedCatalogSuggestions.length ? (
-              <p className="text-xs text-muted-foreground">
-                Sugestões locais são apenas um ponto de partida. Elas serão abertas como rascunho
-                oculto, sem preço nem compra ativos, para revisão da loja.
-              </p>
-            ) : null}
-            {guidedCategoryId &&
-            !guidedCategoryProducts.length &&
-            !guidedCatalogSuggestions.length ? (
-              <p className="text-xs text-muted-foreground">
-                Ainda não há produtos cadastrados nesta categoria. Digite o nome abaixo para
-                começar.
-              </p>
-            ) : null}
-            <div className="space-y-1.5">
-              <Label htmlFor="guided-product-name">Ou digite manualmente</Label>
-              <Input
-                id="guided-product-name"
-                value={guidedManualName}
-                disabled={!guidedCategoryId}
-                placeholder="Nome do produto ou serviço"
-                onChange={(event) => {
-                  setGuidedManualName(event.target.value);
-                  if (event.target.value) setGuidedProductId("");
-                }}
-              />
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setGuidedProductOpen(false)}>
-              Cancelar
-            </Button>
-            <Button
-              disabled={!guidedCategoryId || (!guidedProductId && !guidedManualName.trim())}
-              onClick={continueGuidedProductCreation}
-            >
-              {guidedProductId.startsWith(guidedCatalogOptionPrefix)
-                ? "Continuar com sugestão (rascunho)"
-                : guidedProductId
-                  ? "Abrir cadastro para editar"
-                  : "Continuar para os detalhes"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={internetOpen} onOpenChange={setInternetOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Buscar produto na Internet</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label>O que você está procurando?</Label>
-              <Textarea
-                className="mt-1.5"
-                rows={3}
-                placeholder="Nike Air Force 1 branco, Camisa Flamengo 2026..."
-                value={internetQuery}
-                onChange={(event) => setInternetQuery(event.target.value)}
-              />
-              <p className="mt-1 text-xs text-muted-foreground">
-                A busca mostra sugestões. Você escolherá o resultado e revisará tudo antes de
-                salvar.
-              </p>
-            </div>
-            <Button
-              disabled={internetSearching || internetQuery.trim().length < 2 || !store?.id}
-              onClick={async () => {
-                setInternetSearching(true);
-                try {
-                  const result = await discover({
-                    data: { query: internetQuery, storeId: store!.id },
-                  });
-                  setInternetResults(result.results);
-                  if (!result.results.length)
-                    toast.info(
-                      "Não encontramos uma correspondência confiável. Tente outra busca ou cadastre manualmente.",
-                    );
-                } catch {
-                  toast.error("Não foi possível buscar agora. Tente novamente.");
-                } finally {
-                  setInternetSearching(false);
-                }
-              }}
-            >
-              {internetSearching ? "Buscando..." : "Buscar produto"}
-            </Button>
-            {internetResults.length ? (
-              <div>
-                <p className="mb-2 text-sm font-semibold">Encontramos estes produtos</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {internetResults.map((result) => (
-                    <article key={result.id} className="rounded-xl border p-3">
-                      <div className="flex gap-3">
-                        {result.image ? (
-                          <img
-                            src={result.image}
-                            alt=""
-                            className="size-16 rounded-lg object-cover"
-                          />
-                        ) : (
-                          <div className="flex size-16 shrink-0 items-center justify-center rounded-lg bg-muted text-2xl">
-                            📦
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="font-medium">{result.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {result.category ?? "Categoria a confirmar"}
-                          </p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            Fonte: {result.sourceName}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-3 flex items-center justify-between gap-2">
-                        <span className="text-[11px] text-muted-foreground">Sugestão editável</span>
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            const suggestion = interpretProductText(
-                              result.name,
-                              currentCategoryModule(),
-                            );
-                            if (suggestion.module === "joias" && store?.plan !== "pro") {
-                              toast.error("Joias e Semijoias é exclusivo do Vitrini PRO.");
-                              return;
-                            }
-                            setEditing(null);
-                            setImportedDiscovery(result);
-                            setVariants([]);
-                            setOrderTiers([]);
-                            setPhotos(result.image ? [result.image] : []);
-                            setForm({
-                              ...emptyForm,
-                              module: suggestion.module,
-                              name: result.name,
-                              description: result.description ?? "",
-                              shoe_size: suggestion.size ?? "",
-                              shoe_color: suggestion.color ?? "",
-                              shoe_gender: suggestion.gender ?? "unissex",
-                              shoe_authenticity: "original",
-                            });
-                            setManualShoeBrand("");
-                            setManualShoeModel("");
-                            setInternetOpen(false);
-                            setOpen(true);
-                            toast.success(
-                              "Dados importados para revisão. Nada foi publicado automaticamente.",
-                            );
-                          }}
-                        >
-                          Usar este produto
-                        </Button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            <p className="text-xs text-muted-foreground">
-              Imagens e informações encontradas na internet podem ter restrições de uso. Confira a
-              fonte e prefira fotos próprias. O Vitrini não confirma autenticidade, preço ou
-              autorização comercial.
-            </p>
-            <div className="flex justify-end">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setInternetOpen(false);
-                  openNew();
-                }}
-              >
-                Fazer manualmente
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={smartOpen} onOpenChange={setSmartOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Vamos cadastrar seu produto</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label>O que você está vendendo?</Label>
-              <Textarea
-                className="mt-1.5"
-                rows={3}
-                autoFocus
-                placeholder="Ex.: Nike Air Force 1 branco feminino 37"
-                value={smartText}
-                onChange={(event) => {
-                  setSmartText(event.target.value);
-                  setSmartSuggestion(null);
-                }}
-              />
-              <p className="mt-1 text-xs text-muted-foreground">
-                Escreva do seu jeito. O Vitrini vai organizar as informações sem inventar dados.
-              </p>
-            </div>
-            {smartSuggestion ? (
-              <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-                <p className="mb-3 text-sm font-semibold">
-                  Entendemos estas informações. Está correto?
-                </p>
-                <div className="grid gap-2 text-sm sm:grid-cols-2">
-                  {[
-                    [
-                      "Módulo",
-                      smartSuggestion.module === "calcados"
-                        ? "Calçados"
-                        : smartSuggestion.module === "roupas_treino"
-                          ? "Treino"
-                          : smartSuggestion.module === "roupas_esportivas"
-                            ? "Esportivas"
-                            : smartSuggestion.module === "cafeteria"
-                              ? "Cafeteria"
-                              : smartSuggestion.module === "marmitaria"
-                                ? "Marmitaria"
-                                : smartSuggestion.module === "joias"
-                                  ? "Joias e Semijoias"
-                                  : "Roupas",
-                    ],
-                    ["Marca", smartSuggestion.brand],
-                    ["Modelo", smartSuggestion.model],
-                    ["Categoria", smartSuggestion.category],
-                    ["Cor", smartSuggestion.color],
-                    ["Público", smartSuggestion.gender],
-                    ["Tamanho", smartSuggestion.size],
-                  ]
-                    .filter(([, value]) => value)
-                    .map(([label, value]) => (
-                      <div key={label}>
-                        <span className="text-muted-foreground">{label}:</span>{" "}
-                        {stripEmoji(String(value))}
-                      </div>
-                    ))}
-                </div>
-              </div>
-            ) : null}
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSmartOpen(false);
-                  openNew();
-                }}
-              >
-                Cadastro manual
-              </Button>
-              {smartSuggestion ? (
-                <Button
-                  onClick={() => {
-                    setForm({
-                      ...emptyForm,
-                      module: smartSuggestion.module,
-                      name: smartSuggestion.name,
-                      shoe_authenticity: "original",
-                      shoe_size: smartSuggestion.size ?? "",
-                      shoe_color: smartSuggestion.color ?? "",
-                      shoe_gender: smartSuggestion.gender ?? "unissex",
-                    });
-                    setSmartOpen(false);
-                    setOpen(true);
-                  }}
-                >
-                  ✓ Usar sugestões e continuar
-                </Button>
-              ) : (
-                <Button
-                  disabled={!smartText.trim()}
-                  onClick={() => {
-                    const suggestion = interpretProductText(smartText, currentCategoryModule());
-                    if (suggestion.module === "joias" && store?.plan !== "pro") {
-                      toast.error("Joias e Semijoias é exclusivo do Vitrini PRO.");
-                      return;
-                    }
-                    setSmartSuggestion(suggestion);
-                  }}
-                >
-                  Continuar <span className="ml-1">→</span>
-                </Button>
-              )}
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing ? "Editar produto" : "Novo produto"}</DialogTitle>
@@ -4329,6 +3511,861 @@ function Products() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    );
+  }
+
+  if (embedded) return renderProductDialog();
+
+  if ((jewelryOnly || currentCategoryModule() === "joias") && store && store.plan !== "pro") {
+    return (
+      <AppShell title="Joias e Semijoias" description="Loja especializada do catálogo Premium">
+        <div className="surface mx-auto mt-8 max-w-xl p-8 text-center">
+          <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-amber-500/10 text-3xl">
+            🔒
+          </div>
+          <h2 className="mt-4 text-2xl font-bold">Recurso exclusivo PRO</h2>
+          <p className="mx-auto mt-2 max-w-md text-muted-foreground">
+            Crie uma loja especializada em joias e semijoias com categorias prontas, personalização
+            completa e uma vitrine profissional.
+          </p>
+          <Button className="mt-5" asChild>
+            <Link to="/assinatura">Conhecer o Vitrini PRO</Link>
+          </Button>
+        </div>
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell
+      title="Produtos"
+      description={`${products?.length ?? 0} produto(s) na sua vitrine`}
+      action={
+        <div className="flex min-w-0 shrink-0 flex-wrap justify-end gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setSmartText("");
+              setSmartSuggestion(null);
+              setSmartOpen(true);
+            }}
+            aria-label="Cadastro inteligente"
+          >
+            <Sparkles className="size-4 sm:mr-1.5" />
+            <span className="hidden sm:inline">Cadastro rápido</span>
+          </Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link to="/produtos-ia" aria-label="Cadastrar com IA">
+              <Camera className="size-4 sm:mr-1.5" />
+              <span className="hidden sm:inline">Cadastrar com IA</span>
+            </Link>
+          </Button>
+          <Button
+            size="sm"
+            onClick={startProductCreation}
+            aria-label={
+              guidedProductFlowEligible ? "Adicionar produto" : "Cadastrar produto manualmente"
+            }
+          >
+            <Plus className="size-4 sm:mr-1.5" />
+            <span className="whitespace-nowrap">
+              {guidedProductFlowEligible ? (
+                "Adicionar produto"
+              ) : (
+                <span className="hidden sm:inline">Manual</span>
+              )}
+            </span>
+          </Button>
+        </div>
+      }
+    >
+      {limitReached ? (
+        <div className="surface mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
+          <p className="text-sm">
+            Você atingiu o limite de {FREE_PLAN_PRODUCT_LIMIT} produtos do plano Básica.
+          </p>
+          <Button size="sm" asChild>
+            <Link to="/assinatura">Assinar o Pro</Link>
+          </Button>
+        </div>
+      ) : null}
+
+      <CollapsibleSection
+        title="Categorias"
+        description={`${categories?.length ?? 0} ${(categories?.length ?? 0) === 1 ? "categoria" : "categorias"}`}
+        className="mb-4"
+      >
+        <div className="space-y-2">
+          {(categories ?? []).map((category, index) => {
+            const active = category.is_active !== false;
+            const siblings = (categories ?? []).filter(
+              (item) => item.module === category.module && item.is_active !== false,
+            );
+            return (
+              <div
+                key={category.id}
+                className={`flex flex-wrap items-center gap-2 rounded-xl border p-2 ${active ? "" : "opacity-60"}`}
+              >
+                <CategoryImagePreview path={category.image_url} />
+                {editingCategoryId === category.id ? (
+                  <Input
+                    className="min-w-36 flex-1"
+                    autoFocus
+                    value={editingCategoryName}
+                    onChange={(event) => setEditingCategoryName(event.target.value)}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className={`min-w-36 flex-1 text-left text-sm font-medium ${active ? "" : "line-through"}`}
+                    onClick={() => void toggleCategory(category)}
+                  >
+                    {stripEmoji(category.name)}
+                    {active ? " ✓" : " · desativada"}
+                  </button>
+                )}
+                <div className="flex items-center gap-1">
+                  {editingCategoryId === category.id ? (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => void saveCategoryName(category.id)}
+                      >
+                        Salvar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setEditingCategoryId(null)}
+                      >
+                        Cancelar
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title="Renomear"
+                        onClick={() => {
+                          setEditingCategoryId(category.id);
+                          setEditingCategoryName(category.name);
+                        }}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                      <label
+                        className="inline-flex size-9 cursor-pointer items-center justify-center rounded-md hover:bg-muted"
+                        title="Alterar imagem"
+                      >
+                        <ImageIcon className="size-4" />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          disabled={categoryImageUploading === category.id}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file) void uploadCategoryImage(category.id, file);
+                            event.currentTarget.value = "";
+                          }}
+                        />
+                      </label>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title="Mover para cima"
+                        disabled={!active || index === 0}
+                        onClick={() => void moveCategory(category, -1)}
+                      >
+                        ↑
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title="Mover para baixo"
+                        disabled={!active || index >= siblings.length - 1}
+                        onClick={() => void moveCategory(category, 1)}
+                      >
+                        ↓
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title="Excluir categoria"
+                        onClick={() => void removeCategory(category)}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          {!categories?.length ? (
+            <p className="text-xs text-muted-foreground">Nenhuma categoria criada.</p>
+          ) : null}
+        </div>
+        <div className="mt-3 flex gap-2">
+          <Input
+            placeholder="Nova categoria"
+            value={newCategory}
+            onChange={(e) => setNewCategory(e.target.value)}
+          />
+          <Button variant="outline" onClick={addCategory}>
+            Adicionar
+          </Button>
+        </div>
+      </CollapsibleSection>
+
+      {isConfectioneryStore &&
+      (missingConfectioneryProductCount > 0 ||
+        missingConfectioneryCategoryCount > 0 ||
+        failedConfectioneryStoreId === store?.id ||
+        seedingConfectioneryCatalog) ? (
+        <div className="surface mb-3 flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <p className="text-sm font-semibold">Catálogo inicial incompleto</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {missingConfectioneryProductCount > 0
+                ? `Faltam ${missingConfectioneryProductCount} sabores pré-cadastrados nesta loja. Eles serão adicionados como rascunhos ocultos, sem preço definido.`
+                : missingConfectioneryCategoryCount > 0
+                  ? `Faltam ${missingConfectioneryCategoryCount} categorias do catálogo nesta loja.`
+                  : "A preparação do catálogo não foi concluída. Tente novamente."}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={seedingConfectioneryCatalog}
+            onClick={() => {
+              if (store) void ensureConfectioneryCatalog(store.id);
+            }}
+          >
+            {seedingConfectioneryCatalog
+              ? "Preparando catálogo..."
+              : failedConfectioneryStoreId === store?.id
+                ? "Tentar novamente"
+                : "Completar catálogo"}
+          </Button>
+        </div>
+      ) : null}
+
+      {isPremiumConfectioneryStore ? (
+        <div className="surface mb-3 flex flex-wrap items-center gap-3 p-3">
+          <Label htmlFor="confectionery-product-stock-filter">Filtrar produtos</Label>
+          <Select
+            value={confectioneryStockFilter}
+            onValueChange={(value) => setConfectioneryStockFilter(value as ProductStockFilter)}
+          >
+            <SelectTrigger id="confectionery-product-stock-filter" className="w-full sm:w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos</SelectItem>
+              <SelectItem value="available">Disponíveis</SelectItem>
+              <SelectItem value="unavailable">Indisponíveis</SelectItem>
+              <SelectItem value="sold_out">Sem estoque</SelectItem>
+            </SelectContent>
+          </Select>
+          <span className="text-xs text-muted-foreground">
+            Produtos com estoque aparecem antes dos esgotados.
+          </span>
+        </div>
+      ) : null}
+
+      <div className="space-y-3">
+        {displayedProducts.map((product) => (
+          <ProductCard
+            key={product.id}
+            product={product}
+            onEdit={() => openEdit(product)}
+            onRemove={() => remove(product)}
+            onToggle={(field) => toggle(product, field)}
+          />
+        ))}
+        {!products?.length ? (
+          <div className="surface p-10 text-center text-sm text-muted-foreground">
+            Você ainda não cadastrou produtos.
+          </div>
+        ) : isPremiumConfectioneryStore && !displayedProducts.length ? (
+          <div className="surface p-6 text-center text-sm text-muted-foreground">
+            Nenhum produto corresponde a este filtro.
+          </div>
+        ) : null}
+      </div>
+
+      <Dialog open={guidedOpen} onOpenChange={setGuidedOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>O que você deseja cadastrar?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Escolha o tipo e mostraremos somente as informações relevantes para esta loja.
+          </p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {(jewelryOnly || getStoreNicheModule(store?.category) === "joias"
+              ? [
+                  ["💍", "Anel"],
+                  ["💎", "Aliança"],
+                  ["📿", "Colar"],
+                  ["⛓️", "Corrente"],
+                  ["✨", "Brinco"],
+                  ["🔗", "Pulseira"],
+                  ["💎", "Pingente"],
+                  ["👑", "Conjunto"],
+                  ["🎁", "Outro"],
+                ]
+              : shoesOnly
+                ? [
+                    ["👟", "Tênis"],
+                    ["👢", "Botas"],
+                    ["👞", "Sapatos"],
+                    ["🩴", "Sandálias"],
+                    ["🥿", "Sapatilhas"],
+                    ["🧒", "Infantil"],
+                    ["⚽", "Esportivos"],
+                    ["🎯", "Personalizados"],
+                  ]
+                : cafeteriaOnly
+                  ? [
+                      ["☕", "Café"],
+                      ["🥛", "Cappuccino"],
+                      ["🥟", "Empada"],
+                      ["🥐", "Pastel Assado"],
+                      ["🥧", "Tortinha"],
+                      ["🍰", "Bolo"],
+                      ["🍪", "Doce"],
+                      ["🥤", "Bebida"],
+                      ["⭐", "Combo"],
+                    ]
+                  : informaticaOnly
+                    ? [
+                        ["🛠️", "Formatação"],
+                        ["💾", "Backup"],
+                        ["📦", "Instalação de programas"],
+                        ["⚡", "Upgrade para SSD"],
+                        ["🧰", "Montagem e manutenção"],
+                        ["🌐", "Redes e Wi-Fi"],
+                        ["🖥️", "Criação de sites"],
+                        ["🚀", "SaaS sob medida"],
+                        ["📊", "Planilha inteligente"],
+                        ["🧩", "Peças e acessórios"],
+                        ["🎧", "Suporte técnico"],
+                        ["✨", "Outro serviço"],
+                      ]
+                    : trainingOnly
+                      ? [
+                          ["👕", "Camiseta de treino"],
+                          ["💨", "Camiseta Dry Fit"],
+                          ["🏃", "Regata"],
+                          ["👚", "Top"],
+                          ["🩳", "Shorts"],
+                          ["🦵", "Legging"],
+                          ["🏋️", "Conjunto Fitness"],
+                          ["🎯", "Personalizado"],
+                        ]
+                      : [
+                          ["👕", "Camisa"],
+                          ["👚", "Blusa"],
+                          ["👗", "Vestido"],
+                          ["👖", "Calça"],
+                          ["🩳", "Shorts"],
+                          ["🧥", "Jaqueta"],
+                          ["🧶", "Moletom"],
+                          ["✨", "Personalizado"],
+                        ]
+            )
+              .map(([icon, label]) => [icon ?? "", label ?? ""] as const)
+              .map(([icon, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border p-2 text-center text-sm transition hover:border-primary hover:bg-primary/5"
+                  onClick={() => {
+                    setGuidedType(label);
+                    const module =
+                      jewelryOnly || getStoreNicheModule(store?.category) === "joias"
+                        ? "joias"
+                        : cafeteriaOnly
+                          ? "cafeteria"
+                          : marmitariaOnly
+                            ? "marmitaria"
+                            : informaticaOnly
+                              ? "informatica"
+                              : shoesOnly
+                                ? "calcados"
+                                : sportsOnly
+                                  ? "roupas_esportivas"
+                                  : trainingOnly
+                                    ? "roupas_treino"
+                                    : currentCategoryModule();
+                    const jewelryCategoryByType: Record<string, string> = {
+                      Anel: "aneis",
+                      Aliança: "aliancas",
+                      Colar: "colares",
+                      Corrente: "correntes",
+                      Brinco: "brincos",
+                      Pulseira: "pulseiras",
+                      Pingente: "pingentes",
+                      Conjunto: "conjuntos",
+                    };
+                    const normalizeCategory = (value: string) =>
+                      value
+                        .normalize("NFD")
+                        .replace(/[\u0300-\u036f]/g, "")
+                        .toLocaleLowerCase("pt-BR");
+                    const matchingCategory = categories?.find((category) => {
+                      const target = module === "joias" ? jewelryCategoryByType[label] : label;
+                      return Boolean(
+                        target &&
+                        normalizeCategory(category.name).includes(normalizeCategory(target)),
+                      );
+                    });
+                    const serviceDefaults = getGuidedServiceDefaults(module, label);
+                    setForm({
+                      ...emptyForm,
+                      module,
+                      name: module === "joias" || module === "informatica" ? label : "",
+                      description: getGuidedDescription(module, label),
+                      price: serviceDefaults.price,
+                      service_estimated_time: serviceDefaults.time,
+                      category_id: matchingCategory?.id ?? "none",
+                      sports_product_type:
+                        module === "joias" || module === "informatica" ? "none" : label,
+                    });
+                    setEditing(null);
+                    setVariants([]);
+                    setOrderTiers([]);
+                    setPhotos([]);
+                    setGuidedOpen(false);
+                    setOpen(true);
+                  }}
+                >
+                  {icon}
+                  <span>{label}</span>
+                </button>
+              ))}
+          </div>
+          <div className="flex justify-end">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setGuidedOpen(false);
+                openNew();
+              }}
+            >
+              Cadastrar manualmente
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={guidedProductOpen} onOpenChange={setGuidedProductOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Adicionar produto à loja</DialogTitle>
+          </DialogHeader>
+          <ol className="grid grid-cols-3 gap-2 text-center text-xs">
+            {[
+              ["1", "Módulo"],
+              ["2", "Categoria"],
+              ["3", "Produto"],
+            ].map(([step, label]) => (
+              <li key={step} className="rounded-lg border bg-muted/40 px-2 py-2">
+                <span className="font-semibold">
+                  {step}. {label}
+                </span>
+              </li>
+            ))}
+          </ol>
+
+          <div className="space-y-1.5 rounded-lg border border-primary/20 bg-primary/5 p-3">
+            <Label>Módulo da loja</Label>
+            <div className="rounded-md border bg-background px-3 py-2 text-sm font-medium">
+              {getStoreModuleLabel(store?.category, guidedModule)}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Definido pela loja/módulo que você acessou. Para outro módulo, volte a Lojas Premium e
+              acesse-o primeiro.
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>2. Escolha uma categoria existente</Label>
+            <Select
+              value={guidedCategoryId}
+              onValueChange={(value) => {
+                setGuidedCategoryId(value);
+                setGuidedProductId("");
+                setGuidedManualName("");
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione a categoria" />
+              </SelectTrigger>
+              <SelectContent>
+                {guidedCategories.map((category) => (
+                  <SelectItem key={category.id} value={category.id}>
+                    {stripEmoji(category.name)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {!guidedCategories.length ? (
+              <p className="text-xs text-muted-foreground">
+                Não há categorias ativas neste módulo. Crie uma na seção Categorias e tente
+                novamente.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-3 rounded-lg border p-3">
+            <div>
+              <Label>3. Escolha um produto ou digite o nome</Label>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Primeiro aparecem os produtos já cadastrados nesta categoria e loja. Para
+                confeitaria e cafeteria, também há sugestões iniciais do catálogo; você pode digitar
+                outro nome.
+              </p>
+            </div>
+            <Select
+              value={guidedProductId}
+              disabled={!guidedCategoryId}
+              onValueChange={(value) => {
+                setGuidedProductId(value);
+                setGuidedManualName("");
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione um produto cadastrado ou sugestão (opcional)" />
+              </SelectTrigger>
+              <SelectContent>
+                {guidedCategoryProducts.map((product) => (
+                  <SelectItem key={product.id} value={product.id}>
+                    {product.name}
+                    {product.is_hidden ? " · rascunho/oculto" : ""}
+                  </SelectItem>
+                ))}
+                {guidedCatalogSuggestions.map((item) => (
+                  <SelectItem
+                    key={guidedCatalogOptionValue(item)}
+                    value={guidedCatalogOptionValue(item)}
+                  >
+                    {item.name} · sugestão do catálogo
+                  </SelectItem>
+                ))}
+                {guidedCategoryId &&
+                !guidedCategoryProducts.length &&
+                !guidedCatalogSuggestions.length ? (
+                  <SelectItem value="__guided_no_products" disabled>
+                    Sem opções cadastradas nesta categoria
+                  </SelectItem>
+                ) : null}
+              </SelectContent>
+            </Select>
+            {guidedCatalogSuggestions.length ? (
+              <p className="text-xs text-muted-foreground">
+                Sugestões locais são apenas um ponto de partida. Elas serão abertas como rascunho
+                oculto, sem preço nem compra ativos, para revisão da loja.
+              </p>
+            ) : null}
+            {guidedCategoryId &&
+            !guidedCategoryProducts.length &&
+            !guidedCatalogSuggestions.length ? (
+              <p className="text-xs text-muted-foreground">
+                Ainda não há produtos cadastrados nesta categoria. Digite o nome abaixo para
+                começar.
+              </p>
+            ) : null}
+            <div className="space-y-1.5">
+              <Label htmlFor="guided-product-name">Ou digite manualmente</Label>
+              <Input
+                id="guided-product-name"
+                value={guidedManualName}
+                disabled={!guidedCategoryId}
+                placeholder="Nome do produto ou serviço"
+                onChange={(event) => {
+                  setGuidedManualName(event.target.value);
+                  if (event.target.value) setGuidedProductId("");
+                }}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setGuidedProductOpen(false)}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={!guidedCategoryId || (!guidedProductId && !guidedManualName.trim())}
+              onClick={continueGuidedProductCreation}
+            >
+              {guidedProductId.startsWith(guidedCatalogOptionPrefix)
+                ? "Continuar com sugestão (rascunho)"
+                : guidedProductId
+                  ? "Abrir cadastro para editar"
+                  : "Continuar para os detalhes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={internetOpen} onOpenChange={setInternetOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Buscar produto na Internet</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>O que você está procurando?</Label>
+              <Textarea
+                className="mt-1.5"
+                rows={3}
+                placeholder="Nike Air Force 1 branco, Camisa Flamengo 2026..."
+                value={internetQuery}
+                onChange={(event) => setInternetQuery(event.target.value)}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                A busca mostra sugestões. Você escolherá o resultado e revisará tudo antes de
+                salvar.
+              </p>
+            </div>
+            <Button
+              disabled={internetSearching || internetQuery.trim().length < 2 || !store?.id}
+              onClick={async () => {
+                setInternetSearching(true);
+                try {
+                  const result = await discover({
+                    data: { query: internetQuery, storeId: store!.id },
+                  });
+                  setInternetResults(result.results);
+                  if (!result.results.length)
+                    toast.info(
+                      "Não encontramos uma correspondência confiável. Tente outra busca ou cadastre manualmente.",
+                    );
+                } catch {
+                  toast.error("Não foi possível buscar agora. Tente novamente.");
+                } finally {
+                  setInternetSearching(false);
+                }
+              }}
+            >
+              {internetSearching ? "Buscando..." : "Buscar produto"}
+            </Button>
+            {internetResults.length ? (
+              <div>
+                <p className="mb-2 text-sm font-semibold">Encontramos estes produtos</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {internetResults.map((result) => (
+                    <article key={result.id} className="rounded-xl border p-3">
+                      <div className="flex gap-3">
+                        {result.image ? (
+                          <img
+                            src={result.image}
+                            alt=""
+                            className="size-16 rounded-lg object-cover"
+                          />
+                        ) : (
+                          <div className="flex size-16 shrink-0 items-center justify-center rounded-lg bg-muted text-2xl">
+                            📦
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="font-medium">{result.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {result.category ?? "Categoria a confirmar"}
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Fonte: {result.sourceName}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-muted-foreground">Sugestão editável</span>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            const suggestion = interpretProductText(
+                              result.name,
+                              currentCategoryModule(),
+                            );
+                            if (suggestion.module === "joias" && store?.plan !== "pro") {
+                              toast.error("Joias e Semijoias é exclusivo do Vitrini PRO.");
+                              return;
+                            }
+                            setEditing(null);
+                            setImportedDiscovery(result);
+                            setVariants([]);
+                            setOrderTiers([]);
+                            setPhotos(result.image ? [result.image] : []);
+                            setForm({
+                              ...emptyForm,
+                              module: suggestion.module,
+                              name: result.name,
+                              description: result.description ?? "",
+                              shoe_size: suggestion.size ?? "",
+                              shoe_color: suggestion.color ?? "",
+                              shoe_gender: suggestion.gender ?? "unissex",
+                              shoe_authenticity: "original",
+                            });
+                            setManualShoeBrand("");
+                            setManualShoeModel("");
+                            setInternetOpen(false);
+                            setOpen(true);
+                            toast.success(
+                              "Dados importados para revisão. Nada foi publicado automaticamente.",
+                            );
+                          }}
+                        >
+                          Usar este produto
+                        </Button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            <p className="text-xs text-muted-foreground">
+              Imagens e informações encontradas na internet podem ter restrições de uso. Confira a
+              fonte e prefira fotos próprias. O Vitrini não confirma autenticidade, preço ou
+              autorização comercial.
+            </p>
+            <div className="flex justify-end">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setInternetOpen(false);
+                  openNew();
+                }}
+              >
+                Fazer manualmente
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={smartOpen} onOpenChange={setSmartOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Vamos cadastrar seu produto</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>O que você está vendendo?</Label>
+              <Textarea
+                className="mt-1.5"
+                rows={3}
+                autoFocus
+                placeholder="Ex.: Nike Air Force 1 branco feminino 37"
+                value={smartText}
+                onChange={(event) => {
+                  setSmartText(event.target.value);
+                  setSmartSuggestion(null);
+                }}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Escreva do seu jeito. O Vitrini vai organizar as informações sem inventar dados.
+              </p>
+            </div>
+            {smartSuggestion ? (
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+                <p className="mb-3 text-sm font-semibold">
+                  Entendemos estas informações. Está correto?
+                </p>
+                <div className="grid gap-2 text-sm sm:grid-cols-2">
+                  {[
+                    [
+                      "Módulo",
+                      smartSuggestion.module === "calcados"
+                        ? "Calçados"
+                        : smartSuggestion.module === "roupas_treino"
+                          ? "Treino"
+                          : smartSuggestion.module === "roupas_esportivas"
+                            ? "Esportivas"
+                            : smartSuggestion.module === "cafeteria"
+                              ? "Cafeteria"
+                              : smartSuggestion.module === "marmitaria"
+                                ? "Marmitaria"
+                                : smartSuggestion.module === "joias"
+                                  ? "Joias e Semijoias"
+                                  : "Roupas",
+                    ],
+                    ["Marca", smartSuggestion.brand],
+                    ["Modelo", smartSuggestion.model],
+                    ["Categoria", smartSuggestion.category],
+                    ["Cor", smartSuggestion.color],
+                    ["Público", smartSuggestion.gender],
+                    ["Tamanho", smartSuggestion.size],
+                  ]
+                    .filter(([, value]) => value)
+                    .map(([label, value]) => (
+                      <div key={label}>
+                        <span className="text-muted-foreground">{label}:</span>{" "}
+                        {stripEmoji(String(value))}
+                      </div>
+                    ))}
+                </div>
+              </div>
+            ) : null}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSmartOpen(false);
+                  openNew();
+                }}
+              >
+                Cadastro manual
+              </Button>
+              {smartSuggestion ? (
+                <Button
+                  onClick={() => {
+                    setForm({
+                      ...emptyForm,
+                      module: smartSuggestion.module,
+                      name: smartSuggestion.name,
+                      shoe_authenticity: "original",
+                      shoe_size: smartSuggestion.size ?? "",
+                      shoe_color: smartSuggestion.color ?? "",
+                      shoe_gender: smartSuggestion.gender ?? "unissex",
+                    });
+                    setSmartOpen(false);
+                    setOpen(true);
+                  }}
+                >
+                  ✓ Usar sugestões e continuar
+                </Button>
+              ) : (
+                <Button
+                  disabled={!smartText.trim()}
+                  onClick={() => {
+                    const suggestion = interpretProductText(smartText, currentCategoryModule());
+                    if (suggestion.module === "joias" && store?.plan !== "pro") {
+                      toast.error("Joias e Semijoias é exclusivo do Vitrini PRO.");
+                      return;
+                    }
+                    setSmartSuggestion(suggestion);
+                  }}
+                >
+                  Continuar <span className="ml-1">→</span>
+                </Button>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {renderProductDialog()}
     </AppShell>
   );
 }

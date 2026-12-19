@@ -72,6 +72,21 @@ test("classifica estoque baixo, zerado e itens indisponíveis", () => {
   assert.deepEqual(filterInventoryProducts([available, hidden], "unavailable"), [hidden]);
 });
 
+test("aplica o limite configurado ao filtro de estoque baixo e mantém saldo zero separado", () => {
+  const atThreshold = product({ id: "at-threshold", stock: 7 });
+  const aboveThreshold = product({ id: "above-threshold", stock: 8 });
+  const outOfStock = product({ id: "out-of-stock", stock: 0 });
+
+  assert.deepEqual(
+    filterInventoryProducts([atThreshold, aboveThreshold, outOfStock], "low_stock", 7),
+    [atThreshold],
+  );
+  assert.deepEqual(searchAndFilterInventory([atThreshold, aboveThreshold], "", "low_stock", 8), [
+    atThreshold,
+    aboveThreshold,
+  ]);
+});
+
 test("combina texto e filtro de estoque sem perder produtos correspondentes", () => {
   const blue = product({
     id: "blue",
