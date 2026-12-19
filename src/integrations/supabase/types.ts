@@ -3393,6 +3393,60 @@ export type Database = {
           },
         ]
       }
+      store_expenses: {
+        Row: {
+          color: string | null
+          created_at: string
+          created_by: string
+          id: string
+          item_name: string | null
+          note: string | null
+          purchased_at: string
+          quantity: number
+          size: string | null
+          store_id: string
+          total_amount: number
+          unit_amount: number
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          item_name?: string | null
+          note?: string | null
+          purchased_at?: string
+          quantity?: number
+          size?: string | null
+          store_id: string
+          total_amount: number
+          unit_amount: number
+        }
+        Update: {
+          color?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          item_name?: string | null
+          note?: string | null
+          purchased_at?: string
+          quantity?: number
+          size?: string | null
+          store_id?: string
+          total_amount?: number
+          unit_amount?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_expenses_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_modules: {
         Row: {
           created_at: string
