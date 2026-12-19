@@ -30,6 +30,7 @@ import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authen
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedEncomendasRouteImport } from './routes/_authenticated/encomendas'
 import { Route as AuthenticatedEntregaRouteImport } from './routes/_authenticated/entrega'
+import { Route as AuthenticatedEstoqueRouteImport } from './routes/_authenticated/estoque'
 import { Route as AuthenticatedFaturamentoRouteImport } from './routes/_authenticated/faturamento'
 import { Route as AuthenticatedFeedbackRouteImport } from './routes/_authenticated/feedback'
 import { Route as AuthenticatedInformaticaRouteImport } from './routes/_authenticated/informatica'
@@ -166,6 +167,11 @@ const AuthenticatedEncomendasRoute = AuthenticatedEncomendasRouteImport.update({
 const AuthenticatedEntregaRoute = AuthenticatedEntregaRouteImport.update({
   id: '/entrega',
   path: '/entrega',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEstoqueRoute = AuthenticatedEstoqueRouteImport.update({
+  id: '/estoque',
+  path: '/estoque',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedFaturamentoRoute =
@@ -355,6 +361,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/encomendas': typeof AuthenticatedEncomendasRoute
   '/entrega': typeof AuthenticatedEntregaRoute
+  '/estoque': typeof AuthenticatedEstoqueRoute
   '/faturamento': typeof AuthenticatedFaturamentoRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/informatica': typeof AuthenticatedInformaticaRoute
@@ -407,6 +414,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/encomendas': typeof AuthenticatedEncomendasRoute
   '/entrega': typeof AuthenticatedEntregaRoute
+  '/estoque': typeof AuthenticatedEstoqueRoute
   '/faturamento': typeof AuthenticatedFaturamentoRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
   '/informatica': typeof AuthenticatedInformaticaRoute
@@ -461,6 +469,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/encomendas': typeof AuthenticatedEncomendasRoute
   '/_authenticated/entrega': typeof AuthenticatedEntregaRoute
+  '/_authenticated/estoque': typeof AuthenticatedEstoqueRoute
   '/_authenticated/faturamento': typeof AuthenticatedFaturamentoRoute
   '/_authenticated/feedback': typeof AuthenticatedFeedbackRoute
   '/_authenticated/informatica': typeof AuthenticatedInformaticaRoute
@@ -515,6 +524,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/encomendas'
     | '/entrega'
+    | '/estoque'
     | '/faturamento'
     | '/feedback'
     | '/informatica'
@@ -567,6 +577,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/encomendas'
     | '/entrega'
+    | '/estoque'
     | '/faturamento'
     | '/feedback'
     | '/informatica'
@@ -620,6 +631,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/encomendas'
     | '/_authenticated/entrega'
+    | '/_authenticated/estoque'
     | '/_authenticated/faturamento'
     | '/_authenticated/feedback'
     | '/_authenticated/informatica'
@@ -816,6 +828,13 @@ declare module '@tanstack/react-router' {
       path: '/entrega'
       fullPath: '/entrega'
       preLoaderRoute: typeof AuthenticatedEntregaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/estoque': {
+      id: '/_authenticated/estoque'
+      path: '/estoque'
+      fullPath: '/estoque'
+      preLoaderRoute: typeof AuthenticatedEstoqueRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/faturamento': {
@@ -1043,6 +1062,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedEncomendasRoute: typeof AuthenticatedEncomendasRoute
   AuthenticatedEntregaRoute: typeof AuthenticatedEntregaRoute
+  AuthenticatedEstoqueRoute: typeof AuthenticatedEstoqueRoute
   AuthenticatedFaturamentoRoute: typeof AuthenticatedFaturamentoRoute
   AuthenticatedFeedbackRoute: typeof AuthenticatedFeedbackRoute
   AuthenticatedInformaticaRoute: typeof AuthenticatedInformaticaRoute
@@ -1082,6 +1102,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedEncomendasRoute: AuthenticatedEncomendasRoute,
   AuthenticatedEntregaRoute: AuthenticatedEntregaRoute,
+  AuthenticatedEstoqueRoute: AuthenticatedEstoqueRoute,
   AuthenticatedFaturamentoRoute: AuthenticatedFaturamentoRoute,
   AuthenticatedFeedbackRoute: AuthenticatedFeedbackRoute,
   AuthenticatedInformaticaRoute: AuthenticatedInformaticaRoute,

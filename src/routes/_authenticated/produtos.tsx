@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Camera,
@@ -91,7 +91,8 @@ export const Route = createFileRoute("/_authenticated/produtos")({
   validateSearch: (search: Record<string, unknown>) =>
     ({
       productId: typeof search["productId"] === "string" ? search["productId"] : undefined,
-    }) as { productId?: string },
+      source: search["source"] === "estoque" ? "estoque" : undefined,
+    }) as { productId?: string; source?: "estoque" },
   head: () => ({
     meta: [
       { title: "Produtos | Vitrini" },
@@ -521,7 +522,8 @@ function CategoryImagePreview({ path }: { path: string | null | undefined }) {
 }
 
 function Products() {
-  const { productId } = Route.useSearch();
+  const { productId, source } = Route.useSearch();
+  const navigate = useNavigate();
   const { data: store } = useMyStore();
   const canManageCoupons = hasCouponPremiumAccess(store?.plan, store?.pro_trial_ends_at);
   const queryClient = useQueryClient();
@@ -575,7 +577,7 @@ function Products() {
     routeModule ?? store?.category,
   );
 
-  function currentCategoryModule() {
+  const currentCategoryModule = useCallback(() => {
     if (jewelryOnly) return "joias";
     if (cafeteriaOnly) return "cafeteria";
     if (marmitariaOnly) return "marmitaria";
@@ -584,7 +586,16 @@ function Products() {
     if (sportsOnly) return "roupas_esportivas";
     if (informaticaOnly) return "informatica";
     return getStoreNicheModule(store?.category);
-  }
+  }, [
+    jewelryOnly,
+    cafeteriaOnly,
+    marmitariaOnly,
+    shoesOnly,
+    trainingOnly,
+    sportsOnly,
+    informaticaOnly,
+    store?.category,
+  ]);
   const [guidedOpen, setGuidedOpen] = useState(false);
   const [guidedType, setGuidedType] = useState("");
   const [smartOpen, setSmartOpen] = useState(false);
@@ -1106,7 +1117,7 @@ function Products() {
         ? selectedFashionColors[0]!
         : "multiple";
 
-  function openNew() {
+  const openNew = useCallback(() => {
     if (limitReached) {
       toast.error(
         `O plano Básica permite até ${FREE_PLAN_PRODUCT_LIMIT} produtos. Assine o PRO para adicionar mais.`,
@@ -1164,7 +1175,17 @@ function Products() {
     setSportsNodeId("none");
     setSportsCollectionId("none");
     setOpen(true);
-  }
+  }, [
+    limitReached,
+    jewelryOnly,
+    trainingOnly,
+    shoesOnly,
+    marmitariaOnly,
+    cafeteriaOnly,
+    currentCategoryModule,
+    clothingSettings?.custom_colors,
+    clothingSettings?.custom_sizes,
+  ]);
 
   function startProductCreation() {
     if (!guidedProductFlowEligible) {
@@ -1438,11 +1459,16 @@ function Products() {
 
   useEffect(() => {
     if (!productId || !products || autoOpenedProductId.current === productId) return;
+    if (productId === "novo" && source === "estoque") {
+      autoOpenedProductId.current = productId;
+      openNew();
+      return;
+    }
     const product = products.find((row) => row.id === productId);
     if (!product) return;
     autoOpenedProductId.current = productId;
     openEdit(product);
-  }, [productId, products, openEdit]);
+  }, [productId, products, source, openEdit, openNew]);
 
   async function uploadVariantImage(index: number, file: File) {
     if (!store?.owner_id) return;
@@ -2072,6 +2098,7 @@ function Products() {
     queryClient.invalidateQueries({ queryKey: ["dashboard", store.id] });
     queryClient.invalidateQueries({ queryKey: ["shoe-brands", store.id] });
     queryClient.invalidateQueries({ queryKey: ["shoe-models", store.id] });
+    if (source === "estoque") void navigate({ to: "/estoque" });
   }
 
   async function remove(product: ProductRow) {
