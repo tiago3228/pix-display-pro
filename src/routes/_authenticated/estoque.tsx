@@ -463,6 +463,11 @@ function Inventory() {
                                     ? "secondary"
                                     : "outline"
                               }
+                              className={
+                                units > 0 && units <= stockThreshold
+                                  ? "border-red-200 bg-red-50 text-red-700 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-300"
+                                  : undefined
+                              }
                             >
                               {units === 0
                                 ? "Sem estoque"
