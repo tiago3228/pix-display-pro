@@ -543,6 +543,7 @@ function Products({
   const { productId, source } = search;
   const navigate = useNavigate();
   const { data: store } = useMyStore();
+  const stockLowThreshold = store?.stock_low_threshold ?? 5;
   const canManageCoupons = hasCouponPremiumAccess(store?.plan, store?.pro_trial_ends_at);
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -3787,6 +3788,7 @@ function Products({
           <ProductCard
             key={product.id}
             product={product}
+            stockLowThreshold={stockLowThreshold}
             onEdit={() => openEdit(product)}
             onRemove={() => remove(product)}
             onToggle={(field) => toggle(product, field)}
@@ -4389,11 +4391,13 @@ function ToggleRow({
 
 function ProductCard({
   product,
+  stockLowThreshold,
   onEdit,
   onRemove,
   onToggle,
 }: {
   product: ProductRow;
+  stockLowThreshold: number;
   onEdit: () => void;
   onRemove: () => void;
   onToggle: (field: "is_hidden" | "is_featured") => void;
@@ -4431,6 +4435,7 @@ function ProductCard({
   const stockStatus = getStorefrontStockStatus(stockProduct);
   const noAvailableVariants =
     product.has_variants && !product.product_variants.some((variant) => variant.is_available);
+  const isLowStock = product.track_stock && productStock > 0 && productStock <= stockLowThreshold;
 
   return (
     <div
@@ -4456,8 +4461,16 @@ function ProductCard({
         <p className="text-sm text-muted-foreground">
           {brl(Number(product.price))}
           {product.has_variants ? ` · ${product.product_variants.length} variações` : ""}
-          {product.track_stock ? ` · ${productStock} em estoque` : ""}
+          {product.track_stock && !isLowStock ? ` · ${productStock} em estoque` : ""}
         </p>
+        {isLowStock ? (
+          <Badge
+            variant="secondary"
+            className="mt-1 ml-1 border-red-200 bg-red-50 text-red-700 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-300"
+          >
+            {productStock} em estoque
+          </Badge>
+        ) : null}
         {product.is_hidden ? (
           <Badge variant="secondary" className="mt-1">
             Oculto
@@ -4471,7 +4484,7 @@ function ProductCard({
         {product.manual_sold_out ||
         (product.track_stock &&
           (stockStatus === "sold_out" || stockStatus === "sold_out_with_order")) ? (
-          <Badge variant="outline" className="mt-1 ml-1">
+          <Badge variant="destructive" className="mt-1 ml-1">
             Esgotado
           </Badge>
         ) : null}
